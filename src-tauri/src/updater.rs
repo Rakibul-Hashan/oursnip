@@ -135,7 +135,9 @@ pub async fn check(app: &AppHandle, manual: bool) -> UpdateStatus {
 }
 
 fn friendly(e: &str) -> String {
-    if e.contains("404") || e.contains("Could not fetch a valid release JSON") {
+    if e.contains("invalid type") || e.contains("expected") {
+        "The published update info (latest.json) is malformed — publish a fixed release.".into()
+    } else if e.contains("404") || e.contains("Could not fetch a valid release JSON") {
         "No published release found yet.".into()
     } else if e.to_lowercase().contains("signature") {
         "The update's signature did not match. It was not installed.".into()

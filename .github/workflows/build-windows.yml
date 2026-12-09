@@ -83,9 +83,11 @@ jobs:
         run: |
           $conf = Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
           $setup = Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
-          $sig = (Get-Content "$($setup.FullName).sig" -Raw).Trim()
+          $sig = [string](Get-Content "$($setup.FullName).sig" -Raw).Trim()
           $url = "https://github.com/${{ github.repository }}/releases/download/${{ github.ref_name }}/$($setup.Name)"
-          $notes = (git log -1 --pretty=%B).Trim()
+          # git prints one line per array item in PowerShell: join into ONE string,
+          # otherwise "notes" becomes a JSON array and the app rejects latest.json.
+          $notes = ((git log -1 --pretty=%B) -join "`n").Trim()
           $target = [ordered]@{ signature = $sig; url = $url }
           $manifest = [ordered]@{
             version   = $conf.version
@@ -95,6 +97,11 @@ jobs:
           }
           $manifest | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8NoBOM latest.json
           Get-Content latest.json
+          # Fail the release (instead of shipping a broken update) if any field has the wrong type.
+          $check = Get-Content latest.json -Raw | ConvertFrom-Json
+          foreach ($field in @($check.version, $check.notes, $check.pub_date, $check.platforms.'windows-x86_64'.signature, $check.platforms.'windows-x86_64'.url)) {
+            if ($field -isnot [string] -or $field.Length -eq 0) { Write-Error "latest.json has an invalid field"; exit 1 }
+          }
 
       - name: Publish GitHub Release
         if: env.IS_RELEASE == 'true'
