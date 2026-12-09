@@ -69,6 +69,15 @@ pub fn run() {
             tray::create(handle)?;
             updater::start_background_checks(handle);
 
+            // Re-point "start with Windows" at THIS exe. Otherwise, after an update
+            // or moving the app, sign-in would keep launching an old copy.
+            if loaded.autostart {
+                use tauri_plugin_autostart::ManagerExt as _;
+                if let Err(e) = handle.autolaunch().enable() {
+                    log::warn!("could not refresh autostart entry: {e}");
+                }
+            }
+
             // Show settings on first run (so users know the app is alive)
             // or whenever a hotkey could not be registered.
             if first_run {

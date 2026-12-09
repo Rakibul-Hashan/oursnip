@@ -109,8 +109,9 @@ jobs:
         with:
           name: OurSnip ${{ github.ref_name }}
           generate_release_notes: true
+          # Only the installer: a bare oursnip.exe on the Release page gets
+          # downloaded by mistake and never installs (it is still in Artifacts).
           files: |
-            src-tauri/target/release/oursnip.exe
             src-tauri/target/release/bundle/nsis/*-setup.exe
             src-tauri/target/release/bundle/nsis/*-setup.exe.sig
             latest.json

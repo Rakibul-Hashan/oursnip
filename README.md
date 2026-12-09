@@ -123,6 +123,9 @@ npm run tauri build
 - `src-tauri\target\release\oursnip.exe` — শুধু exe (portable)
 - `src-tauri\target\release\bundle\nsis\OurSnip_0.1.0_x64-setup.exe` — ইনস্টলার
 
+### ⚠ নতুন exe খুলে সাথে সাথে বন্ধ হয়ে গেলে
+OurSnip একসাথে একটাই চলে। পুরনো কোনো কপি ট্রে-তে চালু থাকলে নতুনটা খোলার সাথে সাথে বন্ধ হয়ে যায়। ট্রে আইকনে রাইট-ক্লিক → **Quit**, তারপর আবার খুলুন। ইনস্টল করতে সবসময় **`OurSnip_x.y.z_x64-setup.exe`** চালাবেন। `oursnip.exe` শুধু অ্যাপ, ইনস্টলার নয়।
+
 ### ⚠ PrtSc কাজ না করলে (Windows 11)
 Windows 11-এ PrtSc কী ডিফল্টভাবে Snipping Tool-কে দেওয়া থাকে। বন্ধ করতে:
 **Settings → Accessibility → Keyboard → “Use the Print screen key to open screen capture” → Off**, তারপর অ্যাপটি রিস্টার্ট করুন।
