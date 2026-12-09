@@ -30,6 +30,14 @@ const run = (cmd: string): void => {
   });
 };
 
+/** Instant feedback on ✕: fade the bar at once, even before the window hides. */
+const closeNow = (cmd: "cancel_recording" | "close_recbar"): void => {
+  if (bar.classList.contains("is-closing")) return;
+  bar.classList.add("is-closing");
+  window.clearTimeout(autoHide);
+  run(cmd);
+};
+
 const stopTimer = (): void => {
   window.clearInterval(tick);
   tick = 0;
@@ -59,11 +67,12 @@ const gifButtons = (paused: boolean, close: HTMLButtonElement): void => {
 
 const render = (s: RecStatus): void => {
   const prev = bar.dataset.state;
+  bar.classList.remove("is-closing");
   if (s.state === "recording" && prev !== "recording" && prev !== "paused") resetTimer();
   bar.dataset.state = s.state;
   window.clearTimeout(autoHide);
   const live = s.state === "recording" || s.state === "paused";
-  const close = button("✕", () => run(live ? "cancel_recording" : "close_recbar"), "btn--icon");
+  const close = button("✕", () => closeNow(live ? "cancel_recording" : "close_recbar"), "btn--icon");
   close.title = live ? "Cancel (discard the recording)" : "Close";
 
   switch (s.state) {
@@ -114,7 +123,7 @@ const render = (s: RecStatus): void => {
         close,
       );
       // Do not leave an always-on-top bar around forever.
-      autoHide = window.setTimeout(() => run("close_recbar"), 20_000);
+      autoHide = window.setTimeout(() => closeNow("close_recbar"), 20_000);
       break;
     case "error":
       stopTimer();
@@ -129,7 +138,7 @@ const render = (s: RecStatus): void => {
 bar.addEventListener("pointerenter", () => window.clearTimeout(autoHide));
 document.addEventListener("keydown", (e) => {
   const live = bar.dataset.state === "recording" || bar.dataset.state === "paused";
-  if (e.key === "Escape") run(live ? "cancel_recording" : "close_recbar");
+  if (e.key === "Escape") closeNow(live ? "cancel_recording" : "close_recbar");
 });
 
 void listen<RecStatus>("rec:status", render);

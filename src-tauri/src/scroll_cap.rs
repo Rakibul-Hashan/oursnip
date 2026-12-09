@@ -35,6 +35,23 @@ fn wheel(enigo: &mut Enigo, notches: i32) -> Result<(), String> {
     Ok(())
 }
 
+/// Grab frames until two in a row are identical (smooth-scroll animation and
+/// lazy rendering have settled), or until `max_wait` runs out.
+fn settled_frame(grab: &dyn Fn() -> Result<Vec<u8>, String>, max_wait: Duration) -> Result<Vec<u8>, String> {
+    let start = std::time::Instant::now();
+    std::thread::sleep(Duration::from_millis(120).min(max_wait));
+    let mut last = grab()?;
+    while start.elapsed() < max_wait {
+        std::thread::sleep(Duration::from_millis(80));
+        let next = grab()?;
+        if next == last {
+            return Ok(next);
+        }
+        last = next;
+    }
+    Ok(last)
+}
+
 pub fn run(job: &Job) -> Result<Option<Outcome>, String> {
     let monitor = job.monitor()?;
     let r = job.region;
@@ -60,7 +77,9 @@ pub fn run(job: &Job) -> Result<Option<Outcome>, String> {
         ..(pointer_row as usize + (140.0 * k) as usize).min(r.h as usize);
     let restore_to = job.app.cursor_position().ok();
 
-    let wait = Duration::from_millis(u64::from(s.scroll_delay_ms));
+    // "Wait after each scroll" is now the upper bound: we move on as soon as the
+    // screen stops changing, so fast apps are quick and slow ones still settle.
+    let wait = Duration::from_millis(u64::from(s.scroll_delay_ms).max(250) * 2);
     let mut step = i32::from(s.scroll_step.max(1));
 
     // First frame before the pointer moves in, so it has no hover effects.
@@ -71,6 +90,7 @@ pub fn run(job: &Job) -> Result<Option<Outcome>, String> {
     let mut shots = 1u32;
     let mut unchanged = 0;
     let mut note = String::new();
+    let mut retried = false;
 
     for _ in 1..s.scroll_max_shots {
         if job.should_stop() {
@@ -79,12 +99,13 @@ pub fn run(job: &Job) -> Result<Option<Outcome>, String> {
         // The user may have nudged the mouse: put it back before every wheel step.
         move_pointer(job, px, py)?;
         wheel(&mut enigo, step)?;
-        std::thread::sleep(wait);
+        let frame = settled_frame(&grab, wait)?;
 
-        match stitcher.push(grab()?, ignore.clone()) {
+        match stitcher.push(frame, ignore.clone()) {
             Step::Appended(_) => {
                 shots += 1;
                 unchanged = 0;
+                retried = false;
                 job.status("recording", format!("{shots} shots · {} px", stitcher.height()));
             }
             Step::NoChange => {
@@ -97,8 +118,18 @@ pub fn run(job: &Job) -> Result<Option<Outcome>, String> {
             Step::NoOverlap if step > 1 => {
                 // Scrolled too far for the frames to overlap: go back and use 1 notch.
                 wheel(&mut enigo, -step)?;
-                std::thread::sleep(wait);
+                let _ = settled_frame(&grab, wait)?;
                 step = 1;
+            }
+            Step::NoOverlap if !retried => {
+                // Content may still have been loading: look once more before giving up.
+                retried = true;
+                std::thread::sleep(wait);
+                if let Step::Appended(_) = stitcher.push(grab()?, ignore.clone()) {
+                    shots += 1;
+                    retried = false;
+                    job.status("recording", format!("{shots} shots · {} px", stitcher.height()));
+                }
             }
             Step::NoOverlap => {
                 note = " — stopped early: frames did not line up (try a taller area)".into();

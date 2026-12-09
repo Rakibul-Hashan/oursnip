@@ -26,22 +26,27 @@ body {
 }
 
 .indicator {
+  --glow: #ff3b30;
   flex: none;
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: #ff3b30;
+  background: var(--glow);
+  /* Soft halo so the status dot reads as "live". */
+  box-shadow: 0 0 6px 1px color-mix(in srgb, var(--glow) 70%, transparent),
+    0 0 14px 3px color-mix(in srgb, var(--glow) 35%, transparent);
 }
 
 [data-state="paused"] .indicator {
-  background: #a1a1aa;
+  --glow: #a1a1aa;
 }
 
 [data-state="recording"] .indicator {
-  animation: pulse 1.2s ease-in-out infinite;
+  animation: glow 1.4s ease-in-out infinite;
 }
 
 [data-state="processing"] .indicator {
+  box-shadow: none;
   background: transparent;
   border: 2px solid #a1a1aa;
   border-top-color: transparent;
@@ -49,11 +54,18 @@ body {
 }
 
 [data-state="done"] .indicator {
-  background: #22c55e;
+  --glow: #22c55e;
+  animation: glow 2.4s ease-in-out infinite;
 }
 
 [data-state="error"] .indicator {
-  background: #f59e0b;
+  --glow: #f59e0b;
+}
+
+.bar.is-closing {
+  opacity: 0.4;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
 }
 
 .label {
@@ -113,9 +125,11 @@ body {
   padding: 0;
 }
 
-@keyframes pulse {
+@keyframes glow {
   50% {
-    opacity: 0.35;
+    opacity: 0.55;
+    box-shadow: 0 0 10px 3px color-mix(in srgb, var(--glow) 85%, transparent),
+      0 0 22px 7px color-mix(in srgb, var(--glow) 45%, transparent);
   }
 }
 

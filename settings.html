@@ -82,7 +82,7 @@
           <input id="scrollStep" type="number" min="1" max="10" />
         </label>
         <label class="row">
-          <span>Wait after each scroll <span class="muted">(ms)</span></span>
+          <span>Max wait after each scroll <span class="muted">(ms)</span></span>
           <input id="scrollDelayMs" type="number" min="100" max="3000" step="50" />
         </label>
         <label class="row">
@@ -90,8 +90,9 @@
           <input id="scrollMaxShots" type="number" min="2" max="300" />
         </label>
         <p class="note">
-          Select the scrolling area, click the scroll button and don’t touch the mouse. If the result has
-          gaps or stops early, lower the scroll step or raise the wait.
+          Select the part of the window that scrolls (a fixed side panel is fine — it is cropped out),
+          click the scroll button and don’t touch the mouse. It moves on as soon as the screen settles.
+          If the result has gaps or stops early, lower the scroll step or raise the wait.
         </p>
         <p class="note feature-missing" hidden>This build was made without scrolling capture.</p>
       </section>
@@ -149,6 +150,9 @@
       <section class="card">
         <h2>General</h2>
         <label class="check"><input id="autostart" type="checkbox" /> Start automatically when I sign in</label>
+        <p class="note">
+          Settings are kept in <code id="settings-file"></code> (with a backup copy) and survive updates.
+        </p>
       </section>
 
       <footer class="page__foot">

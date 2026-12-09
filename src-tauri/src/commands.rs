@@ -39,8 +39,7 @@ pub fn get_capture(state: State<'_, AppState>) -> Result<Response, String> {
 #[tauri::command]
 pub fn overlay_ready(window: WebviewWindow, state: State<'_, AppState>) {
     if let Some(geom) = *state.capture_geometry.lock().unwrap() {
-        let _ = window.set_position(geom.position);
-        let _ = window.set_size(geom.size);
+        capture::place_overlay(&window, geom);
     }
     let _ = window.set_always_on_top(true);
     let _ = window.show();
@@ -140,6 +139,7 @@ pub struct SettingsPayload {
     settings: Settings,
     features: Features,
     resolved_save_dir: String,
+    settings_file: String,
     hotkey_errors: Vec<String>,
     version: String,
 }
@@ -149,6 +149,9 @@ pub fn get_settings(app: AppHandle, state: State<'_, AppState>) -> SettingsPaylo
     let settings = state.settings.lock().unwrap().clone();
     SettingsPayload {
         resolved_save_dir: settings.resolved_save_dir(&app).to_string_lossy().into_owned(),
+        settings_file: settings::settings_path(&app)
+            .map(|p| p.to_string_lossy().into_owned())
+            .unwrap_or_default(),
         hotkey_errors: state.hotkey_errors.lock().unwrap().clone(),
         version: app.package_info().version.to_string(),
         features: features(),
@@ -240,22 +243,24 @@ pub async fn start_scroll(app: AppHandle, region: Region) -> Result<(), String> 
 
 /// Returns true when the recording is now paused.
 #[tauri::command]
-pub fn toggle_pause(app: AppHandle) -> bool {
+pub async fn toggle_pause(app: AppHandle) -> bool {
     record::toggle_pause(&app)
 }
 
 #[tauri::command]
-pub fn stop_recording(app: AppHandle) {
+pub async fn stop_recording(app: AppHandle) {
     record::request_stop(&app);
 }
 
 #[tauri::command]
-pub fn cancel_recording(app: AppHandle) {
+pub async fn cancel_recording(app: AppHandle) {
     record::request_cancel(&app);
 }
 
+/// async: runs off the UI thread so the click is handled even while the UI
+/// thread is still busy finishing up a capture.
 #[tauri::command]
-pub fn close_recbar(app: AppHandle) {
+pub async fn close_recbar(app: AppHandle) {
     if !app.state::<AppState>().rec_busy.load(std::sync::atomic::Ordering::SeqCst) {
         record::hide_all(&app);
     }
@@ -274,13 +279,13 @@ fn last_result_path(app: &AppHandle) -> Result<String, String> {
 }
 
 #[tauri::command]
-pub fn open_result(app: AppHandle) -> Result<(), String> {
+pub async fn open_result(app: AppHandle) -> Result<(), String> {
     let path = last_result_path(&app)?;
     app.opener().open_path(path, None::<&str>).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-pub fn reveal_result(app: AppHandle) -> Result<(), String> {
+pub async fn reveal_result(app: AppHandle) -> Result<(), String> {
     let path = last_result_path(&app)?;
     tauri_plugin_opener::reveal_item_in_dir(path).map_err(|e| e.to_string())
 }

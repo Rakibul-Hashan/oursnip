@@ -128,6 +128,7 @@ const showPayload = (p: SettingsPayload): void => {
   fill(p.settings);
   showFeatures(p.features);
   f.saveDir.placeholder = p.resolvedSaveDir;
+  $("settings-file").textContent = p.settingsFile;
   $("version").textContent = `v${p.version}`;
   errorsBox.hidden = p.hotkeyErrors.length === 0;
   errorsBox.replaceChildren(

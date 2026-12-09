@@ -8,6 +8,9 @@
 //!
 //! Robustness for real apps (File Explorer, Settings, browsers, editors):
 //! - rows are compared on a down-sampled signature with a small tolerance;
+//! - only the columns that actually scroll are compared, so a fixed side panel
+//!   (Explorer's navigation pane, a chat sidebar) does not break matching, and
+//!   the final image is cropped to that scrolling part;
 //! - rows near the mouse pointer are ignored (hover highlights change them);
 //! - a share of rows may mismatch (blinking caret, animations);
 //! - a moving scrollbar on the right is ignored;
@@ -32,20 +35,20 @@ pub enum Step {
     NoOverlap,
 }
 
-struct Row {
-    hash: u64,
-    cells: Vec<u8>,
-    /// false for (nearly) single-colour rows: blank space matches anywhere.
-    informative: bool,
-}
+/// One frame row reduced to the average luminance of each `CELL`-wide block.
+type Row = Vec<u8>;
+
+/// Half-open range of cell columns.
+type Span = (usize, usize);
 
 pub struct Stitcher {
     width: usize,
     height: usize,
     out: Vec<u8>,
-    prev: Vec<u8>,
     prev_rows: Vec<Row>,
     last_dy: Option<usize>,
+    /// Columns that scroll; found from the first frames that differ.
+    span: Option<Span>,
 }
 
 fn luminance(px: &[u8]) -> u32 {
@@ -62,35 +65,50 @@ fn analyze(frame: &[u8], width: usize, height: usize) -> Vec<Row> {
     let uw = usable_width(width);
     (0..height)
         .map(|y| {
-            let row = &frame[y * width * 4..(y * width + uw) * 4];
-            let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-            let mut cells = Vec::with_capacity(uw / CELL + 1);
-            let (mut lo, mut hi) = (u32::MAX, 0u32);
-            for cell in row.chunks(CELL * 4) {
-                let mut sum = 0u32;
-                for px in cell.chunks_exact(4) {
-                    for &b in &px[..3] {
-                        hash ^= u64::from(b);
-                        hash = hash.wrapping_mul(0x0100_0000_01b3);
-                    }
-                    let l = luminance(px);
-                    lo = lo.min(l);
-                    hi = hi.max(l);
-                    sum += l;
-                }
-                cells.push((sum / (cell.len() / 4).max(1) as u32) as u8);
-            }
-            Row { hash, cells, informative: hi.saturating_sub(lo) > 24 }
+            frame[y * width * 4..(y * width + uw) * 4]
+                .chunks(CELL * 4)
+                .map(|cell| {
+                    let n = (cell.len() / 4).max(1) as u32;
+                    (cell.chunks_exact(4).map(luminance).sum::<u32>() / n) as u8
+                })
+                .collect()
         })
         .collect()
 }
 
-fn same(a: &Row, b: &Row) -> bool {
-    if a.hash == b.hash {
+fn same(a: &Row, b: &Row, (c0, c1): Span) -> bool {
+    let (a, b) = (&a[c0..c1], &b[c0..c1]);
+    if a == b {
         return true;
     }
-    let diff: u32 = a.cells.iter().zip(&b.cells).map(|(x, y)| u32::from(x.abs_diff(*y))).sum();
-    diff <= ROW_TOLERANCE * a.cells.len() as u32
+    let diff: u32 = a.iter().zip(b).map(|(x, y)| u32::from(x.abs_diff(*y))).sum();
+    diff <= ROW_TOLERANCE * (c1 - c0) as u32
+}
+
+/// Blank rows (one colour) match anywhere, so they prove nothing.
+fn informative(row: &Row, (c0, c1): Span) -> bool {
+    let cells = &row[c0..c1];
+    let lo = cells.iter().min().copied().unwrap_or(0);
+    let hi = cells.iter().max().copied().unwrap_or(0);
+    hi - lo > 16
+}
+
+/// Columns that changed between two frames = the part of the window that scrolls.
+fn moving_span(a: &[Row], b: &[Row]) -> Option<Span> {
+    let cols = a.first()?.len();
+    let moving: Vec<bool> = (0..cols)
+        .map(|c| a.iter().zip(b).any(|(ra, rb)| ra[c].abs_diff(rb[c]) > 8))
+        .collect();
+    let first = moving.iter().position(|&m| m)?;
+    let last = moving.iter().rposition(|&m| m)?;
+    // One cell of slack on each side for anti-aliased edges.
+    let span = (first.saturating_sub(1), (last + 2).min(cols));
+    // Too narrow to be a real content area (a blinking caret, a spinner):
+    // fall back to the full width.
+    if span.1 - span.0 < (cols / 5).max(4) {
+        return Some((0, cols));
+    }
+    Some(span)
 }
 
 impl Stitcher {
@@ -99,10 +117,10 @@ impl Stitcher {
         Self {
             width: w,
             height: h,
-            out: first.clone(),
             prev_rows: analyze(&first, w, h),
-            prev: first,
+            out: first,
             last_dy: None,
+            span: None,
         }
     }
 
@@ -119,14 +137,23 @@ impl Stitcher {
         let b = analyze(&cur, w, h);
         let skip = |y: usize| ignore.contains(&y);
 
-        let top = (0..h).take_while(|&y| skip(y) || same(&a[y], &b[y])).count();
+        // Lock onto the scrolling columns the first time something moves.
+        let span = match self.span {
+            Some(span) => span,
+            None => match moving_span(a, &b) {
+                Some(span) => span,
+                None => return Step::NoChange,
+            },
+        };
+
+        let top = (0..h).take_while(|&y| skip(y) || same(&a[y], &b[y], span)).count();
         if top == h {
             return Step::NoChange;
         }
         let bottom = (0..h - top)
             .take_while(|&k| {
                 let y = h - 1 - k;
-                skip(y) || same(&a[y], &b[y])
+                skip(y) || same(&a[y], &b[y], span)
             })
             .count();
         let band = h - top - bottom;
@@ -139,21 +166,21 @@ impl Stitcher {
             if overlap < min_overlap {
                 break;
             }
-            let (mut informative, mut matched) = (0usize, 0usize);
+            let (mut informative_rows, mut matched) = (0usize, 0usize);
             for i in 0..overlap {
                 let (py, cy) = (top + dy + i, top + i);
-                if skip(py) || skip(cy) || !a[py].informative {
+                if skip(py) || skip(cy) || !informative(&a[py], span) {
                     continue;
                 }
-                informative += 1;
-                if same(&a[py], &b[cy]) {
+                informative_rows += 1;
+                if same(&a[py], &b[cy], span) {
                     matched += 1;
                 }
             }
-            if informative < 4 {
+            if informative_rows < 4 {
                 continue;
             }
-            let ratio = matched as f64 / informative as f64;
+            let ratio = matched as f64 / informative_rows as f64;
             if ratio < MATCH_RATIO {
                 continue;
             }
@@ -182,15 +209,34 @@ impl Stitcher {
         let rb = w * 4;
         self.out.truncate(self.out.len() - bottom * rb);
         self.out.extend_from_slice(&cur[(h - bottom - dy) * rb..]);
-        self.prev = cur;
         self.prev_rows = b;
         self.last_dy = Some(dy);
+        self.span = Some(span);
         Step::Appended(dy)
     }
 
+    /// The stitched image, cropped to the scrolling columns when a fixed side
+    /// panel was detected (otherwise its pixels would repeat down the image).
     pub fn finish(self) -> (Vec<u8>, u32, u32) {
-        let h = self.out.len() / (self.width * 4);
-        (self.out, self.width as u32, h as u32)
+        let w = self.width;
+        let h = self.out.len() / (w * 4);
+        let Some((c0, c1)) = self.span else {
+            return (self.out, w as u32, h as u32);
+        };
+        let cols = self.prev_rows.first().map_or(0, Vec::len);
+        // Touching an edge = extends to it (the right edge also covers the scrollbar strip).
+        let x0 = if c0 == 0 { 0 } else { c0 * CELL };
+        let x1 = if c1 >= cols { w } else { (c1 * CELL).min(w) };
+        // Keep the full width unless the static part is significant.
+        if x1 - x0 >= w * 95 / 100 {
+            return (self.out, w as u32, h as u32);
+        }
+        let cw = x1 - x0;
+        let mut out = Vec::with_capacity(cw * h * 4);
+        for row in self.out.chunks_exact(w * 4) {
+            out.extend_from_slice(&row[x0 * 4..x1 * 4]);
+        }
+        (out, cw as u32, h as u32)
     }
 }
 
@@ -226,11 +272,26 @@ mod tests {
     /// Screen with fixed header/footer, scrolling content, a moving scrollbar
     /// and (optionally) a hover-highlighted row under the mouse at `hover_y`.
     fn view(content: &[u8], width: usize, vh: usize, offset: usize, hover_y: Option<usize>) -> Vec<u8> {
+        view_with_sidebar(content, width, vh, offset, hover_y, 0)
+    }
+
+    /// Like `view`, plus a fixed, textured side panel `sidebar` px wide on the left.
+    fn view_with_sidebar(
+        content: &[u8],
+        width: usize,
+        vh: usize,
+        offset: usize,
+        hover_y: Option<usize>,
+        sidebar: usize,
+    ) -> Vec<u8> {
         let mut v = vec![0u8; width * vh * 4];
         for y in 0..vh {
             for x in 0..width {
                 let i = (y * width + x) * 4;
-                let px: [u8; 4] = if y < HEADER {
+                let px: [u8; 4] = if x < sidebar && y >= HEADER && y < vh - FOOTER {
+                    // Navigation pane: busy pattern that never scrolls.
+                    if (x * 7 + y * 13) % 11 < 3 { [30, 30, 30, 255] } else { [245, 245, 245, 255] }
+                } else if y < HEADER {
                     if (y == 10) && (5..40).contains(&x) { [255, 0, 0, 255] } else { [20, 80, 200, 255] }
                 } else if y >= vh - FOOTER {
                     [60, 60, 60, 255]
@@ -300,6 +361,38 @@ mod tests {
     #[test]
     fn small_steps_work() {
         run(23, Some(HEADER + 40));
+    }
+
+    #[test]
+    fn fixed_side_panel_is_ignored_and_cropped() {
+        let (w, vh, total, side) = (300usize, 320usize, 1400usize, 80usize);
+        let content = page(w, total);
+        let visible = vh - HEADER - FOOTER;
+        let ignore = (HEADER + 20)..(HEADER + 100);
+        let mut st = Stitcher::new(view_with_sidebar(&content, w, vh, 0, None, side), w as u32, vh as u32);
+        let mut offset = 0;
+        loop {
+            let next = (offset + 70).min(total - visible);
+            let r = st.push(view_with_sidebar(&content, w, vh, next, Some(HEADER + 40), side), ignore.clone());
+            if next == offset {
+                assert_eq!(r, Step::NoChange);
+                break;
+            }
+            assert_eq!(r, Step::Appended(next - offset), "offset {offset} -> {next}");
+            offset = next;
+        }
+        let (img, iw, ih) = st.finish();
+        let iw = iw as usize;
+        assert!(iw < w - side + 2 * CELL + 1 && iw > w - side - 2 * CELL, "cropped width {iw}");
+        assert_eq!(ih as usize, HEADER + total + FOOTER);
+        let x0 = w - iw;
+        for y in 0..total {
+            for x in (side + CELL)..w - 12 {
+                let a = ((HEADER + y) * iw + (x - x0)) * 4;
+                let b = (y * w + x) * 4;
+                assert_eq!(&img[a..a + 3], &content[b..b + 3], "pixel ({x},{y})");
+            }
+        }
     }
 
     #[test]

@@ -6,9 +6,15 @@ import { Editor } from "./editor";
 
 let settings: Settings = DEFAULT_SETTINGS;
 
+/** Resolve after the browser has presented a frame (so a cleared canvas is on screen). */
+const nextFrame = (): Promise<void> =>
+  new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+
 const close = (): void => {
   editor.reset();
-  void invoke("close_overlay");
+  // Let the transparent (cleared) frame reach the screen before hiding, so the
+  // next capture never briefly shows the previous screenshot.
+  void nextFrame().then(() => invoke("close_overlay"));
   // Browser preview has no tray/hotkey, so simply start a fresh capture.
   if (!isTauri()) window.setTimeout(() => void openCapture(), 400);
 };
@@ -16,16 +22,21 @@ const close = (): void => {
 const editor = new Editor(document.getElementById("app")!, (action) => void actions.run(action));
 const actions = new Actions(editor, () => settings, close);
 
-/** Pull the pending frame from Rust, paint it, then ask Rust to show the window. */
+/**
+ * Show the (still transparent) window right away — it looks exactly like the
+ * desktop behind it — then pull the frame from Rust and paint it, so the screen
+ * simply darkens instead of blinking.
+ */
 const openCapture = async (): Promise<void> => {
   try {
+    const ready = invoke("overlay_ready");
     const [frame, cfg] = await Promise.all([
       invoke<ArrayBuffer>("get_capture"),
       invoke<OverlayConfig>("overlay_config"),
     ]);
     settings = cfg.settings;
+    await ready;
     editor.open(frame, cfg);
-    await invoke("overlay_ready");
   } catch (e) {
     console.error("Could not open capture", e);
     close();

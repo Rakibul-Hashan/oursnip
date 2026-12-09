@@ -57,6 +57,17 @@ fn capture_monitor_under_cursor(app: &AppHandle) -> Result<Target, String> {
     })
 }
 
+/// Move/resize the overlay only when needed: resizing a WebView makes it
+/// repaint, which showed up as a flicker every time the hotkey was pressed.
+pub fn place_overlay(window: &tauri::WebviewWindow, geom: MonitorGeom) {
+    if window.outer_position().ok() != Some(geom.position) {
+        let _ = window.set_position(geom.position);
+    }
+    if window.inner_size().ok() != Some(geom.size) {
+        let _ = window.set_size(geom.size);
+    }
+}
+
 /// Hotkey / tray entry point: grab the screen and open the selection overlay.
 pub fn start_area_capture(app: &AppHandle) {
     let state = app.state::<AppState>();
@@ -91,8 +102,7 @@ pub fn start_area_capture(app: &AppHandle) {
     *state.frame.lock().unwrap() = Some(target.frame);
     *state.capture_geometry.lock().unwrap() = Some(target.geom);
 
-    let _ = window.set_position(target.geom.position);
-    let _ = window.set_size(target.geom.size);
+    place_overlay(&window, target.geom);
     // The frontend pulls the pixels, paints, then calls `overlay_ready`
     // which shows the window. This avoids flashing a stale frame.
     let _ = window.emit("capture:new", (w, h));

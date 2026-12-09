@@ -113,16 +113,42 @@ impl Settings {
     }
 }
 
-fn settings_path(app: &AppHandle) -> Option<PathBuf> {
+pub fn settings_path(app: &AppHandle) -> Option<PathBuf> {
     app.path().app_config_dir().ok().map(|d| d.join(FILE_NAME))
 }
 
+fn backup_path(path: &std::path::Path) -> PathBuf {
+    path.with_file_name("settings.backup.json")
+}
+
+fn read_settings(path: &std::path::Path) -> Option<Result<Settings, String>> {
+    let text = fs::read_to_string(path).ok()?;
+    // Tolerate a UTF-8 BOM (e.g. after editing the file in some Windows editors).
+    Some(serde_json::from_str::<Settings>(text.trim_start_matches('\u{feff}')).map_err(|e| e.to_string()))
+}
+
+/// Load settings, never silently losing the user's hotkeys:
+/// settings.json → settings.backup.json → defaults. A file that cannot be
+/// parsed is kept as settings.broken.json instead of being overwritten.
 pub fn load(app: &AppHandle) -> Settings {
-    settings_path(app)
-        .and_then(|p| fs::read_to_string(p).ok())
-        .and_then(|s| serde_json::from_str::<Settings>(&s).ok())
-        .unwrap_or_default()
-        .sanitized()
+    let Some(path) = settings_path(app) else {
+        return Settings::default();
+    };
+    match read_settings(&path) {
+        Some(Ok(s)) => return s.sanitized(),
+        Some(Err(e)) => {
+            log::warn!("settings.json unreadable ({e}); keeping a copy as settings.broken.json");
+            let _ = fs::copy(&path, path.with_file_name("settings.broken.json"));
+        }
+        None => {}
+    }
+    match read_settings(&backup_path(&path)) {
+        Some(Ok(s)) => {
+            log::warn!("restored settings from settings.backup.json");
+            s.sanitized()
+        }
+        _ => Settings::default(),
+    }
 }
 
 pub fn persist(app: &AppHandle, settings: &Settings) -> Result<(), String> {
@@ -131,8 +157,50 @@ pub fn persist(app: &AppHandle, settings: &Settings) -> Result<(), String> {
         fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
     let json = serde_json::to_string_pretty(settings).map_err(|e| e.to_string())?;
-    // Write-then-rename so a crash never leaves a half-written settings file.
+
+    // Write-then-rename so a crash never leaves a half-written file. Antivirus
+    // or backup tools can briefly lock settings.json on Windows, so retry, and
+    // fall back to a direct write rather than failing to save.
     let tmp = path.with_extension("json.tmp");
-    fs::write(&tmp, json).map_err(|e| e.to_string())?;
-    fs::rename(&tmp, &path).map_err(|e| e.to_string())
+    fs::write(&tmp, &json).map_err(|e| e.to_string())?;
+    let mut renamed = false;
+    for _ in 0..5 {
+        if fs::rename(&tmp, &path).is_ok() {
+            renamed = true;
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(60));
+    }
+    if !renamed {
+        let _ = fs::remove_file(&tmp);
+        fs::write(&path, &json).map_err(|e| format!("Could not save settings: {e}"))?;
+    }
+    // Second copy for recovery.
+    let _ = fs::write(backup_path(&path), &json);
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn older_files_keep_their_hotkeys() {
+        // A settings file from an older version: only some fields, plus a BOM.
+        let json = "\u{feff}{\"hotkeyCapture\":\"Ctrl+Shift+X\",\"hotkeyInstantSave\":\"\"}";
+        let dir = std::env::temp_dir().join("oursnip-settings-test");
+        let _ = fs::create_dir_all(&dir);
+        let path = dir.join("settings.json");
+        fs::write(&path, json).unwrap();
+        let s = read_settings(&path).unwrap().unwrap().sanitized();
+        assert_eq!(s.hotkey_capture, "Ctrl+Shift+X");
+        assert_eq!(s.hotkey_instant_save, "");
+        assert_eq!(s.gif_fps, Settings::default().gif_fps, "new fields get defaults");
+    }
+
+    #[test]
+    fn unknown_fields_from_newer_versions_are_ignored() {
+        let s: Settings = serde_json::from_str(r#"{"hotkeyCapture":"F9","someFutureOption":true}"#).unwrap();
+        assert_eq!(s.hotkey_capture, "F9");
+    }
 }

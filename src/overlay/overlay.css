@@ -9,7 +9,9 @@ body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: #000;
+  /* Transparent: the window can appear before the screenshot is painted
+     without any black flash (it simply looks like the desktop). */
+  background: transparent;
   font-family: var(--font);
   user-select: none;
   -webkit-user-select: none;

@@ -103,6 +103,9 @@ export class Editor {
   private readonly undoBtn = el("button", "tb-btn");
   private readonly redoBtn = el("button", "tb-btn");
   private toastTimer = 0;
+  private shrinkTimer = 0;
+  /** Start time of the dim fade-in (screen darkens over ~120 ms when opening). */
+  private dimStart = 0;
   private customColor: HTMLInputElement | null = null;
 
   constructor(
@@ -110,7 +113,8 @@ export class Editor {
     private readonly onAction: (action: Action) => void,
   ) {
     this.canvas = el("canvas", "stage");
-    const ctx = this.canvas.getContext("2d", { alpha: false });
+    // alpha: the canvas is cleared to transparent between captures (see reset).
+    const ctx = this.canvas.getContext("2d", { alpha: true });
     if (!ctx) throw new Error("Canvas 2D not available");
     this.ctx = ctx;
     this.root.append(this.canvas, this.sizeLabel, this.vbar, this.hbar, this.colorPop, this.hint, this.toastEl);
@@ -127,13 +131,19 @@ export class Editor {
     const h = view.getUint32(4, true);
     const pixels = new Uint8ClampedArray(buffer, 8, w * h * 4);
 
+    window.clearTimeout(this.shrinkTimer);
     this.W = w;
     this.H = h;
-    this.source.width = w;
-    this.source.height = h;
+    // Re-allocating a 4K canvas is slow and repaints; only resize when needed.
+    if (this.source.width !== w || this.source.height !== h) {
+      this.source.width = w;
+      this.source.height = h;
+    }
     this.source.getContext("2d")!.putImageData(new ImageData(pixels, w, h), 0, 0);
-    this.canvas.width = w;
-    this.canvas.height = h;
+    if (this.canvas.width !== w || this.canvas.height !== h) {
+      this.canvas.width = w;
+      this.canvas.height = h;
+    }
 
     this.selection = null;
     this.mode = { type: "idle" };
@@ -149,11 +159,15 @@ export class Editor {
     this.closeColorPop();
     this.hideToast();
     this.hint.classList.add("hint--show");
+    this.dimStart = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : performance.now();
     this.syncUi();
     this.renderNow();
   }
 
-  /** Drop everything; the window is about to be hidden. */
+  /**
+   * Drop everything; the window is about to be hidden. The canvas is cleared
+   * to transparent (not black) so the next capture opens without a flash.
+   */
   reset(): void {
     this.active = false;
     this.cancelText();
@@ -163,11 +177,17 @@ export class Editor {
     this.shapes = [];
     this.redoStack = [];
     this.syncUi();
-    // Shrink the backing stores so no stale frame can flash next time.
-    this.canvas.width = 1;
-    this.canvas.height = 1;
-    this.source.width = 1;
-    this.source.height = 1;
+    this.ctx.setTransform(1, 0, 0, 1, 0, 0);
+    this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    // Free the big buffers if no new capture comes soon (keeps idle RAM low)
+    // while back-to-back captures reuse them without re-allocating.
+    window.clearTimeout(this.shrinkTimer);
+    this.shrinkTimer = window.setTimeout(() => {
+      for (const c of [this.canvas, this.source]) {
+        c.width = 1;
+        c.height = 1;
+      }
+    }, 30_000);
   }
 
   /** Hide buttons for modules that are not compiled in or switched off in Settings. */
@@ -742,8 +762,11 @@ export class Editor {
       ctx.restore();
     }
 
-    // Dim everything outside the selection (even-odd hole).
+    // Dim everything outside the selection (even-odd hole), fading in on open.
+    const fade = this.dimStart ? Math.min(1, (performance.now() - this.dimStart) / 120) : 1;
+    if (fade < 1) this.requestRender();
     ctx.save();
+    ctx.globalAlpha = fade;
     ctx.fillStyle = getComputedStyle(this.root).getPropertyValue("--dim").trim() || "rgba(0,0,0,.45)";
     ctx.beginPath();
     ctx.rect(0, 0, W, H);

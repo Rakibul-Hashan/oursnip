@@ -208,12 +208,13 @@ fn show_bar(app: &AppHandle, geom: MonitorGeom, r: Region) {
     }
 }
 
-/// Outline windows are created per recording and destroyed afterwards
-/// (nothing stays in memory between recordings).
+/// Outline windows are created on first use and then only hidden/shown.
+/// (Destroying WebView windows blocks the UI thread for a moment on Windows,
+/// which made the bar's buttons unresponsive right after a capture.)
 pub fn hide_frame(app: &AppHandle) {
     for i in 0..4 {
         if let Some(w) = app.get_webview_window(&format!("{EDGE_PREFIX}{i}")) {
-            let _ = w.destroy();
+            let _ = w.hide();
         }
     }
 }

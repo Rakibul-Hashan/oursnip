@@ -57,6 +57,7 @@ export type SettingsPayload = {
   settings: Settings;
   features: Features;
   resolvedSaveDir: string;
+  settingsFile: string;
   hotkeyErrors: string[];
   version: string;
 };
@@ -134,6 +135,7 @@ const mockInvoke = async (cmd: string, args?: unknown): Promise<unknown> => {
         settings: mockState.settings,
         features: MOCK_FEATURES,
         resolvedSaveDir: "C:\\Users\\you\\Pictures\\Screenshots",
+        settingsFile: "C:\\Users\\you\\AppData\\Roaming\\app.oursnip.desktop\\settings.json",
         hotkeyErrors: [],
         version: "0.1.0-dev",
       } satisfies SettingsPayload;
