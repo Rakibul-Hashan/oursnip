@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OurSnip — Screenshots in one key, for Windows</title>
+    <meta
+      name="description"
+      content="Press PrtSc, drag, mark it up, paste. OurSnip is a free, lightweight screenshot tool for Windows with scrolling capture and GIF recording."
+    />
+    <meta name="theme-color" content="#22b5ec" />
+    <meta property="og:title" content="OurSnip — Screenshots in one key" />
+    <meta property="og:description" content="Free screenshot tool for Windows: annotate, scrolling capture and GIF recording." />
+    <meta property="og:image" content="assets/oursnip-icon.png" />
+    <meta property="og:type" content="website" />
+    <link rel="icon" type="image/png" href="assets/favicon.png" />
+    <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Geist:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+
+  </head>
+
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <!-- ============================================================ NAV -->
+    <header class="nav" data-nav>
+      <a class="brand" href="#top" aria-label="OurSnip home">
+        <img src="assets/oursnip-icon.png" alt="" width="30" height="30" />
+        <span>OurSnip</span>
+      </a>
+      <nav class="nav__links" aria-label="Sections">
+        <a href="#capture">Features</a>
+        <a href="#how">How it works</a>
+        <a href="#keys">Shortcuts</a>
+      </nav>
+      <a class="nav__cta" data-download href="https://github.com/Rakibul-Hashan/oursnip/releases/latest" rel="noopener">Download</a>
+    </header>
+
+    <!-- =========================================================== HERO -->
+    <section class="hero" id="top" data-hero>
+      <canvas class="hero__scene" data-scene aria-hidden="true"></canvas>
+      <div class="hero__aura" aria-hidden="true"></div>
+
+      <div class="hero__inner">
+        <p class="hero__kicker" data-reveal>Free screenshot tool for Windows</p>
+        <h1 class="hero__title" data-hero-title>
+          Press one key.<br />Snip anything.
+        </h1>
+        <p class="hero__sub" data-reveal>
+          Drag over any part of your screen, mark it up with arrows, text and pixelate, then paste it anywhere.
+          Scrolling capture and GIF recording are built in.
+        </p>
+        <div class="hero__actions" data-reveal>
+          <a class="btn btn--primary" data-magnetic data-download data-download-label-auto href="https://github.com/Rakibul-Hashan/oursnip/releases/latest" rel="noopener">
+            <span class="btn__label">Download for Windows</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12M6 11l6 6 6-6M5 20h14" /></svg>
+          </a>
+          <p class="hero__meta" data-download-meta>For Windows 10 and 11. No account needed.</p>
+        </div>
+      </div>
+
+      <!-- Live "snip": draws itself over the headline, then follows your drag -->
+      <svg class="snip" data-snip aria-hidden="true">
+        <defs>
+          <mask id="snip-hole">
+            <rect width="100%" height="100%" fill="#fff" />
+            <rect data-snip-hole fill="#000" />
+          </mask>
+        </defs>
+        <rect class="snip__dim" width="100%" height="100%" mask="url(#snip-hole)" data-snip-dim />
+        <rect class="snip__edge" data-snip-edge />
+        <rect class="snip__ants" data-snip-ants />
+        <g data-snip-handles></g>
+        <path class="snip__arrow" data-snip-arrow />
+      </svg>
+      <div class="snip__size" data-snip-size>0 × 0</div>
+      <div class="snip__toast" data-snip-toast role="status">Copied to clipboard</div>
+      <div class="cursor-read" data-cursor-read aria-hidden="true">x 0  y 0</div>
+
+      <p class="hero__hint" data-hint>Go on, drag anywhere on this screen</p>
+    </section>
+
+    <main id="main">
+      <!-- ============================================ CAPTURE (marquee) -->
+      <section class="capture" id="capture">
+        <div class="wrap">
+          <h2 class="h2" data-split>Everything you need<br />to show, not tell</h2>
+          <p class="lead" data-reveal>Hover to slow it down. Scroll faster and it keeps up.</p>
+        </div>
+
+        <div class="marquee" data-marquee>
+          <ul class="marquee__track" data-marquee-track>
+            <li class="tile tile--indigo">
+              <div class="tile__demo demo-annotate" aria-hidden="true">
+                <div class="demo-win"><i></i><i></i><i></i><b class="l70"></b><b class="l50"></b><b class="l80"></b></div>
+                <span class="demo-box"></span>
+                <svg class="demo-arrow" viewBox="0 0 140 70"><path d="M8 62 C46 58, 84 36, 126 12" /><path d="M112 8 L128 11 L119 25" /></svg>
+              </div>
+              <h3>Arrows, boxes &amp; text</h3>
+              <p>Ten colours. Mouse wheel changes the size.</p>
+            </li>
+            <li class="tile tile--mist">
+              <div class="tile__demo demo-scroll" aria-hidden="true">
+                <div class="demo-page"><div class="demo-page__inner">
+                  <b class="l80"></b><b class="l60"></b><b class="l70"></b><b class="l40"></b><b class="l80"></b><b class="l50"></b>
+                  <b class="l70"></b><b class="l60"></b><b class="l80"></b><b class="l40"></b><b class="l70"></b><b class="l50"></b>
+                </div></div>
+              </div>
+              <h3>Scrolling capture</h3>
+              <p>Whole pages and long file lists as one tall image.</p>
+            </li>
+            <li class="tile tile--sunset">
+              <div class="tile__demo demo-gif" aria-hidden="true">
+                <div class="demo-rec"><span class="demo-rec__dot"></span>REC <time>00:07</time><em>❚❚</em><em class="is-stop">■</em></div>
+              </div>
+              <h3>Record a GIF</h3>
+              <p>Pause and resume. The pointer is drawn in.</p>
+            </li>
+            <li class="tile tile--night">
+              <div class="tile__demo demo-pixel" aria-hidden="true">
+                <span>Email</span><i class="px"></i>
+                <span>Password</span><i class="px"></i>
+              </div>
+              <h3>Pixelate</h3>
+              <p>Hide emails and passwords with one drag.</p>
+            </li>
+            <li class="tile tile--sky">
+              <div class="tile__demo demo-marker" aria-hidden="true">
+                <p>Ship the <mark>release notes</mark> before Friday</p>
+              </div>
+              <h3>Highlighter</h3>
+              <p>See-through marker that never hides the text.</p>
+            </li>
+            <li class="tile tile--paper">
+              <div class="tile__demo demo-update" aria-hidden="true">
+                <img src="assets/oursnip-icon.png" alt="" width="56" height="56" /><span class="demo-update__dot"></span>
+              </div>
+              <h3>Updates itself</h3>
+              <p>A green dot appears in the tray. One click installs it.</p>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ========================================= HOW IT WORKS (pinned) -->
+      <section class="how" id="how" data-how>
+        <div class="how__inner wrap">
+          <div class="how__copy">
+            <h2 class="h2" data-split>Three moves,<br />two seconds</h2>
+            <ol class="how__steps">
+              <li data-step="0"><strong>Press PrtSc</strong><span>The screen freezes and dims.</span></li>
+              <li data-step="1"><strong>Drag over what matters</strong><span>The size shows as you go. Eight handles to adjust.</span></li>
+              <li data-step="2"><strong>Mark it up and paste</strong><span>Ctrl+C copies and closes. Done.</span></li>
+            </ol>
+          </div>
+
+          <div class="how__stage" aria-hidden="true">
+            <div class="mock">
+              <div class="mock__bar"><i></i><i></i><i></i><span>Quarterly report.xlsx</span></div>
+              <div class="mock__body">
+                <div class="mock__chart">
+                  <b style="--h: 40%"></b><b style="--h: 65%"></b><b style="--h: 52%"></b><b style="--h: 84%"></b><b style="--h: 70%"></b>
+                </div>
+                <div class="mock__rows"><b class="l80"></b><b class="l60"></b><b class="l70"></b><b class="l50"></b></div>
+              </div>
+              <div class="mock__dim" data-how-dim></div>
+              <div class="mock__sel" data-how-sel><span class="mock__size" data-how-size>0 × 0</span></div>
+              <svg class="mock__arrow" viewBox="0 0 160 90" data-how-arrow><path d="M10 80 C60 76, 110 50, 146 14" /><path d="M130 10 L148 13 L139 29" /></svg>
+              <div class="mock__key" data-how-key>PrtSc</div>
+              <div class="mock__toast" data-how-toast>Copied to clipboard</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ====================================== SHORTCUTS (interactive) -->
+      <section class="keys wrap" id="keys">
+        <h2 class="h2" data-split>Your fingers already<br />know the shortcuts</h2>
+        <p class="lead" data-reveal>Try them on your keyboard right now, or tap a key.</p>
+
+        <div class="keys__board" data-keys>
+          <button class="key key--wide" data-key="printscreen" data-tip="Open OurSnip and select an area">PrtSc</button>
+          <button class="key" data-key="c" data-tip="Ctrl + C copies and closes">C</button>
+          <button class="key" data-key="s" data-tip="Ctrl + S saves the image">S</button>
+          <button class="key" data-key="z" data-tip="Ctrl + Z undoes the last mark">Z</button>
+          <button class="key" data-key="a" data-tip="A picks the arrow tool">A</button>
+          <button class="key" data-key="t" data-tip="T picks the text tool">T</button>
+          <button class="key" data-key="b" data-tip="B pixelates private info">B</button>
+          <button class="key key--wide" data-key="enter" data-tip="Enter copies, just like Ctrl + C">Enter</button>
+          <button class="key key--wide" data-key="escape" data-tip="Esc closes without saving">Esc</button>
+        </div>
+        <p class="keys__tip" data-keys-tip role="status">Press a key to see what it does.</p>
+      </section>
+
+      <!-- ========================================================= CTA -->
+      <section class="cta wrap">
+        <div class="cta__card" data-cta>
+          <h2 class="cta__title" data-split>Ready when<br />your screen is.</h2>
+          <a class="btn btn--primary btn--xl" data-magnetic data-download href="https://github.com/Rakibul-Hashan/oursnip/releases/latest" rel="noopener">
+            <span class="btn__label">Download OurSnip</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12M6 11l6 6 6-6M5 20h14" /></svg>
+          </a>
+          <p class="cta__meta" data-download-meta>Free for Windows 10 and 11. Updates itself.</p>
+        </div>
+      </section>
+    </main>
+
+    <!-- ========================================================== FOOTER -->
+    <footer class="footer">
+      <div class="footer__top wrap">
+        <div>
+          <img src="assets/oursnip-icon.png" alt="OurSnip" width="56" height="56" />
+          <p class="footer__line">Screenshots in one key.</p>
+        </div>
+        <div class="footer__cols">
+          <div>
+            <h3>Product</h3>
+            <a href="#capture">Features</a>
+            <a href="#how">How it works</a>
+            <a href="https://github.com/Rakibul-Hashan/oursnip/releases" rel="noopener">Release notes</a>
+          </div>
+          <div>
+            <h3>Help</h3>
+            <a href="https://github.com/Rakibul-Hashan/oursnip/issues" rel="noopener">Report a bug</a>
+            <a href="https://github.com/Rakibul-Hashan/oursnip" rel="noopener">Source on GitHub</a>
+          </div>
+          <div>
+            <h3>Made by</h3>
+            <a href="https://rakibulhashanrabbi.com" rel="noopener">Rakibul Hashan Rabbi</a>
+            <a href="https://buymeacoffee.com/rakibulhashanrabbi" rel="noopener">Buy me a coffee</a>
+          </div>
+        </div>
+      </div>
+      <p class="footer__legal wrap">© <span data-year>2026</span> OurSnip by ZeroBoolean</p>
+    </footer>
+
+    <!-- GSAP (+ScrollTrigger, SplitText — free since 3.13) and Lenis smooth scroll -->
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/ScrollTrigger.min.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/SplitText.min.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/lenis@1.3.30/dist/lenis.min.js" defer></script>
+    <!-- Plain script (not a module) so the page also works when opened from disk -->
+    <script src="js/app.js" defer></script>
+  </body>
+</html>
