@@ -130,6 +130,22 @@
         </p>
       </section>
 
+      <section class="card" id="card-update">
+        <h2>Updates</h2>
+        <div class="row">
+          <span id="update-text">You have the latest version.</span>
+          <span class="update-actions">
+            <button type="button" class="btn" id="update-check">Check now</button>
+            <button type="button" class="btn btn--primary" id="update-install" hidden>Update now</button>
+          </span>
+        </div>
+        <progress id="update-progress" max="100" value="0" hidden></progress>
+        <pre class="update-notes" id="update-notes" hidden></pre>
+        <label class="check"><input id="autoUpdate" type="checkbox" /> Check for updates automatically</label>
+        <p class="note">Updates come from this app's GitHub Releases page and are signature-checked before installing.</p>
+        <p class="note feature-missing" hidden>This build was made without auto-update.</p>
+      </section>
+
       <section class="card">
         <h2>General</h2>
         <label class="check"><input id="autostart" type="checkbox" /> Start automatically when I sign in</label>

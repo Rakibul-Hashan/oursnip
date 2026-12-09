@@ -1,6 +1,13 @@
 import "../shared/theme.css";
 import "./settings.css";
-import { DEFAULT_SETTINGS, invoke, type Settings, type SettingsPayload } from "../shared/api";
+import {
+  DEFAULT_SETTINGS,
+  invoke,
+  listen,
+  type Settings,
+  type SettingsPayload,
+  type UpdateStatus,
+} from "../shared/api";
 import { APP_NAME } from "../shared/brand";
 import { attachRecorder } from "./hotkey";
 
@@ -22,6 +29,7 @@ const f = {
   defaultLineWidth: $<HTMLInputElement>("defaultLineWidth"),
   imgbbApiKey: $<HTMLInputElement>("imgbbApiKey"),
   autostart: $<HTMLInputElement>("autostart"),
+  autoUpdate: $<HTMLInputElement>("autoUpdate"),
   enableGif: $<HTMLInputElement>("enableGif"),
   enableScrolling: $<HTMLInputElement>("enableScrolling"),
   gifFps: $<HTMLInputElement>("gifFps"),
@@ -61,6 +69,7 @@ const fill = (s: Settings): void => {
   f.defaultLineWidth.value = String(s.defaultLineWidth);
   f.imgbbApiKey.value = s.imgbbApiKey;
   f.autostart.checked = s.autostart;
+  f.autoUpdate.checked = s.autoUpdate;
   f.enableGif.checked = s.enableGif;
   f.enableScrolling.checked = s.enableScrolling;
   f.gifFps.value = String(s.gifFps);
@@ -84,6 +93,7 @@ const read = (): Settings => ({
   defaultLineWidth: Math.min(40, Math.max(1, Number(f.defaultLineWidth.value) || 3)),
   imgbbApiKey: f.imgbbApiKey.value.trim(),
   autostart: f.autostart.checked,
+  autoUpdate: f.autoUpdate.checked,
   enableGif: f.enableGif.checked,
   enableScrolling: f.enableScrolling.checked,
   gifFps: num(f.gifFps, 1, 30, DEFAULT_SETTINGS.gifFps),
@@ -99,11 +109,12 @@ const showFeatures = (features: SettingsPayload["features"]): void => {
   const cards: Array<[string, boolean]> = [
     ["card-gif", features.gif],
     ["card-scroll", features.scrolling],
+    ["card-update", features.autoUpdate],
   ];
   for (const [id, available] of cards) {
     const card = $(id);
     card.classList.toggle("is-unavailable", !available);
-    card.querySelectorAll<HTMLInputElement>("input").forEach((i) => (i.disabled = !available));
+    card.querySelectorAll<HTMLInputElement | HTMLButtonElement>("input, button").forEach((i) => (i.disabled = !available));
     card.querySelector<HTMLElement>(".feature-missing")!.hidden = available;
   }
 };
@@ -194,6 +205,52 @@ document.addEventListener("keydown", (e) => {
     void save();
   }
 });
+
+// ------------------------------------------------------------------ updates --
+const updateText = $("update-text");
+const updateCheck = $<HTMLButtonElement>("update-check");
+const updateInstall = $<HTMLButtonElement>("update-install");
+const updateProgress = $<HTMLProgressElement>("update-progress");
+const updateNotes = $<HTMLPreElement>("update-notes");
+
+const renderUpdate = (u: UpdateStatus): void => {
+  updateInstall.hidden = u.state !== "available";
+  updateCheck.disabled = u.state === "checking" || u.state === "downloading" || u.state === "unavailable";
+  updateProgress.hidden = u.state !== "downloading";
+  updateProgress.value = u.progress ?? 0;
+  updateNotes.hidden = !(u.state === "available" && u.notes);
+  updateNotes.textContent = u.notes ?? "";
+  const text: Record<UpdateStatus["state"], string> = {
+    idle: `Version ${u.current}`,
+    checking: "Checking…",
+    none: `You have the latest version (${u.current}).`,
+    available: `Version ${u.version} is available (you have ${u.current}).`,
+    downloading: `Downloading ${u.version}… ${Math.round(u.progress ?? 0)}% — the app restarts when done.`,
+    error: `⚠ ${u.message ?? "Update failed"}`,
+    unavailable: "Auto-update is not included in this build.",
+  };
+  updateText.textContent = text[u.state];
+};
+
+updateCheck.addEventListener("click", () => {
+  invoke<UpdateStatus>("check_update").then(renderUpdate).catch((e) => setStatus(String(e), "error"));
+});
+updateInstall.addEventListener("click", () => {
+  updateInstall.disabled = true;
+  invoke("install_update")
+    .catch((e) => setStatus(String(e), "error"))
+    .finally(() => (updateInstall.disabled = false));
+});
+void listen<UpdateStatus>("update:status", renderUpdate);
+// Tray "Update…" item: bring the Updates card into view (and check if we haven't yet).
+void listen("update:focus", () => {
+  $("card-update").scrollIntoView({ behavior: "smooth", block: "center" });
+  invoke<UpdateStatus>("update_status")
+    .then((u) => (u.state === "idle" || u.state === "none" ? invoke<UpdateStatus>("check_update") : u))
+    .then(renderUpdate)
+    .catch(() => undefined);
+});
+invoke<UpdateStatus>("update_status").then(renderUpdate).catch(() => undefined);
 
 invoke<SettingsPayload>("get_settings")
   .then(showPayload)

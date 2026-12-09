@@ -16,6 +16,7 @@ export type Settings = {
   copyAfterSave: boolean;
   imgbbApiKey: string;
   autostart: boolean;
+  autoUpdate: boolean;
   defaultColor: string;
   defaultLineWidth: number;
   enableGif: boolean;
@@ -29,14 +30,23 @@ export type Settings = {
 };
 
 /** Optional modules compiled into this build (Cargo features). */
-export type Features = { gif: boolean; scrolling: boolean };
+export type Features = { gif: boolean; scrolling: boolean; autoUpdate: boolean };
+
+export type UpdateStatus = {
+  state: "idle" | "checking" | "none" | "available" | "downloading" | "error" | "unavailable";
+  current: string;
+  version: string | null;
+  notes: string | null;
+  progress: number | null;
+  message: string | null;
+};
 
 export type OverlayConfig = { settings: Settings; features: Features };
 
 export type Region = { x: number; y: number; w: number; h: number };
 
 export type RecStatus = {
-  state: "recording" | "processing" | "done" | "error";
+  state: "recording" | "paused" | "processing" | "done" | "error";
   kind: "gif" | "scroll" | "";
   label: string;
   path: string | null;
@@ -63,6 +73,7 @@ export const DEFAULT_SETTINGS: Settings = {
   copyAfterSave: false,
   imgbbApiKey: "",
   autostart: false,
+  autoUpdate: true,
   defaultColor: "#ff1e1e",
   defaultLineWidth: 3,
   enableGif: true,
@@ -75,7 +86,7 @@ export const DEFAULT_SETTINGS: Settings = {
   scrollMaxShots: 60,
 };
 
-const MOCK_FEATURES: Features = { gif: true, scrolling: true };
+const MOCK_FEATURES: Features = { gif: true, scrolling: true, autoUpdate: true };
 
 // ---------------------------------------------------------------- mock ----
 const mockState = { settings: { ...DEFAULT_SETTINGS } };
@@ -133,6 +144,16 @@ const mockInvoke = async (cmd: string, args?: unknown): Promise<unknown> => {
       return "C:\\Users\\you\\Pictures\\Screenshots\\Screenshot_mock.png";
     case "pick_folder":
       return "D:\\Screens";
+    case "update_status":
+    case "check_update":
+      return {
+        state: "available",
+        current: "0.3.0-dev",
+        version: "0.4.0",
+        notes: "Scrolling capture improvements\nNew step-number tool",
+        progress: null,
+        message: null,
+      } satisfies UpdateStatus;
     default:
       return null;
   }

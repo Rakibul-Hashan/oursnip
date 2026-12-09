@@ -16,7 +16,7 @@ body {
   -webkit-user-select: none;
 }
 
-/* Window is 380×44 logical px (see BAR_W / BAR_H in src-tauri/src/record.rs). */
+/* Window is 420×44 logical px (see BAR_W / BAR_H in src-tauri/src/record.rs). */
 .bar {
   display: flex;
   align-items: center;
@@ -31,6 +31,10 @@ body {
   height: 10px;
   border-radius: 50%;
   background: #ff3b30;
+}
+
+[data-state="paused"] .indicator {
+  background: #a1a1aa;
 }
 
 [data-state="recording"] .indicator {

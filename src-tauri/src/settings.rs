@@ -26,6 +26,8 @@ pub struct Settings {
     /// Optional free ImgBB key to enable Upload / Search similar.
     pub imgbb_api_key: String,
     pub autostart: bool,
+    /// Look for new versions on GitHub Releases in the background.
+    pub auto_update: bool,
     pub default_color: String,
     pub default_line_width: u8,
 
@@ -58,6 +60,7 @@ impl Default for Settings {
             copy_after_save: false,
             imgbb_api_key: String::new(),
             autostart: false,
+            auto_update: true,
             default_color: "#ff1e1e".into(),
             default_line_width: 3,
             enable_gif: true,

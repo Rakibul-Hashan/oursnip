@@ -1,25 +1,42 @@
 //! Joins successive screenshots of a scrolling area into one tall image.
 //!
-//! Each new frame is compared with the previous one row by row (hashes).
-//! Rows that did not move at the top (sticky header) or bottom (footer) are
-//! excluded; inside the moving band we look for the vertical shift `dy` that
-//! makes the two frames line up, then append the `dy` newly revealed rows.
+//! Each new frame is compared with the previous one row by row. Rows that did
+//! not move at the top (sticky header / column headers) or bottom (footer,
+//! status bar) are excluded; inside the moving band we look for the vertical
+//! shift `dy` that best lines the two frames up, then append the `dy` newly
+//! revealed rows.
+//!
+//! Robustness for real apps (File Explorer, Settings, browsers, editors):
+//! - rows are compared on a down-sampled signature with a small tolerance;
+//! - rows near the mouse pointer are ignored (hover highlights change them);
+//! - a share of rows may mismatch (blinking caret, animations);
+//! - a moving scrollbar on the right is ignored;
+//! - blank rows prove nothing, so they are not counted as evidence.
 
 #![cfg_attr(not(feature = "scrolling-capture"), allow(dead_code))]
 
-/// Columns ignored on the right edge — the scrollbar thumb moves every step.
-const SCROLLBAR_MARGIN: usize = 24;
-/// Minimum share of informative rows that must match for a shift to count.
-const MATCH_RATIO: f64 = 0.97;
+/// Width of one signature cell in pixels.
+const CELL: usize = 4;
+/// Mean absolute luminance difference per cell still considered "the same row".
+const ROW_TOLERANCE: u32 = 3;
+/// Minimum share of informative rows that must match for a shift to be accepted.
+const MATCH_RATIO: f64 = 0.90;
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum Step {
     /// `dy` new rows were appended.
     Appended(usize),
-    /// Nothing moved — usually the end of the page.
+    /// Nothing moved — usually the end of the list/page.
     NoChange,
-    /// The frames do not overlap (scrolled too far, or content changed).
+    /// The frames do not overlap (scrolled too far, or the content changed).
     NoOverlap,
+}
+
+struct Row {
+    hash: u64,
+    cells: Vec<u8>,
+    /// false for (nearly) single-colour rows: blank space matches anywhere.
+    informative: bool,
 }
 
 pub struct Stitcher {
@@ -27,41 +44,65 @@ pub struct Stitcher {
     height: usize,
     out: Vec<u8>,
     prev: Vec<u8>,
+    prev_rows: Vec<Row>,
+    last_dy: Option<usize>,
 }
 
-struct RowInfo {
-    hash: u64,
-    /// false for single-colour rows (blank space matches anywhere, so it proves nothing).
-    informative: bool,
+fn luminance(px: &[u8]) -> u32 {
+    (u32::from(px[0]) * 54 + u32::from(px[1]) * 183 + u32::from(px[2]) * 19) >> 8
 }
 
-fn analyze(frame: &[u8], width: usize, height: usize) -> Vec<RowInfo> {
-    let x_end = width.saturating_sub(SCROLLBAR_MARGIN.min(width / 10)).max(1);
+/// Ignore a strip on the right where scrollbars live (their thumb moves).
+fn usable_width(width: usize) -> usize {
+    let margin = (width * 6 / 100).clamp(16, 64);
+    width.saturating_sub(margin).max(CELL.min(width))
+}
+
+fn analyze(frame: &[u8], width: usize, height: usize) -> Vec<Row> {
+    let uw = usable_width(width);
     (0..height)
         .map(|y| {
-            let row = &frame[y * width * 4..y * width * 4 + x_end * 4];
-            // FNV-1a over RGB (alpha is always opaque for screen captures).
+            let row = &frame[y * width * 4..(y * width + uw) * 4];
             let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
-            for px in row.chunks_exact(4) {
-                for &b in &px[..3] {
-                    hash ^= u64::from(b);
-                    hash = hash.wrapping_mul(0x0100_0000_01b3);
+            let mut cells = Vec::with_capacity(uw / CELL + 1);
+            let (mut lo, mut hi) = (u32::MAX, 0u32);
+            for cell in row.chunks(CELL * 4) {
+                let mut sum = 0u32;
+                for px in cell.chunks_exact(4) {
+                    for &b in &px[..3] {
+                        hash ^= u64::from(b);
+                        hash = hash.wrapping_mul(0x0100_0000_01b3);
+                    }
+                    let l = luminance(px);
+                    lo = lo.min(l);
+                    hi = hi.max(l);
+                    sum += l;
                 }
+                cells.push((sum / (cell.len() / 4).max(1) as u32) as u8);
             }
-            let first = &row[..3];
-            let informative = row.chunks_exact(4).any(|px| &px[..3] != first);
-            RowInfo { hash, informative }
+            Row { hash, cells, informative: hi.saturating_sub(lo) > 24 }
         })
         .collect()
 }
 
+fn same(a: &Row, b: &Row) -> bool {
+    if a.hash == b.hash {
+        return true;
+    }
+    let diff: u32 = a.cells.iter().zip(&b.cells).map(|(x, y)| u32::from(x.abs_diff(*y))).sum();
+    diff <= ROW_TOLERANCE * a.cells.len() as u32
+}
+
 impl Stitcher {
     pub fn new(first: Vec<u8>, width: u32, height: u32) -> Self {
+        let (w, h) = (width as usize, height as usize);
         Self {
-            width: width as usize,
-            height: height as usize,
+            width: w,
+            height: h,
             out: first.clone(),
+            prev_rows: analyze(&first, w, h),
             prev: first,
+            last_dy: None,
         }
     }
 
@@ -69,25 +110,29 @@ impl Stitcher {
         self.out.len() / (self.width * 4)
     }
 
-    fn row_bytes(&self) -> usize {
-        self.width * 4
-    }
-
-    pub fn push(&mut self, cur: Vec<u8>) -> Step {
+    /// `ignore`: rows (frame coordinates) to leave out of matching, e.g. the
+    /// rows around the mouse pointer.
+    pub fn push(&mut self, cur: Vec<u8>, ignore: std::ops::Range<usize>) -> Step {
         let (w, h) = (self.width, self.height);
         debug_assert_eq!(cur.len(), w * h * 4);
-        let a = analyze(&self.prev, w, h);
+        let a = &self.prev_rows;
         let b = analyze(&cur, w, h);
+        let skip = |y: usize| ignore.contains(&y);
 
-        let top = a.iter().zip(&b).take_while(|(p, c)| p.hash == c.hash).count();
+        let top = (0..h).take_while(|&y| skip(y) || same(&a[y], &b[y])).count();
         if top == h {
             return Step::NoChange;
         }
-        let bottom = a.iter().rev().zip(b.iter().rev()).take_while(|(p, c)| p.hash == c.hash).count();
-        let band = h.saturating_sub(top + bottom);
-        let min_overlap = (band / 10).max(8);
+        let bottom = (0..h - top)
+            .take_while(|&k| {
+                let y = h - 1 - k;
+                skip(y) || same(&a[y], &b[y])
+            })
+            .count();
+        let band = h - top - bottom;
+        let min_overlap = (band / 8).max(12);
 
-        // Find the shift whose overlap matches best (ties -> smallest shift).
+        // Score every shift; best = highest match ratio, then closest to the last shift.
         let mut best: Option<(usize, f64)> = None;
         for dy in 1..band {
             let overlap = band - dy;
@@ -96,23 +141,36 @@ impl Stitcher {
             }
             let (mut informative, mut matched) = (0usize, 0usize);
             for i in 0..overlap {
-                let p = &a[top + dy + i];
-                if p.informative {
-                    informative += 1;
-                    if p.hash == b[top + i].hash {
-                        matched += 1;
-                    }
+                let (py, cy) = (top + dy + i, top + i);
+                if skip(py) || skip(cy) || !a[py].informative {
+                    continue;
+                }
+                informative += 1;
+                if same(&a[py], &b[cy]) {
+                    matched += 1;
                 }
             }
-            if informative < 3 {
+            if informative < 4 {
                 continue;
             }
             let ratio = matched as f64 / informative as f64;
-            if ratio >= MATCH_RATIO && best.map_or(true, |(_, r)| ratio > r) {
-                best = Some((dy, ratio));
-                if ratio >= 1.0 {
-                    break;
+            if ratio < MATCH_RATIO {
+                continue;
+            }
+            let better = match best {
+                None => true,
+                Some((bdy, br)) => {
+                    if (ratio - br).abs() > 0.02 {
+                        ratio > br
+                    } else {
+                        // Near-tie: prefer the shift closest to the previous one.
+                        let target = self.last_dy.unwrap_or(0);
+                        dy.abs_diff(target) < bdy.abs_diff(target)
+                    }
                 }
+            };
+            if better {
+                best = Some((dy, ratio));
             }
         }
         let Some((dy, _)) = best else {
@@ -120,12 +178,13 @@ impl Stitcher {
         };
 
         // `out` ends with the previous frame (footer included). Drop that footer,
-        // then append the newly revealed rows plus the (identical) footer.
-        let rb = self.row_bytes();
+        // then append the newly revealed rows plus the (unchanged) footer.
+        let rb = w * 4;
         self.out.truncate(self.out.len() - bottom * rb);
-        let start = (h - bottom - dy) * rb;
-        self.out.extend_from_slice(&cur[start..]);
+        self.out.extend_from_slice(&cur[(h - bottom - dy) * rb..]);
         self.prev = cur;
+        self.prev_rows = b;
+        self.last_dy = Some(dy);
         Step::Appended(dy)
     }
 
@@ -139,19 +198,22 @@ impl Stitcher {
 mod tests {
     use super::*;
 
-    /// A tall "page": header + text-like rows + blank gaps + footer.
+    const HEADER: usize = 30;
+    const FOOTER: usize = 20;
+    const ROW_H: usize = 22;
+
+    /// A tall "file list": rows of text-like pixels separated by blank gaps.
     fn page(width: usize, height: usize) -> Vec<u8> {
         let mut v = vec![255u8; width * height * 4];
         let mut seed: u32 = 12345;
         for y in 0..height {
-            if y % 17 < 4 {
-                continue; // blank line gap
+            if y % ROW_H < 5 {
+                continue;
             }
             for x in 0..width {
                 seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
-                let on = (seed >> 16) % 5 == 0;
-                let i = (y * width + x) * 4;
-                if on {
+                if (seed >> 16) % 5 == 0 {
+                    let i = (y * width + x) * 4;
                     v[i] = (y % 251) as u8;
                     v[i + 1] = (x % 199) as u8;
                     v[i + 2] = 40;
@@ -161,51 +223,50 @@ mod tests {
         v
     }
 
-    const HEADER: usize = 30;
-    const FOOTER: usize = 20;
-
-    /// What the screen shows when the page is scrolled by `offset` rows:
-    /// fixed header/footer, scrolling content, and a moving scrollbar thumb.
-    fn view(content: &[u8], width: usize, vh: usize, offset: usize) -> Vec<u8> {
+    /// Screen with fixed header/footer, scrolling content, a moving scrollbar
+    /// and (optionally) a hover-highlighted row under the mouse at `hover_y`.
+    fn view(content: &[u8], width: usize, vh: usize, offset: usize, hover_y: Option<usize>) -> Vec<u8> {
         let mut v = vec![0u8; width * vh * 4];
         for y in 0..vh {
             for x in 0..width {
                 let i = (y * width + x) * 4;
                 let px: [u8; 4] = if y < HEADER {
-                    [20, 80, 200, 255]
+                    if (y == 10) && (5..40).contains(&x) { [255, 0, 0, 255] } else { [20, 80, 200, 255] }
                 } else if y >= vh - FOOTER {
                     [60, 60, 60, 255]
                 } else if x >= width - 12 {
-                    // scrollbar: thumb position depends on offset
                     if (y + offset / 4) % 50 < 10 { [120, 120, 120, 255] } else { [230, 230, 230, 255] }
                 } else {
                     let cy = offset + y - HEADER;
                     let j = (cy * width + x) * 4;
-                    [content[j], content[j + 1], content[j + 2], 255]
+                    let mut p = [content[j], content[j + 1], content[j + 2], 255];
+                    // Hover: tint the whole row band under the pointer light blue.
+                    if let Some(hy) = hover_y {
+                        let row_start = hy - ((offset + hy - HEADER) % ROW_H);
+                        if y >= row_start && y < row_start + ROW_H && p[..3] == [255, 255, 255] {
+                            p = [229, 243, 255, 255];
+                        }
+                    }
+                    p
                 };
                 v[i..i + 4].copy_from_slice(&px);
             }
         }
-        // text in the header that never changes
-        for x in 5..40 {
-            let i = (10 * width + x) * 4;
-            v[i] = 255;
-        }
         v
     }
 
-    #[test]
-    fn stitches_back_the_full_page() {
-        let (w, vh, total) = (200usize, 300usize, 1500usize);
+    fn run(step: usize, hover: Option<usize>) {
+        let (w, vh, total) = (240usize, 320usize, 1600usize);
         let content = page(w, total);
         let visible = vh - HEADER - FOOTER;
-        let step = 90;
+        let ignore = hover.map(|y| y.saturating_sub(ROW_H)..y + ROW_H).unwrap_or(0..0);
 
-        let mut st = Stitcher::new(view(&content, w, vh, 0), w as u32, vh as u32);
+        // First frame is taken before the pointer moves over the area: no hover.
+        let mut st = Stitcher::new(view(&content, w, vh, 0, None), w as u32, vh as u32);
         let mut offset = 0;
         loop {
             let next = (offset + step).min(total - visible);
-            let r = st.push(view(&content, w, vh, next));
+            let r = st.push(view(&content, w, vh, next, hover), ignore.clone());
             if next == offset {
                 assert_eq!(r, Step::NoChange);
                 break;
@@ -216,7 +277,6 @@ mod tests {
         let (img, iw, ih) = st.finish();
         assert_eq!(iw as usize, w);
         assert_eq!(ih as usize, HEADER + total + FOOTER);
-        // Content area (excluding scrollbar column) must equal the original page.
         for y in 0..total {
             for x in 0..w - 12 {
                 let a = ((HEADER + y) * w + x) * 4;
@@ -227,10 +287,26 @@ mod tests {
     }
 
     #[test]
+    fn stitches_back_the_full_page() {
+        run(90, None);
+    }
+
+    #[test]
+    fn ignores_hover_highlight_under_pointer() {
+        // Pointer in the upper quarter, like the real capture loop.
+        run(66, Some(HEADER + 40));
+    }
+
+    #[test]
+    fn small_steps_work() {
+        run(23, Some(HEADER + 40));
+    }
+
+    #[test]
     fn reports_no_overlap_when_scrolled_too_far() {
-        let (w, vh, total) = (200usize, 300usize, 2000usize);
+        let (w, vh, total) = (240usize, 320usize, 2000usize);
         let content = page(w, total);
-        let mut st = Stitcher::new(view(&content, w, vh, 0), w as u32, vh as u32);
-        assert_eq!(st.push(view(&content, w, vh, 600)), Step::NoOverlap);
+        let mut st = Stitcher::new(view(&content, w, vh, 0, None), w as u32, vh as u32);
+        assert_eq!(st.push(view(&content, w, vh, 700, None), 0..0), Step::NoOverlap);
     }
 }

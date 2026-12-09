@@ -13,13 +13,15 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use std::{path::PathBuf, sync::atomic::Ordering};
-use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize};
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindowBuilder};
 
 pub const RECBAR: &str = "recbar";
-pub const RECFRAME: &str = "recframe";
+/// The red outline is four thin windows placed *outside* the recorded area,
+/// so it can never block clicks or mouse-wheel events meant for the app below.
+const EDGE_PREFIX: &str = "recedge-";
 
 /// Recording-bar size in logical (CSS) pixels — keep in sync with recbar.css.
-const BAR_W: f64 = 380.0;
+const BAR_W: f64 = 420.0;
 const BAR_H: f64 = 44.0;
 
 /// Area to record, in physical pixels relative to the captured monitor.
@@ -46,7 +48,7 @@ impl Kind {
     }
 }
 
-/// What the recording bar shows. `state`: recording | processing | done | error.
+/// What the recording bar shows. `state`: recording | paused | processing | done | error.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RecStatus {
@@ -77,6 +79,10 @@ impl Job {
         s.rec_stop.load(Ordering::SeqCst) || s.rec_cancel.load(Ordering::SeqCst)
     }
 
+    pub fn paused(&self) -> bool {
+        self.app.state::<AppState>().rec_pause.load(Ordering::SeqCst)
+    }
+
     pub fn cancelled(&self) -> bool {
         self.app.state::<AppState>().rec_cancel.load(Ordering::SeqCst)
     }
@@ -95,15 +101,6 @@ impl Job {
     pub fn monitor(&self) -> Result<xcap::Monitor, String> {
         let p = self.geom.position;
         xcap::Monitor::from_point(p.x, p.y).map_err(|e| e.to_string())
-    }
-
-    /// Absolute screen position of the region's centre (physical px).
-    pub fn region_center(&self) -> (i32, i32) {
-        let p = self.geom.position;
-        (
-            p.x + (self.region.x + self.region.w / 2) as i32,
-            p.y + (self.region.y + self.region.h / 2) as i32,
-        )
     }
 }
 
@@ -133,21 +130,61 @@ pub fn feature_enabled(kind: Kind) -> bool {
     }
 }
 
-/// Place the dashed frame just outside the region and the bar below (or above) it.
-fn show_ui(app: &AppHandle, geom: MonitorGeom, r: Region) {
+pub fn is_edge(label: &str) -> bool {
+    label.starts_with(EDGE_PREFIX)
+}
+
+/// Create the four outline strips around the region (physical px, absolute).
+fn show_edges(app: &AppHandle, geom: MonitorGeom, r: Region) {
+    let s = geom.scale.max(0.5);
+    let t = (2.0 * s).ceil() as i32; // thickness
+    let g = (2.0 * s).ceil() as i32; // gap between area and outline
+    let (x, y) = (geom.position.x + r.x as i32, geom.position.y + r.y as i32);
+    let (w, h) = (r.w as i32, r.h as i32);
+    let rects = [
+        (x - g - t, y - g - t, w + 2 * (g + t), t), // top
+        (x - g - t, y + h + g, w + 2 * (g + t), t), // bottom
+        (x - g - t, y - g, t, h + 2 * g),           // left
+        (x + w + g, y - g, t, h + 2 * g),           // right
+    ];
+    for (i, (ex, ey, ew, eh)) in rects.into_iter().enumerate() {
+        let label = format!("{EDGE_PREFIX}{i}");
+        let window = match app.get_webview_window(&label) {
+            Some(win) => win,
+            None => match WebviewWindowBuilder::new(app, &label, WebviewUrl::App("recframe.html".into()))
+                .title("OurSnip outline")
+                .decorations(false)
+                .resizable(false)
+                .shadow(false)
+                .skip_taskbar(true)
+                .always_on_top(true)
+                .focused(false)
+                .visible(false)
+                .content_protected(true)
+                .background_color(tauri::window::Color(255, 59, 48, 255))
+                .build()
+            {
+                Ok(win) => win,
+                Err(e) => {
+                    log::warn!("outline window: {e}");
+                    continue;
+                }
+            },
+        };
+        let _ = window.set_position(PhysicalPosition::new(ex, ey));
+        let _ = window.set_size(PhysicalSize::new(ew.max(1) as u32, eh.max(1) as u32));
+        let _ = window.set_ignore_cursor_events(true);
+        let _ = window.show();
+    }
+}
+
+/// Place the bar below the area (or above it, or inside it for full-screen areas).
+fn show_bar(app: &AppHandle, geom: MonitorGeom, r: Region) {
     let s = geom.scale.max(0.5);
     let (ox, oy) = (geom.position.x, geom.position.y);
     let (mw, mh) = (geom.size.width as i32, geom.size.height as i32);
     let (rx, ry, rw, rh) = (r.x as i32, r.y as i32, r.w as i32, r.h as i32);
-
-    // Frame: 3 CSS px margin so the 2 px border never overlaps captured pixels.
-    let m = (3.0 * s).ceil() as i32;
-    if let Some(frame) = app.get_webview_window(RECFRAME) {
-        let _ = frame.set_position(PhysicalPosition::new(ox + rx - m, oy + ry - m));
-        let _ = frame.set_size(PhysicalSize::new((rw + 2 * m) as u32, (rh + 2 * m) as u32));
-        let _ = frame.show();
-        let _ = frame.set_ignore_cursor_events(true);
-    }
+    let m = (4.0 * s).ceil() as i32;
 
     let bw = (BAR_W * s).round() as i32;
     let bh = (BAR_H * s).round() as i32;
@@ -160,19 +197,24 @@ fn show_ui(app: &AppHandle, geom: MonitorGeom, r: Region) {
     } else if above >= oy {
         above
     } else {
-        // Full-screen region: sit inside it (the bar is excluded from capture).
+        // Full-screen area: sit inside it (the bar is excluded from capture).
         oy + ry + rh - bh - gap
     };
     if let Some(bar) = app.get_webview_window(RECBAR) {
         let _ = bar.set_size(PhysicalSize::new(bw as u32, bh as u32));
         let _ = bar.set_position(PhysicalPosition::new(bx, by));
+        let _ = bar.set_always_on_top(true);
         let _ = bar.show();
     }
 }
 
+/// Outline windows are created per recording and destroyed afterwards
+/// (nothing stays in memory between recordings).
 pub fn hide_frame(app: &AppHandle) {
-    if let Some(w) = app.get_webview_window(RECFRAME) {
-        let _ = w.hide();
+    for i in 0..4 {
+        if let Some(w) = app.get_webview_window(&format!("{EDGE_PREFIX}{i}")) {
+            let _ = w.destroy();
+        }
     }
 }
 
@@ -185,6 +227,17 @@ pub fn hide_all(app: &AppHandle) {
 
 pub fn request_stop(app: &AppHandle) {
     app.state::<AppState>().rec_stop.store(true, Ordering::SeqCst);
+}
+
+/// Toggle pause (GIF only). Returns the new paused state.
+pub fn toggle_pause(app: &AppHandle) -> bool {
+    let state = app.state::<AppState>();
+    if !state.rec_busy.load(Ordering::SeqCst) {
+        return false;
+    }
+    let paused = !state.rec_pause.load(Ordering::SeqCst);
+    state.rec_pause.store(paused, Ordering::SeqCst);
+    paused
 }
 
 pub fn request_cancel(app: &AppHandle) {
@@ -214,6 +267,7 @@ pub fn start(app: &AppHandle, kind: Kind, region: Region) -> Result<(), String> 
     }
     state.rec_stop.store(false, Ordering::SeqCst);
     state.rec_cancel.store(false, Ordering::SeqCst);
+    state.rec_pause.store(false, Ordering::SeqCst);
     let settings = state.settings.lock().unwrap().clone();
 
     emit(app, RecStatus {
@@ -223,7 +277,8 @@ pub fn start(app: &AppHandle, kind: Kind, region: Region) -> Result<(), String> 
         path: None,
         max_seconds: if kind == Kind::Gif { u32::from(settings.gif_max_seconds) } else { 0 },
     });
-    show_ui(app, geom, region);
+    show_bar(app, geom, region);
+    show_edges(app, geom, region);
 
     let job = Job { app: app.clone(), geom, region, settings };
     std::thread::spawn(move || {

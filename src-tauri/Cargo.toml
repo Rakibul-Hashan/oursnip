@@ -1,6 +1,6 @@
 [package]
 name = "oursnip"
-version = "0.2.0"
+version = "0.3.1"
 description = "Lightweight screenshot tool"
 edition = "2021"
 rust-version = "1.77"
@@ -29,11 +29,14 @@ log = "0.4"
 # Optional modules — drop them from `default` to build a lighter app.
 gif = { version = "0.14", optional = true }
 enigo = { version = "0.6", optional = true, default-features = false, features = ["x11rb"] }
+# native-tls = Windows' built-in TLS (SChannel): much smaller than bundling rustls.
+tauri-plugin-updater = { version = "2", optional = true, default-features = false, features = ["native-tls"] }
 
 [features]
-default = ["gif-recording", "scrolling-capture"]
+default = ["gif-recording", "scrolling-capture", "auto-update"]
 gif-recording = ["dep:gif"]
 scrolling-capture = ["dep:enigo"]
+auto-update = ["dep:tauri-plugin-updater"]
 
 # Size-first release profile: target is a ~2 MB installer.
 [profile.release]

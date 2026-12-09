@@ -7,7 +7,9 @@ const label = document.getElementById("label")!;
 const timer = document.getElementById("timer")!;
 const actions = document.getElementById("actions")!;
 
-let startedAt = 0;
+// Elapsed time only counts while actually recording (not while paused).
+let activeMs = 0;
+let resumedAt = 0;
 let tick = 0;
 let autoHide = 0;
 
@@ -33,26 +35,47 @@ const stopTimer = (): void => {
   tick = 0;
 };
 
+/** Called when a new recording starts (state goes back to "recording" from done/error/idle). */
+const resetTimer = (): void => {
+  stopTimer();
+  activeMs = 0;
+  resumedAt = 0;
+};
+
+const elapsedSec = (): number => Math.floor((activeMs + (resumedAt ? Date.now() - resumedAt : 0)) / 1000);
+
+const showTime = (s: RecStatus): void => {
+  const sec = elapsedSec();
+  timer.textContent = s.maxSeconds ? `${fmt(sec)} / ${fmt(s.maxSeconds)}` : fmt(sec);
+};
+
+const gifButtons = (paused: boolean, close: HTMLButtonElement): void => {
+  const pause = button(paused ? "▶ Resume" : "❚❚ Pause", () => {
+    invoke<boolean>("toggle_pause").catch((e) => (label.textContent = String(e)));
+  });
+  pause.title = paused ? "Continue recording" : "Pause — nothing is recorded until you resume";
+  actions.replaceChildren(pause, button("■ Stop", () => run("stop_recording"), "btn--primary"), close);
+};
+
 const render = (s: RecStatus): void => {
+  const prev = bar.dataset.state;
+  if (s.state === "recording" && prev !== "recording" && prev !== "paused") resetTimer();
   bar.dataset.state = s.state;
   window.clearTimeout(autoHide);
-  const close = button("✕", () => run(s.state === "recording" ? "cancel_recording" : "close_recbar"), "btn--icon");
-  close.title = s.state === "recording" ? "Cancel (discard)" : "Close";
+  const live = s.state === "recording" || s.state === "paused";
+  const close = button("✕", () => run(live ? "cancel_recording" : "close_recbar"), "btn--icon");
+  close.title = live ? "Cancel (discard the recording)" : "Close";
 
   switch (s.state) {
     case "recording": {
       if (s.kind === "gif") {
-        label.textContent = "Recording GIF";
+        label.textContent = "REC";
         if (!tick) {
-          startedAt = Date.now();
-          const update = (): void => {
-            const sec = Math.floor((Date.now() - startedAt) / 1000);
-            timer.textContent = s.maxSeconds ? `${fmt(sec)} / ${fmt(s.maxSeconds)}` : fmt(sec);
-          };
-          update();
-          tick = window.setInterval(update, 250);
+          if (!resumedAt) resumedAt = Date.now();
+          showTime(s);
+          tick = window.setInterval(() => showTime(s), 250);
         }
-        actions.replaceChildren(button("■ Stop", () => run("stop_recording"), "btn--primary"), close);
+        gifButtons(false, close);
       } else {
         stopTimer();
         timer.textContent = "";
@@ -61,6 +84,14 @@ const render = (s: RecStatus): void => {
       }
       break;
     }
+    case "paused":
+      if (resumedAt) activeMs += Date.now() - resumedAt;
+      resumedAt = 0;
+      stopTimer();
+      showTime(s);
+      label.textContent = "Paused";
+      gifButtons(true, close);
+      break;
     case "processing":
       stopTimer();
       timer.textContent = "";
@@ -97,7 +128,8 @@ const render = (s: RecStatus): void => {
 
 bar.addEventListener("pointerenter", () => window.clearTimeout(autoHide));
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") run(bar.dataset.state === "recording" ? "cancel_recording" : "close_recbar");
+  const live = bar.dataset.state === "recording" || bar.dataset.state === "paused";
+  if (e.key === "Escape") run(live ? "cancel_recording" : "close_recbar");
 });
 
 void listen<RecStatus>("rec:status", render);
@@ -105,12 +137,13 @@ invoke<RecStatus | null>("rec_status")
   .then((s) => s && render(s))
   .catch(() => undefined);
 
-// Browser preview: recbar.html?demo=gif|scroll|processing|done|error
+// Browser preview: recbar.html?demo=gif|paused|scroll|processing|done|error
 if (!isTauri()) {
   const demo = new URLSearchParams(location.search).get("demo") ?? "gif";
   const base: RecStatus = { state: "recording", kind: "gif", label: "", path: null, maxSeconds: 30 };
   const demos: Record<string, RecStatus> = {
     gif: base,
+    paused: { ...base, state: "paused" },
     scroll: { ...base, kind: "scroll", label: "7 shots · 4210 px" },
     processing: { ...base, state: "processing", label: "Saving GIF…" },
     done: { ...base, state: "done", label: "Recording_2026-12-09_10-30-00.gif · 1.4 MB", path: "C:\\demo.gif" },

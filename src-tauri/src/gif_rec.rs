@@ -142,8 +142,25 @@ pub fn run(job: &Job) -> Result<Option<Outcome>, String> {
     let started = Instant::now();
     let origin = job.geom.position;
 
+    // Pausing must not show up as a frozen stretch in the GIF, so frame times
+    // are shifted back by the total time spent paused.
+    let mut paused_total = Duration::ZERO;
+    let mut paused_since: Option<Instant> = None;
     let mut capture_error = None;
-    while !job.should_stop() && started.elapsed() < max {
+    while !job.should_stop() && started.elapsed().saturating_sub(paused_total) < max {
+        if job.paused() {
+            if paused_since.is_none() {
+                paused_since = Some(Instant::now());
+                job.status("paused", "");
+            }
+            std::thread::sleep(Duration::from_millis(50));
+            continue;
+        }
+        if let Some(since) = paused_since.take() {
+            paused_total += since.elapsed();
+            job.status("recording", "");
+        }
+
         let tick = Instant::now();
         match monitor.capture_region(r.x, r.y, w, h) {
             Ok(img) => {
@@ -155,7 +172,7 @@ pub fn run(job: &Job) -> Result<Option<Outcome>, String> {
                         draw_cursor(&mut px, w, h, cx, cy, job.geom.scale);
                     }
                 }
-                if tx.send(Msg::Frame(px, tick)).is_err() {
+                if tx.send(Msg::Frame(px, tick - paused_total)).is_err() {
                     break; // encoder died; its error is reported below
                 }
             }
@@ -168,8 +185,11 @@ pub fn run(job: &Job) -> Result<Option<Outcome>, String> {
             std::thread::sleep(rest);
         }
     }
+    if let Some(since) = paused_since {
+        paused_total += since.elapsed();
+    }
 
-    let _ = tx.send(Msg::End(Instant::now()));
+    let _ = tx.send(Msg::End(Instant::now() - paused_total));
     drop(tx);
 
     if job.cancelled() {

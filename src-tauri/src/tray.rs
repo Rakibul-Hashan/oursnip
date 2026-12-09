@@ -1,10 +1,11 @@
 //! System tray icon + menu. Left-click starts a capture, like Lightshot.
 
-use crate::{capture, commands, APP_NAME};
+use crate::{capture, commands, updater::UpdateState, APP_NAME};
 use tauri::{
+    Emitter,
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle,
+    AppHandle, Manager,
 };
 
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
@@ -12,12 +13,23 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let instant_item = MenuItem::with_id(app, "instant", "Save full screen", true, None::<&str>)?;
     let folder_item = MenuItem::with_id(app, "folder", "Open screenshots folder", true, None::<&str>)?;
     let settings_item = MenuItem::with_id(app, "settings", "Settings…", true, None::<&str>)?;
+    let update_item = MenuItem::with_id(app, "update", "Check for updates…", true, None::<&str>)?;
+    *app.state::<UpdateState>().tray_item.lock().unwrap() = Some(update_item.clone());
     let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
     let sep1 = PredefinedMenuItem::separator(app)?;
     let sep2 = PredefinedMenuItem::separator(app)?;
     let menu = Menu::with_items(
         app,
-        &[&capture_item, &instant_item, &sep1, &folder_item, &settings_item, &sep2, &quit_item],
+        &[
+            &capture_item,
+            &instant_item,
+            &sep1,
+            &folder_item,
+            &settings_item,
+            &update_item,
+            &sep2,
+            &quit_item,
+        ],
     )?;
 
     let mut builder = TrayIconBuilder::with_id("main")
@@ -44,6 +56,11 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
                     let _ = commands::open_save_folder(app);
                 }
                 "settings" => commands::show_settings(&app),
+                // Updates live in Settings, so the user sees what's new before installing.
+                "update" => {
+                    commands::show_settings(&app);
+                    let _ = app.emit_to(crate::SETTINGS, "update:focus", ());
+                }
                 "quit" => app.exit(0),
                 _ => {}
             }

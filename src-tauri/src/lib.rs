@@ -14,6 +14,7 @@ mod settings;
 mod state;
 mod stitch;
 mod tray;
+mod updater;
 
 use state::AppState;
 use tauri::{Emitter, Manager, RunEvent, WindowEvent};
@@ -25,7 +26,12 @@ pub const SETTINGS: &str = "settings";
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // Optional module: in-app updates from GitHub Releases.
+    #[cfg(feature = "auto-update")]
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+
+    builder
         // Must be the first plugin: a second launch just opens Settings.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             commands::show_settings(app);
@@ -42,6 +48,7 @@ pub fn run() {
             Some(vec!["--autostart"]),
         ))
         .manage(AppState::default())
+        .manage(updater::UpdateState::default())
         .setup(|app| {
             let handle = app.handle();
             let first_run = handle
@@ -60,6 +67,7 @@ pub fn run() {
             *state.hotkey_errors.lock().unwrap() = errors.clone();
 
             tray::create(handle)?;
+            updater::start_background_checks(handle);
 
             // Show settings on first run (so users know the app is alive)
             // or whenever a hotkey could not be registered.
@@ -77,7 +85,7 @@ pub fn run() {
                 api.prevent_close();
                 if window.label() == OVERLAY {
                     let _ = window.emit("capture:cancel", ());
-                } else if window.label() == record::RECBAR || window.label() == record::RECFRAME {
+                } else if window.label() == record::RECBAR || record::is_edge(window.label()) {
                     // Alt+F4 on the bar = cancel the recording.
                     record::request_cancel(window.app_handle());
                     record::hide_all(window.app_handle());
@@ -103,11 +111,15 @@ pub fn run() {
             commands::start_gif,
             commands::start_scroll,
             commands::stop_recording,
+            commands::toggle_pause,
             commands::cancel_recording,
             commands::close_recbar,
             commands::rec_status,
             commands::open_result,
             commands::reveal_result,
+            commands::check_update,
+            commands::install_update,
+            commands::update_status,
         ])
         .build(tauri::generate_context!())
         .expect("error while building the app")

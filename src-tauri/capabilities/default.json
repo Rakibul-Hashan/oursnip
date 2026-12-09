@@ -5,8 +5,7 @@
   "windows": [
     "overlay",
     "settings",
-    "recbar",
-    "recframe"
+    "recbar"
   ],
   "permissions": [
     "core:default"

@@ -29,6 +29,8 @@ pub struct AppState {
     pub rec_stop: AtomicBool,
     /// Abort the running recording (discard the result).
     pub rec_cancel: AtomicBool,
+    /// GIF recording is paused (no frames are taken, time does not count).
+    pub rec_pause: AtomicBool,
     /// Last status shown in the recording bar (so a freshly loaded bar can catch up).
     pub rec_status: Mutex<Option<RecStatus>>,
     /// Human-readable hotkey registration problems (shown in Settings).

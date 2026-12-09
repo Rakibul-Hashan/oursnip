@@ -3,6 +3,7 @@
 use crate::{
     capture, hotkeys, output,
     record::{self, Kind, RecStatus, Region},
+    updater::{self, UpdateStatus},
     settings::{self, Settings},
     state::AppState,
     SETTINGS,
@@ -118,15 +119,18 @@ pub fn open_url(app: AppHandle, url: String) -> Result<(), String> {
 
 /// Optional modules compiled into this build.
 #[derive(Serialize, Clone, Copy)]
+#[serde(rename_all = "camelCase")]
 pub struct Features {
     gif: bool,
     scrolling: bool,
+    auto_update: bool,
 }
 
 fn features() -> Features {
     Features {
         gif: record::feature_enabled(Kind::Gif),
         scrolling: record::feature_enabled(Kind::Scroll),
+        auto_update: cfg!(feature = "auto-update"),
     }
 }
 
@@ -223,14 +227,21 @@ pub fn overlay_config(state: State<'_, AppState>) -> OverlayConfig {
 
 // ------------------------------------------------- GIF / scrolling capture --
 
+// async: these create windows, which must not happen inside a sync command on Windows.
 #[tauri::command]
-pub fn start_gif(app: AppHandle, region: Region) -> Result<(), String> {
+pub async fn start_gif(app: AppHandle, region: Region) -> Result<(), String> {
     record::start(&app, Kind::Gif, region)
 }
 
 #[tauri::command]
-pub fn start_scroll(app: AppHandle, region: Region) -> Result<(), String> {
+pub async fn start_scroll(app: AppHandle, region: Region) -> Result<(), String> {
     record::start(&app, Kind::Scroll, region)
+}
+
+/// Returns true when the recording is now paused.
+#[tauri::command]
+pub fn toggle_pause(app: AppHandle) -> bool {
+    record::toggle_pause(&app)
 }
 
 #[tauri::command]
@@ -272,4 +283,21 @@ pub fn open_result(app: AppHandle) -> Result<(), String> {
 pub fn reveal_result(app: AppHandle) -> Result<(), String> {
     let path = last_result_path(&app)?;
     tauri_plugin_opener::reveal_item_in_dir(path).map_err(|e| e.to_string())
+}
+
+// ------------------------------------------------------------------ updates --
+
+#[tauri::command]
+pub async fn check_update(app: AppHandle) -> UpdateStatus {
+    updater::check(&app, true).await
+}
+
+#[tauri::command]
+pub async fn install_update(app: AppHandle) -> Result<(), String> {
+    updater::install(&app).await
+}
+
+#[tauri::command]
+pub fn update_status(app: AppHandle) -> UpdateStatus {
+    updater::current(&app)
 }
