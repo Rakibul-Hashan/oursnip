@@ -113,10 +113,14 @@ jobs:
           $manifest | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8NoBOM latest.json
           Get-Content latest.json
           # Fail the release (instead of shipping a broken update) if any field has the wrong type.
-          $check = Get-Content latest.json -Raw | ConvertFrom-Json
-          foreach ($field in @($check.version, $check.notes, $check.pub_date, $check.platforms.'windows-x86_64'.signature, $check.platforms.'windows-x86_64'.url)) {
+          # pub_date is left out here: PowerShell 7's ConvertFrom-Json turns ISO dates into
+          # [DateTime] objects, so it would never be a [string] even when the file is correct.
+          $raw = Get-Content latest.json -Raw
+          $check = $raw | ConvertFrom-Json
+          foreach ($field in @($check.version, $check.notes, $check.platforms.'windows-x86_64'.signature, $check.platforms.'windows-x86_64'.url)) {
             if ($field -isnot [string] -or $field.Length -eq 0) { Write-Error "latest.json has an invalid field"; exit 1 }
           }
+          if ($raw -notmatch '"pub_date":\s*"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z"') { Write-Error "latest.json pub_date is not a date string"; exit 1 }
 
       # Same installer under a name that never changes, so the website can link to
       # releases/latest/download/OurSnip-Setup-x64.exe and always get the newest one.
