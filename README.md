@@ -74,10 +74,10 @@ npx tauri signer generate -w "$env:USERPROFILE\.tauri\oursnip.key"
 ```
 একটা পাসওয়ার্ড দিন। এতে দুটি ফাইল তৈরি হবে: `oursnip.key` (প্রাইভেট, **কাউকে দেবেন না**) আর `oursnip.key.pub` (পাবলিক)।
 
-**২. পাবলিক key অ্যাপে বসান:** `oursnip.key.pub`-এর পুরো লেখা কপি করে `src-tauri/tauri.conf.json`-এ বসান:
-```json
-"plugins": { "updater": { "pubkey": "এখানে পেস্ট করুন", ... } }
-```
+**২. পাবলিক key GitHub-এ রাখুন:** রিপো → **Settings → Secrets and variables → Actions → Variables ট্যাব → New repository variable**
+- `TAURI_UPDATER_PUBKEY` = `oursnip.key.pub` ফাইলের পুরো লেখা
+
+(`tauri.conf.json`-এ `PASTE_YOUR_PUBLIC_KEY_HERE` যেমন আছে তেমনই থাকবে। বিল্ডের সময় key এই variable থেকে বসানো হয়, তাই ফাইল বদলালেও key কখনো মুছে যায় না।)
 
 **৩. প্রাইভেট key GitHub-এ রাখুন:** রিপো → **Settings → Secrets and variables → Actions → New repository secret**
 - `TAURI_SIGNING_PRIVATE_KEY` = `oursnip.key` ফাইলের পুরো লেখা

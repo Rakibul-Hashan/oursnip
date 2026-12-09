@@ -7,7 +7,10 @@ on:
   push:
     branches: [main]
     tags: ["v*"]
+    # Website-only changes (if the site lives in this repo) don't need an app build.
+    paths-ignore: ["website/**", "*.md", "docs/**"]
   pull_request:
+    paths-ignore: ["website/**", "*.md", "docs/**"]
   workflow_dispatch:
 
 permissions:
@@ -20,10 +23,13 @@ jobs:
       IS_RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') }}
       TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
       TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      # Public key lives in a repository VARIABLE, not in tauri.conf.json, so
+      # replacing that file can never wipe it.
+      UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -37,7 +43,7 @@ jobs:
       - name: Install JS dependencies
         run: npm ci
 
-      - name: Release checks (version, key, public key)
+      - name: Release checks and signed-build config
         if: env.IS_RELEASE == 'true'
         shell: pwsh
         run: |
@@ -47,13 +53,22 @@ jobs:
             exit 1
           }
           if (-not $env:TAURI_SIGNING_PRIVATE_KEY) {
-            Write-Error "Repository secret TAURI_SIGNING_PRIVATE_KEY is missing (see README → Auto-update)."
+            Write-Error "Repository secret TAURI_SIGNING_PRIVATE_KEY is missing (Settings > Secrets and variables > Actions > Secrets)."
             exit 1
           }
-          if ($conf.plugins.updater.pubkey -like 'PASTE_*') {
-            Write-Error "Put your public key in plugins.updater.pubkey in src-tauri/tauri.conf.json."
+          # Prefer the repository variable; fall back to a key pasted in tauri.conf.json.
+          $pub = $env:UPDATER_PUBKEY
+          if (-not $pub) { $pub = $conf.plugins.updater.pubkey }
+          if (-not $pub -or $pub -like 'PASTE_*') {
+            Write-Error "Public key missing: add repository VARIABLE TAURI_UPDATER_PUBKEY (Settings > Secrets and variables > Actions > Variables) with the contents of oursnip.key.pub."
             exit 1
           }
+          # Merged over tauri.conf.json by `tauri build --config`.
+          [ordered]@{
+            bundle  = @{ createUpdaterArtifacts = $true }
+            plugins = @{ updater = @{ pubkey = $pub.Trim() } }
+          } | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8NoBOM src-tauri/tauri.release.conf.json
+          Write-Host "Release config ready for $($conf.version)"
 
       - name: Build (test)
         if: env.IS_RELEASE != 'true'
@@ -103,6 +118,15 @@ jobs:
             if ($field -isnot [string] -or $field.Length -eq 0) { Write-Error "latest.json has an invalid field"; exit 1 }
           }
 
+      # Same installer under a name that never changes, so the website can link to
+      # releases/latest/download/OurSnip-Setup-x64.exe and always get the newest one.
+      - name: Fixed-name copy for the website download button
+        if: env.IS_RELEASE == 'true'
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
+          Copy-Item $setup.FullName OurSnip-Setup-x64.exe
+
       - name: Publish GitHub Release
         if: env.IS_RELEASE == 'true'
         uses: softprops/action-gh-release@v2
@@ -112,6 +136,7 @@ jobs:
           # Only the installer: a bare oursnip.exe on the Release page gets
           # downloaded by mistake and never installs (it is still in Artifacts).
           files: |
+            OurSnip-Setup-x64.exe
             src-tauri/target/release/bundle/nsis/*-setup.exe
             src-tauri/target/release/bundle/nsis/*-setup.exe.sig
             latest.json
