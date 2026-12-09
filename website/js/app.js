@@ -52,7 +52,6 @@
   const CACHE_KEY = "oursnip:latest-release";
   const CACHE_MS = 30 * 60 * 1000;
 
-  const directUrl = (asset) => `https://github.com/${REPO}/releases/latest/download/${asset}`;
 
   /* --------------------------------------------------------- platform sniffing */
   const detectPlatform = () => {
@@ -136,43 +135,57 @@
     // Mac visitors get the Mac build when it exists; everyone else gets Windows.
     const key = os === "mac" && PLATFORMS.mac ? "mac" : "windows";
     const target = PLATFORMS[key];
-    let href = directUrl(target.asset);
 
     let note = target.note;
     if (os === "mac" && !PLATFORMS.mac) note = "Windows only for now. A Mac version is on the way.";
     if (os === "mobile") note = "OurSnip runs on Windows PCs. Open this page on your computer to install.";
-
-    const helper = createHelper();
-
-    for (const btn of buttons) {
-      btn.href = os === "mobile" ? RELEASES_PAGE : href;
-      const label = btn.querySelector(".btn__label, [data-download-label]");
-      if (label && btn.hasAttribute("data-download-label-auto")) label.textContent = target.label;
-
-      btn.addEventListener("click", () => {
-        if (os === "mobile") return; // normal link to the release page
-        // Let the browser start the download, then explain the next steps.
-        setTimeout(() => show(helper, target.steps), 350);
-      });
-    }
     for (const m of metas) m.textContent = note;
 
-    // Enrich with version and size; repair the link for releases without the fixed name.
-    fetchRelease()
+    // Phones: the buttons stay plain links to the release page.
+    if (os === "mobile") {
+      buttons.forEach((b) => (b.href = RELEASES_PAGE));
+      return;
+    }
+
+    /*
+     * Resolve the real file from the latest release. Until (and unless) that
+     * succeeds, buttons point at the release page — a link that can never 404.
+     * The fixed-name file is preferred; older releases fall back to the
+     * versioned installer.
+     */
+    const resolved = fetchRelease()
       .then((rel) => {
-        const fixed = rel.assets.find((a) => a.name === target.asset);
-        const asset = fixed || rel.assets.find((a) => target.match.test(a.name));
-        if (!asset) return;
-        if (!fixed) {
-          href = asset.url;
-          if (os !== "mobile") buttons.forEach((b) => (b.href = href));
-        }
+        const asset =
+          rel.assets.find((a) => a.name === target.asset) || rel.assets.find((a) => target.match.test(a.name));
+        if (!asset) return RELEASES_PAGE;
         const extra = `Version ${rel.version}, ${formatSize(asset.size)}`;
         for (const m of metas) m.textContent = `${note} ${extra}.`;
+        return asset.url;
       })
-      .catch(() => {
-        /* API down or rate-limited: the fixed link still works */
+      .catch(() => RELEASES_PAGE);
+
+    let finalHref = null;
+    resolved.then((href) => {
+      finalHref = href;
+      buttons.forEach((b) => (b.href = href));
+    });
+
+    const helper = createHelper();
+    const timeout = (ms) => new Promise((r) => setTimeout(() => r(RELEASES_PAGE), ms));
+
+    for (const btn of buttons) {
+      btn.addEventListener("click", async (e) => {
+        // Not resolved yet (very fast click, slow network): wait briefly, then go.
+        if (!finalHref) {
+          e.preventDefault();
+          const href = await Promise.race([resolved, timeout(3000)]);
+          window.location.href = href;
+          if (href !== RELEASES_PAGE) setTimeout(() => show(helper, target.steps), 350);
+          return;
+        }
+        if (finalHref !== RELEASES_PAGE) setTimeout(() => show(helper, target.steps), 350);
       });
+    }
   };
 
   // Download buttons work immediately, before anything else loads.
