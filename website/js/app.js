@@ -50,7 +50,10 @@
   const RELEASES_PAGE = `https://github.com/${REPO}/releases/latest`;
   const API = `https://api.github.com/repos/${REPO}/releases/latest`;
   const CACHE_KEY = "oursnip:latest-release";
-  const CACHE_MS = 30 * 60 * 1000;
+  const CACHE_MS = 5 * 60 * 1000;
+  // Last answer that worked, kept across visits. Used when the GitHub API says no
+  // (it allows 60 requests an hour per visitor IP) so the button still downloads.
+  const LAST_GOOD_KEY = "oursnip:last-good-release";
 
 
   /* --------------------------------------------------------- platform sniffing */
@@ -75,19 +78,33 @@
     } catch {
       /* storage unavailable: just fetch */
     }
-    const res = await fetch(API, { headers: { Accept: "application/vnd.github+json" } });
-    if (!res.ok) throw new Error(`GitHub API ${res.status}`);
-    const json = await res.json();
-    const data = {
-      version: String(json.tag_name || "").replace(/^v/, ""),
-      assets: (json.assets || []).map((a) => ({ name: a.name, url: a.browser_download_url, size: a.size })),
-    };
     try {
-      sessionStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), data }));
-    } catch {
-      /* ignore */
+      const res = await fetch(API, { headers: { Accept: "application/vnd.github+json" } });
+      if (!res.ok) throw new Error(`GitHub API answered ${res.status}`);
+      const json = await res.json();
+      const data = {
+        version: String(json.tag_name || "").replace(/^v/, ""),
+        assets: (json.assets || []).map((a) => ({ name: a.name, url: a.browser_download_url, size: a.size })),
+      };
+      try {
+        sessionStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), data }));
+        if (data.assets.length) localStorage.setItem(LAST_GOOD_KEY, JSON.stringify(data));
+      } catch {
+        /* ignore */
+      }
+      return data;
+    } catch (err) {
+      console.warn("[OurSnip] Could not read the latest release:", err);
+      const saved = (() => {
+        try {
+          return JSON.parse(localStorage.getItem(LAST_GOOD_KEY) || "null");
+        } catch {
+          return null;
+        }
+      })();
+      if (saved) return saved; // versioned download links never expire
+      throw err;
     }
-    return data;
   };
 
   const formatSize = (bytes) => (bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.round(bytes / 1024)} KB`);
@@ -148,21 +165,27 @@
     }
 
     /*
-     * Resolve the real file from the latest release. Until (and unless) that
-     * succeeds, buttons point at the release page — a link that can never 404.
-     * The fixed-name file is preferred; older releases fall back to the
-     * versioned installer.
+     * Resolve the real file from the latest release (fixed-name file first,
+     * then the versioned installer). If GitHub's API is unavailable, use the
+     * last release this browser saw, then the fixed-name direct link. The
+     * release page is only used when the latest release has no installer.
      */
+    const DIRECT = `https://github.com/${REPO}/releases/latest/download/${target.asset}`;
     const resolved = fetchRelease()
       .then((rel) => {
         const asset =
           rel.assets.find((a) => a.name === target.asset) || rel.assets.find((a) => target.match.test(a.name));
-        if (!asset) return RELEASES_PAGE;
+        if (!asset) {
+          console.warn(`[OurSnip] Release v${rel.version} has no installer attached yet.`);
+          return RELEASES_PAGE;
+        }
         const extra = `Version ${rel.version}, ${formatSize(asset.size)}`;
         for (const m of metas) m.textContent = `${note} ${extra}.`;
         return asset.url;
       })
-      .catch(() => RELEASES_PAGE);
+      // No answer and nothing saved: the fixed-name file on the latest release
+      // (every release from v0.3.6 on carries OurSnip-Setup-x64.exe).
+      .catch(() => DIRECT);
 
     let finalHref = null;
     resolved.then((href) => {
@@ -171,7 +194,7 @@
     });
 
     const helper = createHelper();
-    const timeout = (ms) => new Promise((r) => setTimeout(() => r(RELEASES_PAGE), ms));
+    const timeout = (ms) => new Promise((r) => setTimeout(() => r(DIRECT), ms));
 
     for (const btn of buttons) {
       btn.addEventListener("click", async (e) => {
