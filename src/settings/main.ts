@@ -1,0 +1,155 @@
+import "../shared/theme.css";
+import "./settings.css";
+import { DEFAULT_SETTINGS, invoke, type Settings, type SettingsPayload } from "../shared/api";
+import { APP_NAME } from "../shared/brand";
+import { attachRecorder } from "./hotkey";
+
+const $ = <T extends HTMLElement>(id: string): T => {
+  const node = document.getElementById(id);
+  if (!node) throw new Error(`#${id} missing`);
+  return node as T;
+};
+
+const f = {
+  hotkeyCapture: $<HTMLInputElement>("hotkeyCapture"),
+  hotkeyInstantSave: $<HTMLInputElement>("hotkeyInstantSave"),
+  format: $<HTMLSelectElement>("format"),
+  jpegQuality: $<HTMLInputElement>("jpegQuality"),
+  saveDir: $<HTMLInputElement>("saveDir"),
+  askSaveLocation: $<HTMLInputElement>("askSaveLocation"),
+  copyAfterSave: $<HTMLInputElement>("copyAfterSave"),
+  defaultColor: $<HTMLInputElement>("defaultColor"),
+  defaultLineWidth: $<HTMLInputElement>("defaultLineWidth"),
+  imgbbApiKey: $<HTMLInputElement>("imgbbApiKey"),
+  autostart: $<HTMLInputElement>("autostart"),
+};
+
+const status = $<HTMLSpanElement>("status");
+const errorsBox = $<HTMLDivElement>("hotkey-errors");
+const saveBtn = $<HTMLButtonElement>("save");
+
+const setStatus = (text: string, kind: "ok" | "error" | "" = ""): void => {
+  status.textContent = text;
+  status.dataset.kind = kind;
+};
+
+const markDirty = (): void => setStatus("Unsaved changes");
+
+const fill = (s: Settings): void => {
+  f.hotkeyCapture.value = s.hotkeyCapture;
+  f.hotkeyInstantSave.value = s.hotkeyInstantSave;
+  f.format.value = s.format;
+  f.jpegQuality.value = String(s.jpegQuality);
+  f.saveDir.value = s.saveDir;
+  f.askSaveLocation.checked = s.askSaveLocation;
+  f.copyAfterSave.checked = s.copyAfterSave;
+  f.defaultColor.value = s.defaultColor;
+  f.defaultLineWidth.value = String(s.defaultLineWidth);
+  f.imgbbApiKey.value = s.imgbbApiKey;
+  f.autostart.checked = s.autostart;
+  syncQuality();
+};
+
+const read = (): Settings => ({
+  hotkeyCapture: f.hotkeyCapture.value.trim(),
+  hotkeyInstantSave: f.hotkeyInstantSave.value.trim(),
+  format: f.format.value === "jpg" ? "jpg" : "png",
+  jpegQuality: Number(f.jpegQuality.value) || DEFAULT_SETTINGS.jpegQuality,
+  saveDir: f.saveDir.value.trim(),
+  askSaveLocation: f.askSaveLocation.checked,
+  copyAfterSave: f.copyAfterSave.checked,
+  defaultColor: f.defaultColor.value,
+  defaultLineWidth: Math.min(40, Math.max(1, Number(f.defaultLineWidth.value) || 3)),
+  imgbbApiKey: f.imgbbApiKey.value.trim(),
+  autostart: f.autostart.checked,
+});
+
+const syncQuality = (): void => {
+  $("quality-row").hidden = f.format.value !== "jpg";
+  $("quality-out").textContent = f.jpegQuality.value;
+};
+
+const showPayload = (p: SettingsPayload): void => {
+  fill(p.settings);
+  f.saveDir.placeholder = p.resolvedSaveDir;
+  $("version").textContent = `v${p.version}`;
+  errorsBox.hidden = p.hotkeyErrors.length === 0;
+  errorsBox.replaceChildren(
+    ...p.hotkeyErrors.map((msg) => {
+      const line = document.createElement("div");
+      line.textContent = msg;
+      return line;
+    }),
+  );
+};
+
+const save = async (): Promise<void> => {
+  saveBtn.disabled = true;
+  try {
+    const payload = await invoke<SettingsPayload>("save_settings", { settings: read() });
+    showPayload(payload);
+    if (payload.hotkeyErrors.length) setStatus("Saved, but a hotkey could not be registered", "error");
+    else setStatus("Saved ✓", "ok");
+  } catch (e) {
+    setStatus(String(e), "error");
+  } finally {
+    saveBtn.disabled = false;
+  }
+};
+
+// ------------------------------------------------------------------ wiring --
+document.title = `${APP_NAME} Settings`;
+document.querySelector("[data-app-name]")!.textContent = APP_NAME;
+
+attachRecorder(f.hotkeyCapture, markDirty);
+attachRecorder(f.hotkeyInstantSave, markDirty);
+document.querySelectorAll<HTMLButtonElement>("[data-clear]").forEach((btn) =>
+  btn.addEventListener("click", (e) => {
+    e.preventDefault();
+    $<HTMLInputElement>(btn.dataset.clear!).value = "";
+    markDirty();
+  }),
+);
+
+for (const input of Object.values(f)) {
+  input.addEventListener("input", markDirty);
+  input.addEventListener("change", markDirty);
+}
+f.format.addEventListener("change", syncQuality);
+f.jpegQuality.addEventListener("input", syncQuality);
+
+$("browse").addEventListener("click", async () => {
+  const dir = await invoke<string | null>("pick_folder");
+  if (dir) {
+    f.saveDir.value = dir;
+    markDirty();
+  }
+});
+$("open-folder").addEventListener("click", () => {
+  invoke("open_save_folder").catch((e) => setStatus(String(e), "error"));
+});
+$("toggle-key").addEventListener("click", (e) => {
+  const btn = e.currentTarget as HTMLButtonElement;
+  const hidden = f.imgbbApiKey.type === "password";
+  f.imgbbApiKey.type = hidden ? "text" : "password";
+  btn.textContent = hidden ? "Hide" : "Show";
+});
+$("imgbb-link").addEventListener("click", (e) => {
+  e.preventDefault();
+  void invoke("open_url", { url: "https://api.imgbb.com/" });
+});
+$("reset").addEventListener("click", () => {
+  fill({ ...DEFAULT_SETTINGS });
+  markDirty();
+});
+saveBtn.addEventListener("click", () => void save());
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+    e.preventDefault();
+    void save();
+  }
+});
+
+invoke<SettingsPayload>("get_settings")
+  .then(showPayload)
+  .catch((e) => setStatus(String(e), "error"));

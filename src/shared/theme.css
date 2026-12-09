@@ -1,0 +1,49 @@
+/*
+ * Design tokens. Every color/size in the UI comes from here,
+ * so re-branding later is a one-file change.
+ */
+:root {
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+
+  /* Overlay / toolbars */
+  --dim: rgba(0, 0, 0, 0.45);
+  --selection-border: #ffffff;
+  --selection-dash: #2b2b2b;
+  --toolbar-bg: #f7f7f8;
+  --toolbar-border: rgba(0, 0, 0, 0.18);
+  --toolbar-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  --btn-fg: #2a2b2e;
+  --btn-hover: #e6e7ea;
+  --btn-active-bg: #2a2b2e;
+  --btn-active-fg: #ffffff;
+  --label-bg: rgba(20, 20, 22, 0.82);
+  --label-fg: #ffffff;
+  --accent: #2563eb;
+  --danger: #dc2626;
+
+  /* Settings window */
+  --page-bg: #f4f4f5;
+  --card-bg: #ffffff;
+  --card-border: #e4e4e7;
+  --text: #18181b;
+  --muted: #71717a;
+  --input-bg: #ffffff;
+  --input-border: #d4d4d8;
+  --focus-ring: 0 0 0 3px rgba(37, 99, 235, 0.35);
+
+  --radius-sm: 4px;
+  --radius: 8px;
+  --btn-size: 30px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page-bg: #18181b;
+    --card-bg: #232326;
+    --card-border: #34343a;
+    --text: #f4f4f5;
+    --muted: #a1a1aa;
+    --input-bg: #1b1b1e;
+    --input-border: #3f3f46;
+  }
+}

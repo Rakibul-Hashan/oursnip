@@ -1,0 +1,45 @@
+name: Build Windows installer
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Install JS dependencies
+        run: npm ci
+
+      - name: Build installer
+        run: npx tauri build
+
+      - name: Report sizes
+        shell: pwsh
+        run: |
+          Get-Item src-tauri/target/release/oursnip.exe, src-tauri/target/release/bundle/nsis/*.exe |
+            Select-Object Name, @{n='MB';e={[math]::Round($_.Length / 1MB, 2)}} | Format-Table
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-build
+          path: |
+            src-tauri/target/release/oursnip.exe
+            src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error

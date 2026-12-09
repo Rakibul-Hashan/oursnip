@@ -1,0 +1,762 @@
+import type { Settings } from "../shared/api";
+import {
+  clamp,
+  clipToScreen,
+  contains,
+  handlePoint,
+  HANDLE_CURSOR,
+  HANDLES,
+  keepInside,
+  rectFromPoints,
+  resizeRect,
+  roundRect,
+  snap45,
+  snapSquare,
+  type Handle,
+  type Point,
+  type Rect,
+} from "./geometry";
+import { ICONS, type IconName } from "./icons";
+import { drawShape, FONT_STACK, TEXT_LINE_HEIGHT, type Shape } from "./shapes";
+
+export type Tool = "select" | "pen" | "line" | "arrow" | "rect" | "ellipse" | "marker" | "text" | "pixelate";
+export type Action = "upload" | "search" | "print" | "copy" | "save" | "close";
+
+type Mode =
+  | { type: "idle" }
+  | { type: "creating"; start: Point }
+  | { type: "moving"; start: Point; orig: Rect }
+  | { type: "resizing"; handle: Handle; start: Point; orig: Rect }
+  | { type: "drawing"; shape: Shape };
+
+type TextEdit = { el: HTMLTextAreaElement; at: Point; size: number; color: string };
+
+const TOOLS: ReadonlyArray<{ tool: Exclude<Tool, "select">; icon: IconName; title: string; key: string }> = [
+  { tool: "pen", icon: "pen", title: "Pen", key: "P" },
+  { tool: "line", icon: "line", title: "Line", key: "L" },
+  { tool: "arrow", icon: "arrow", title: "Arrow", key: "A" },
+  { tool: "rect", icon: "rect", title: "Rectangle", key: "R" },
+  { tool: "ellipse", icon: "ellipse", title: "Ellipse", key: "E" },
+  { tool: "marker", icon: "marker", title: "Marker", key: "M" },
+  { tool: "text", icon: "text", title: "Text", key: "T" },
+  { tool: "pixelate", icon: "pixelate", title: "Pixelate (hide private info)", key: "B" },
+];
+
+const ACTIONS: ReadonlyArray<{ action: Action; icon: IconName; title: string }> = [
+  { action: "upload", icon: "upload", title: "Upload & copy link (Ctrl+D)" },
+  { action: "search", icon: "search", title: "Search similar images" },
+  { action: "print", icon: "print", title: "Print (Ctrl+P)" },
+  { action: "copy", icon: "copy", title: "Copy (Ctrl+C)" },
+  { action: "save", icon: "save", title: "Save (Ctrl+S)" },
+  { action: "close", icon: "close", title: "Close (Esc)" },
+];
+
+export const PALETTE = [
+  "#ff1e1e", "#ff8a00", "#ffd400", "#22c55e", "#06b6d4",
+  "#2563eb", "#9333ea", "#ec4899", "#000000", "#ffffff",
+] as const;
+
+const HANDLE_CSS = 7; // handle square size in CSS px
+const MIN_SELECTION = 3; // smaller drags count as a click
+const GAP = 6; // toolbar distance from the selection, CSS px
+
+const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string): HTMLElementTagNameMap[K] => {
+  const node = document.createElement(tag);
+  if (cls) node.className = cls;
+  return node;
+};
+
+export class Editor {
+  private readonly canvas: HTMLCanvasElement;
+  private readonly ctx: CanvasRenderingContext2D;
+  private readonly source = document.createElement("canvas");
+  private readonly scratch = document.createElement("canvas");
+
+  private W = 0;
+  private H = 0;
+  private selection: Rect | null = null;
+  private mode: Mode = { type: "idle" };
+  private tool: Tool = "select";
+  private shapes: Shape[] = [];
+  private redoStack: Shape[] = [];
+  private color = PALETTE[0] as string;
+  private lineWidth = 3; // UI units (CSS px)
+  private fontSize = 20; // UI units (CSS px)
+  private text: TextEdit | null = null;
+  private renderQueued = false;
+  private busy = false;
+  private active = false;
+
+  // DOM
+  private readonly vbar = el("div", "toolbar toolbar--v");
+  private readonly hbar = el("div", "toolbar toolbar--h");
+  private readonly sizeLabel = el("div", "size-label");
+  private readonly hint = el("div", "hint");
+  private readonly colorBtn = el("button", "tb-btn color-btn");
+  private readonly colorPop = el("div", "color-pop");
+  private readonly toastEl = el("div", "toast");
+  private readonly toolButtons = new Map<Tool, HTMLButtonElement>();
+  private readonly undoBtn = el("button", "tb-btn");
+  private readonly redoBtn = el("button", "tb-btn");
+  private toastTimer = 0;
+  private customColor: HTMLInputElement | null = null;
+
+  constructor(
+    private readonly root: HTMLElement,
+    private readonly onAction: (action: Action) => void,
+  ) {
+    this.canvas = el("canvas", "stage");
+    const ctx = this.canvas.getContext("2d", { alpha: false });
+    if (!ctx) throw new Error("Canvas 2D not available");
+    this.ctx = ctx;
+    this.root.append(this.canvas, this.sizeLabel, this.vbar, this.hbar, this.colorPop, this.hint, this.toastEl);
+    this.buildToolbars();
+    this.bindEvents();
+  }
+
+  // ------------------------------------------------------------ lifecycle --
+
+  /** `buffer` = [width u32 LE][height u32 LE][RGBA pixels]. */
+  open(buffer: ArrayBuffer, settings: Settings): void {
+    const view = new DataView(buffer);
+    const w = view.getUint32(0, true);
+    const h = view.getUint32(4, true);
+    const pixels = new Uint8ClampedArray(buffer, 8, w * h * 4);
+
+    this.W = w;
+    this.H = h;
+    this.source.width = w;
+    this.source.height = h;
+    this.source.getContext("2d")!.putImageData(new ImageData(pixels, w, h), 0, 0);
+    this.canvas.width = w;
+    this.canvas.height = h;
+
+    this.selection = null;
+    this.mode = { type: "idle" };
+    this.shapes = [];
+    this.redoStack = [];
+    this.tool = "select";
+    this.color = settings.defaultColor || PALETTE[0];
+    this.lineWidth = settings.defaultLineWidth || 3;
+    this.busy = false;
+    this.active = true;
+    this.cancelText();
+    this.closeColorPop();
+    this.hideToast();
+    this.hint.classList.add("hint--show");
+    this.syncUi();
+    this.renderNow();
+  }
+
+  /** Drop everything; the window is about to be hidden. */
+  reset(): void {
+    this.active = false;
+    this.cancelText();
+    this.closeColorPop();
+    this.hideToast();
+    this.selection = null;
+    this.shapes = [];
+    this.redoStack = [];
+    this.syncUi();
+    // Shrink the backing stores so no stale frame can flash next time.
+    this.canvas.width = 1;
+    this.canvas.height = 1;
+    this.source.width = 1;
+    this.source.height = 1;
+  }
+
+  setBusy(busy: boolean): void {
+    this.busy = busy;
+    this.root.classList.toggle("is-busy", busy);
+  }
+
+  get hasSelection(): boolean {
+    return this.selection !== null;
+  }
+
+  // -------------------------------------------------------------- export --
+
+  /** Final image: the selection (or whole screen) with annotations burned in. */
+  exportCanvas(): HTMLCanvasElement {
+    this.commitText();
+    const r = roundRect(this.selection ?? { x: 0, y: 0, w: this.W, h: this.H });
+    const out = document.createElement("canvas");
+    out.width = Math.max(1, r.w);
+    out.height = Math.max(1, r.h);
+    const g = out.getContext("2d")!;
+    g.drawImage(this.source, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
+    g.translate(-r.x, -r.y);
+    for (const s of this.shapes) drawShape(g, s, this.scratch);
+    return out;
+  }
+
+  // -------------------------------------------------------------- toasts --
+
+  toast(message: string | HTMLElement, ms = 1600): void {
+    window.clearTimeout(this.toastTimer);
+    this.toastEl.replaceChildren(message);
+    this.toastEl.classList.add("toast--show");
+    if (ms > 0) this.toastTimer = window.setTimeout(() => this.hideToast(), ms);
+  }
+
+  hideToast(): void {
+    window.clearTimeout(this.toastTimer);
+    this.toastEl.classList.remove("toast--show");
+  }
+
+  // ------------------------------------------------------------- toolbars --
+
+  private buildToolbars(): void {
+    for (const t of TOOLS) {
+      const b = el("button", "tb-btn");
+      b.type = "button";
+      b.innerHTML = ICONS[t.icon];
+      b.title = `${t.title} (${t.key})`;
+      b.setAttribute("aria-label", t.title);
+      b.addEventListener("click", () => this.setTool(t.tool));
+      this.toolButtons.set(t.tool, b);
+      this.vbar.append(b);
+    }
+
+    this.colorBtn.type = "button";
+    this.colorBtn.title = "Color";
+    this.colorBtn.setAttribute("aria-label", "Color");
+    this.colorBtn.innerHTML = '<span class="swatch"></span>';
+    this.colorBtn.addEventListener("click", () => this.toggleColorPop());
+    this.vbar.append(this.colorBtn);
+
+    this.undoBtn.type = "button";
+    this.undoBtn.innerHTML = ICONS.undo;
+    this.undoBtn.title = "Undo (Ctrl+Z)";
+    this.undoBtn.addEventListener("click", () => this.undo());
+    this.redoBtn.type = "button";
+    this.redoBtn.innerHTML = ICONS.redo;
+    this.redoBtn.title = "Redo (Ctrl+Y)";
+    this.redoBtn.addEventListener("click", () => this.redo());
+    this.vbar.append(this.undoBtn, this.redoBtn);
+
+    for (const a of ACTIONS) {
+      const b = el("button", `tb-btn${a.action === "close" ? " tb-btn--close" : ""}`);
+      b.type = "button";
+      b.innerHTML = ICONS[a.icon];
+      b.title = a.title;
+      b.setAttribute("aria-label", a.title);
+      b.addEventListener("click", () => this.onAction(a.action));
+      this.hbar.append(b);
+    }
+
+    // Color popover: palette + any custom color.
+    const grid = el("div", "color-grid");
+    for (const c of PALETTE) {
+      const s = el("button", "color-swatch");
+      s.type = "button";
+      s.style.background = c;
+      s.title = c;
+      s.addEventListener("click", () => this.setColor(c));
+      grid.append(s);
+    }
+    const custom = el("input", "color-custom");
+    this.customColor = custom;
+    custom.type = "color";
+    custom.title = "Custom color";
+    custom.addEventListener("input", () => this.setColor(custom.value, false));
+    custom.addEventListener("change", () => this.closeColorPop());
+    this.colorPop.append(grid, custom);
+
+    // Toolbar clicks must not start a new selection underneath.
+    for (const bar of [this.vbar, this.hbar, this.colorPop]) {
+      bar.addEventListener("pointerdown", (e) => e.stopPropagation());
+    }
+  }
+
+  private setColor(c: string, close = true): void {
+    this.color = c;
+    if (this.text) this.text.el.style.color = c;
+    this.syncUi();
+    if (close) this.closeColorPop();
+  }
+
+  private toggleColorPop(): void {
+    if (this.colorPop.classList.contains("color-pop--show")) {
+      this.closeColorPop();
+      return;
+    }
+    if (this.customColor) this.customColor.value = this.color;
+    const b = this.colorBtn.getBoundingClientRect();
+    this.colorPop.classList.add("color-pop--show");
+    const p = this.colorPop.getBoundingClientRect();
+    const left = b.left - p.width - GAP > 0 ? b.left - p.width - GAP : b.right + GAP;
+    const top = clamp(b.top, 4, window.innerHeight - p.height - 4);
+    this.colorPop.style.transform = `translate(${left}px, ${top}px)`;
+  }
+
+  private closeColorPop(): void {
+    this.colorPop.classList.remove("color-pop--show");
+  }
+
+  setTool(tool: Tool): void {
+    if (!this.selection) return;
+    this.commitText();
+    this.tool = this.tool === tool ? "select" : tool;
+    this.syncUi();
+  }
+
+  private syncUi(): void {
+    for (const [tool, btn] of this.toolButtons) {
+      btn.classList.toggle("is-active", tool === this.tool);
+      btn.setAttribute("aria-pressed", String(tool === this.tool));
+    }
+    (this.colorBtn.firstElementChild as HTMLElement).style.background = this.color;
+    this.undoBtn.disabled = this.shapes.length === 0;
+    this.redoBtn.disabled = this.redoStack.length === 0;
+
+    const showBars = this.active && this.selection !== null && this.mode.type !== "creating";
+    this.vbar.classList.toggle("toolbar--show", showBars);
+    this.hbar.classList.toggle("toolbar--show", showBars);
+    this.sizeLabel.classList.toggle("size-label--show", this.active && this.selection !== null);
+    if (!showBars) this.closeColorPop();
+    this.positionOverlays();
+  }
+
+  /** Place toolbars like Lightshot: vertical on the right, horizontal below, flipping inward near edges. */
+  private positionOverlays(): void {
+    const sel = this.selection;
+    if (!sel) return;
+    const k = this.cssPerPx();
+    const r = { left: sel.x * k, top: sel.y * k, right: (sel.x + sel.w) * k, bottom: (sel.y + sel.h) * k };
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+
+    this.sizeLabel.textContent = `${Math.round(sel.w)} × ${Math.round(sel.h)}`;
+    const lh = this.sizeLabel.offsetHeight || 20;
+    const labelTop = r.top - lh - 4 >= 0 ? r.top - lh - 4 : r.top + 4;
+    this.sizeLabel.style.transform = `translate(${Math.max(0, r.left)}px, ${labelTop}px)`;
+
+    if (!this.vbar.classList.contains("toolbar--show")) return;
+
+    const vW = this.vbar.offsetWidth;
+    const vH = this.vbar.offsetHeight;
+    let vx = r.right + GAP;
+    if (vx + vW > vw) vx = r.left - GAP - vW >= 0 ? r.left - GAP - vW : r.right - vW - GAP;
+    const vy = clamp(r.bottom - vH, 4, vh - vH - 4);
+    this.vbar.style.transform = `translate(${Math.max(4, vx)}px, ${vy}px)`;
+
+    const hW = this.hbar.offsetWidth;
+    const hH = this.hbar.offsetHeight;
+    let hy = r.bottom + GAP;
+    if (hy + hH > vh) hy = r.top - GAP - hH >= 0 ? r.top - GAP - hH : r.bottom - hH - GAP;
+    const hx = clamp(r.right - hW, 4, vw - hW - 4);
+    this.hbar.style.transform = `translate(${hx}px, ${Math.max(4, hy)}px)`;
+  }
+
+  // --------------------------------------------------------------- events --
+
+  private bindEvents(): void {
+    this.canvas.addEventListener("pointerdown", (e) => this.onPointerDown(e));
+    this.canvas.addEventListener("pointermove", (e) => this.onPointerMove(e));
+    this.canvas.addEventListener("pointerup", (e) => this.onPointerUp(e));
+    this.canvas.addEventListener("pointercancel", (e) => this.onPointerUp(e));
+    this.canvas.addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      this.onRightClick();
+    });
+    this.canvas.addEventListener("wheel", (e) => this.onWheel(e), { passive: false });
+    document.addEventListener("keydown", (e) => this.onKeyDown(e));
+    window.addEventListener("resize", () => this.syncUi());
+  }
+
+  private cssPerPx(): number {
+    const rect = this.canvas.getBoundingClientRect();
+    return rect.width / (this.W || 1);
+  }
+
+  private pos(e: PointerEvent | WheelEvent): Point {
+    const rect = this.canvas.getBoundingClientRect();
+    return {
+      x: clamp(((e.clientX - rect.left) * this.W) / rect.width, 0, this.W),
+      y: clamp(((e.clientY - rect.top) * this.H) / rect.height, 0, this.H),
+    };
+  }
+
+  private hitHandle(p: Point): Handle | null {
+    if (!this.selection) return null;
+    const tol = (HANDLE_CSS + 3) / this.cssPerPx();
+    for (const h of HANDLES) {
+      const hp = handlePoint(this.selection, h);
+      if (Math.abs(hp.x - p.x) <= tol && Math.abs(hp.y - p.y) <= tol) return h;
+    }
+    return null;
+  }
+
+  private onPointerDown(e: PointerEvent): void {
+    if (!this.active || this.busy || e.button !== 0) return;
+    this.closeColorPop();
+    this.hint.classList.remove("hint--show");
+
+    // Clicking anywhere finishes the text being typed (Lightshot behavior).
+    if (this.text) {
+      this.commitText();
+      return;
+    }
+
+    const p = this.pos(e);
+    const sel = this.selection;
+    this.canvas.setPointerCapture(e.pointerId);
+
+    const handle = this.hitHandle(p);
+    if (sel && handle) {
+      this.mode = { type: "resizing", handle, start: p, orig: { ...sel } };
+    } else if (sel && this.tool !== "select" && contains(sel, p)) {
+      if (this.tool === "text") {
+        this.canvas.releasePointerCapture(e.pointerId);
+        e.preventDefault(); // keep focus for the textarea
+        this.startText(p);
+        return;
+      }
+      this.mode = { type: "drawing", shape: this.newShape(p) };
+    } else if (sel && contains(sel, p)) {
+      this.mode = { type: "moving", start: p, orig: { ...sel } };
+    } else {
+      this.mode = { type: "creating", start: p };
+      this.selection = { x: p.x, y: p.y, w: 0, h: 0 };
+    }
+    this.syncUi();
+    this.requestRender();
+  }
+
+  private newShape(p: Point): Shape {
+    const k = 1 / this.cssPerPx(); // UI units -> image px
+    const width = Math.max(1, Math.round(this.lineWidth * k));
+    switch (this.tool) {
+      case "pen":
+      case "marker":
+        return { kind: this.tool, color: this.color, width, points: [p] };
+      case "line":
+      case "arrow":
+      case "rect":
+      case "ellipse":
+      case "pixelate":
+        return { kind: this.tool, color: this.color, width, a: p, b: p };
+      default:
+        throw new Error(`No shape for tool ${this.tool}`);
+    }
+  }
+
+  private onPointerMove(e: PointerEvent): void {
+    if (!this.active) return;
+    const p = this.pos(e);
+    const m = this.mode;
+
+    switch (m.type) {
+      case "idle":
+        this.updateCursor(p);
+        return;
+      case "creating": {
+        const end = e.shiftKey ? snapSquare(m.start, p) : p;
+        this.selection = clipToScreen(rectFromPoints(m.start, end), this.W, this.H);
+        break;
+      }
+      case "moving":
+        this.selection = keepInside(
+          { ...m.orig, x: m.orig.x + p.x - m.start.x, y: m.orig.y + p.y - m.start.y },
+          this.W,
+          this.H,
+        );
+        break;
+      case "resizing":
+        this.selection = clipToScreen(
+          resizeRect(m.orig, m.handle, p.x - m.start.x, p.y - m.start.y),
+          this.W,
+          this.H,
+        );
+        break;
+      case "drawing": {
+        const s = m.shape;
+        if ("points" in s) {
+          const last = s.points[s.points.length - 1];
+          if (!last || Math.hypot(p.x - last.x, p.y - last.y) >= 1.5) s.points.push(p);
+        } else if ("b" in s) {
+          s.b = !e.shiftKey ? p : s.kind === "line" || s.kind === "arrow" ? snap45(s.a, p) : snapSquare(s.a, p);
+        }
+        break;
+      }
+    }
+    this.positionOverlays();
+    this.requestRender();
+  }
+
+  private onPointerUp(e: PointerEvent): void {
+    if (this.canvas.hasPointerCapture(e.pointerId)) this.canvas.releasePointerCapture(e.pointerId);
+    const m = this.mode;
+    this.mode = { type: "idle" };
+
+    if (m.type === "creating" || m.type === "moving" || m.type === "resizing") {
+      const sel = this.selection;
+      if (sel && (sel.w < MIN_SELECTION || sel.h < MIN_SELECTION)) {
+        this.selection = m.type === "creating" ? null : m.orig;
+      } else if (sel) {
+        this.selection = roundRect(sel);
+      }
+    } else if (m.type === "drawing" && this.isMeaningful(m.shape)) {
+      this.shapes.push(m.shape);
+      this.redoStack = [];
+    }
+    this.syncUi();
+    this.updateCursor(this.pos(e));
+    this.requestRender();
+  }
+
+  private isMeaningful(s: Shape): boolean {
+    if ("points" in s) return s.points.length > 0;
+    if ("text" in s) return s.text.trim().length > 0;
+    return Math.hypot(s.b.x - s.a.x, s.b.y - s.a.y) >= 2;
+  }
+
+  private updateCursor(p: Point): void {
+    const sel = this.selection;
+    const h = this.hitHandle(p);
+    let cursor = "crosshair";
+    if (sel && h) cursor = HANDLE_CURSOR[h];
+    else if (sel && contains(sel, p)) cursor = this.tool === "select" ? "move" : this.tool === "text" ? "text" : "crosshair";
+    this.canvas.style.cursor = cursor;
+  }
+
+  private onRightClick(): void {
+    if (!this.active || this.busy) return;
+    if (this.text) return this.cancelText();
+    if (this.tool !== "select") {
+      this.tool = "select";
+    } else if (this.selection) {
+      this.selection = null;
+    } else {
+      this.onAction("close");
+      return;
+    }
+    this.syncUi();
+    this.requestRender();
+  }
+
+  private onWheel(e: WheelEvent): void {
+    if (!this.active || !this.selection || this.tool === "select") return;
+    e.preventDefault();
+    const dir = e.deltaY < 0 ? 1 : -1;
+    if (this.tool === "text") {
+      this.fontSize = clamp(this.fontSize + dir * 2, 8, 160);
+      if (this.text) this.styleTextInput(this.text);
+      this.toast(`Text size: ${this.fontSize}`, 900);
+    } else {
+      this.lineWidth = clamp(this.lineWidth + dir, 1, 40);
+      this.toast(`Line width: ${this.lineWidth}`, 900);
+    }
+  }
+
+  private onKeyDown(e: KeyboardEvent): void {
+    if (!this.active) return;
+    if (this.text) return; // textarea handles its own keys
+    if (this.busy) {
+      e.preventDefault();
+      return;
+    }
+    const mod = e.ctrlKey || e.metaKey;
+    const key = e.key.toLowerCase();
+
+    if (e.key === "Escape") {
+      e.preventDefault();
+      if (this.colorPop.classList.contains("color-pop--show")) this.closeColorPop();
+      else this.onAction("close");
+      return;
+    }
+    if (mod) {
+      const map: Record<string, () => void> = {
+        c: () => this.onAction("copy"),
+        s: () => this.onAction("save"),
+        d: () => this.onAction("upload"),
+        p: () => this.onAction("print"),
+        z: () => (e.shiftKey ? this.redo() : this.undo()),
+        y: () => this.redo(),
+        a: () => this.selectAll(),
+      };
+      const fn = map[key];
+      if (fn) {
+        e.preventDefault();
+        fn();
+      }
+      return;
+    }
+    if (e.key === "Enter" && this.selection) {
+      e.preventDefault();
+      this.onAction("copy");
+      return;
+    }
+    if (e.key.startsWith("Arrow") && this.selection) {
+      e.preventDefault();
+      const step = e.shiftKey ? 10 : 1;
+      const dx = e.key === "ArrowLeft" ? -step : e.key === "ArrowRight" ? step : 0;
+      const dy = e.key === "ArrowUp" ? -step : e.key === "ArrowDown" ? step : 0;
+      this.selection = keepInside({ ...this.selection, x: this.selection.x + dx, y: this.selection.y + dy }, this.W, this.H);
+      this.syncUi();
+      this.requestRender();
+      return;
+    }
+    const t = TOOLS.find((x) => x.key.toLowerCase() === key);
+    if (t && !e.altKey) {
+      e.preventDefault();
+      this.setTool(t.tool);
+    }
+  }
+
+  // ---------------------------------------------------------- history ------
+
+  undo(): void {
+    const s = this.shapes.pop();
+    if (s) this.redoStack.push(s);
+    this.syncUi();
+    this.requestRender();
+  }
+
+  redo(): void {
+    const s = this.redoStack.pop();
+    if (s) this.shapes.push(s);
+    this.syncUi();
+    this.requestRender();
+  }
+
+  selectAll(): void {
+    this.selection = { x: 0, y: 0, w: this.W, h: this.H };
+    this.hint.classList.remove("hint--show");
+    this.syncUi();
+    this.requestRender();
+  }
+
+  // ----------------------------------------------------------------- text --
+
+  private startText(at: Point): void {
+    const input = el("textarea", "text-input");
+    input.spellcheck = false;
+    input.rows = 1;
+    const edit: TextEdit = { el: input, at, size: 0, color: this.color };
+    this.text = edit;
+    this.styleTextInput(edit);
+    input.addEventListener("input", () => this.autosizeText(input));
+    input.addEventListener("keydown", (e) => {
+      e.stopPropagation();
+      if (e.key === "Escape") {
+        e.preventDefault();
+        this.cancelText();
+      } else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+        e.preventDefault();
+        this.commitText();
+      }
+    });
+    input.addEventListener("blur", () => this.commitText());
+    input.addEventListener("pointerdown", (e) => e.stopPropagation());
+    this.root.append(input);
+    this.autosizeText(input);
+    requestAnimationFrame(() => input.focus());
+  }
+
+  private styleTextInput(edit: TextEdit): void {
+    const k = this.cssPerPx();
+    edit.size = Math.max(6, Math.round(this.fontSize / k)); // image px
+    const s = edit.el.style;
+    // -1px compensates the dashed border so typed text sits exactly where it will be drawn.
+    s.transform = `translate(${edit.at.x * k - 1}px, ${edit.at.y * k - 1}px)`;
+    s.font = `${edit.size * k}px ${FONT_STACK}`;
+    s.lineHeight = String(TEXT_LINE_HEIGHT);
+    s.color = this.color;
+    this.autosizeText(edit.el);
+  }
+
+  private autosizeText(input: HTMLTextAreaElement): void {
+    input.style.width = "0px";
+    input.style.height = "0px";
+    input.style.width = `${Math.max(24, input.scrollWidth + 8)}px`;
+    input.style.height = `${input.scrollHeight}px`;
+  }
+
+  private commitText(): void {
+    const edit = this.text;
+    if (!edit) return;
+    this.text = null;
+    const value = edit.el.value.replace(/\s+$/, "");
+    edit.el.remove();
+    if (value) {
+      this.shapes.push({ kind: "text", color: this.color, size: edit.size, at: edit.at, text: value });
+      this.redoStack = [];
+    }
+    this.syncUi();
+    this.requestRender();
+  }
+
+  private cancelText(): void {
+    const edit = this.text;
+    if (!edit) return;
+    this.text = null;
+    edit.el.remove();
+  }
+
+  // ------------------------------------------------------------- render ----
+
+  private requestRender(): void {
+    if (this.renderQueued) return;
+    this.renderQueued = true;
+    requestAnimationFrame(() => {
+      this.renderQueued = false;
+      this.renderNow();
+    });
+  }
+
+  private renderNow(): void {
+    if (!this.active) return;
+    const { ctx, W, H } = this;
+    const sel = this.selection;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(this.source, 0, 0);
+
+    if (sel && sel.w > 0 && sel.h > 0) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(sel.x, sel.y, sel.w, sel.h);
+      ctx.clip();
+      for (const s of this.shapes) drawShape(ctx, s, this.scratch);
+      if (this.mode.type === "drawing") drawShape(ctx, this.mode.shape, this.scratch);
+      ctx.restore();
+    }
+
+    // Dim everything outside the selection (even-odd hole).
+    ctx.save();
+    ctx.fillStyle = getComputedStyle(this.root).getPropertyValue("--dim").trim() || "rgba(0,0,0,.45)";
+    ctx.beginPath();
+    ctx.rect(0, 0, W, H);
+    if (sel) ctx.rect(sel.x, sel.y, sel.w, sel.h);
+    ctx.fill("evenodd");
+    ctx.restore();
+
+    if (sel && sel.w > 0 && sel.h > 0) this.drawFrame(sel);
+  }
+
+  private drawFrame(sel: Rect): void {
+    const { ctx } = this;
+    const px = 1 / this.cssPerPx(); // one CSS px in image px
+    const half = px / 2;
+    ctx.save();
+    ctx.lineWidth = px;
+    ctx.strokeStyle = "#ffffff";
+    ctx.strokeRect(sel.x - half, sel.y - half, sel.w + px, sel.h + px);
+    ctx.setLineDash([4 * px, 4 * px]);
+    ctx.strokeStyle = "#2b2b2b";
+    ctx.strokeRect(sel.x - half, sel.y - half, sel.w + px, sel.h + px);
+    ctx.setLineDash([]);
+
+    const size = HANDLE_CSS * px;
+    for (const h of HANDLES) {
+      const p = handlePoint(sel, h);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(p.x - size / 2, p.y - size / 2, size, size);
+      ctx.strokeStyle = "#2b2b2b";
+      ctx.strokeRect(p.x - size / 2, p.y - size / 2, size, size);
+    }
+    ctx.restore();
+  }
+}
+

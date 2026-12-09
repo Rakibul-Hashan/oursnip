@@ -1,0 +1,116 @@
+//! Screen capture + overlay lifecycle.
+
+use crate::{output, state::AppState, OVERLAY};
+use std::sync::atomic::Ordering;
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize};
+
+pub struct Frame {
+    pub width: u32,
+    pub height: u32,
+    pub rgba: Vec<u8>,
+}
+
+struct Target {
+    frame: Frame,
+    position: PhysicalPosition<i32>,
+    size: PhysicalSize<u32>,
+}
+
+/// Capture the monitor that currently contains the mouse cursor.
+fn capture_monitor_under_cursor(app: &AppHandle) -> Result<Target, String> {
+    let cursor = app.cursor_position().map_err(|e| e.to_string())?;
+    let (cx, cy) = (cursor.x.round() as i32, cursor.y.round() as i32);
+
+    // Tauri gives us the geometry we place the overlay window with (physical px).
+    let monitor = app
+        .monitor_from_point(cursor.x, cursor.y)
+        .ok()
+        .flatten()
+        .or_else(|| app.primary_monitor().ok().flatten())
+        .ok_or("No monitor found")?;
+
+    // xcap does the pixel grab.
+    let xmon = match xcap::Monitor::from_point(cx, cy) {
+        Ok(m) => m,
+        Err(_) => xcap::Monitor::all()
+            .map_err(|e| e.to_string())?
+            .into_iter()
+            .find(|m| m.is_primary().unwrap_or(false))
+            .ok_or("No primary monitor")?,
+    };
+    let img = xmon.capture_image().map_err(|e| e.to_string())?;
+
+    Ok(Target {
+        frame: Frame {
+            width: img.width(),
+            height: img.height(),
+            rgba: img.into_raw(),
+        },
+        position: *monitor.position(),
+        size: *monitor.size(),
+    })
+}
+
+/// Hotkey / tray entry point: grab the screen and open the selection overlay.
+pub fn start_area_capture(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    // Ignore repeated presses while the overlay is already up.
+    if state.overlay_busy.swap(true, Ordering::SeqCst) {
+        if let Some(w) = app.get_webview_window(OVERLAY) {
+            let _ = w.set_focus();
+        }
+        return;
+    }
+
+    let target = match capture_monitor_under_cursor(app) {
+        Ok(t) => t,
+        Err(err) => {
+            log::error!("capture failed: {err}");
+            state.overlay_busy.store(false, Ordering::SeqCst);
+            return;
+        }
+    };
+
+    let Some(window) = app.get_webview_window(OVERLAY) else {
+        state.overlay_busy.store(false, Ordering::SeqCst);
+        return;
+    };
+
+    let (w, h) = (target.frame.width, target.frame.height);
+    *state.frame.lock().unwrap() = Some(target.frame);
+    *state.overlay_geometry.lock().unwrap() = Some((target.position, target.size));
+
+    let _ = window.set_position(target.position);
+    let _ = window.set_size(target.size);
+    // The frontend pulls the pixels, paints, then calls `overlay_ready`
+    // which shows the window. This avoids flashing a stale frame.
+    let _ = window.emit("capture:new", (w, h));
+}
+
+/// Hotkey entry point: capture the screen under the cursor and save it silently.
+pub fn instant_save(app: &AppHandle) {
+    let target = match capture_monitor_under_cursor(app) {
+        Ok(t) => t,
+        Err(err) => {
+            log::error!("instant capture failed: {err}");
+            return;
+        }
+    };
+    let settings = app.state::<AppState>().settings.lock().unwrap().clone();
+    let f = target.frame;
+    match output::encode_rgba(&f.rgba, f.width, f.height, &settings) {
+        Ok(bytes) => {
+            if let Err(e) = output::save_into_folder(app, &bytes, &settings) {
+                log::error!("instant save failed: {e}");
+            }
+        }
+        Err(e) => log::error!("encode failed: {e}"),
+    }
+}
+
+/// Called after the overlay hides: free the (potentially ~30 MB) frame.
+pub fn release(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    state.frame.lock().unwrap().take();
+    state.overlay_busy.store(false, Ordering::SeqCst);
+}

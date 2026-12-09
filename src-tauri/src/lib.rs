@@ -1,0 +1,104 @@
+//! App wiring. Everything user-visible lives in the two webview windows:
+//! `overlay` (capture/editor) and `settings`.
+
+mod capture;
+mod commands;
+mod hotkeys;
+mod output;
+mod settings;
+mod state;
+mod tray;
+
+use state::AppState;
+use tauri::{Emitter, Manager, RunEvent, WindowEvent};
+
+/// Placeholder product name — change here and in tauri.conf.json / src/shared/brand.ts.
+pub const APP_NAME: &str = "OurSnip";
+pub const OVERLAY: &str = "overlay";
+pub const SETTINGS: &str = "settings";
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        // Must be the first plugin: a second launch just opens Settings.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            commands::show_settings(app);
+        }))
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(hotkeys::handle)
+                .build(),
+        )
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            Some(vec!["--autostart"]),
+        ))
+        .manage(AppState::default())
+        .setup(|app| {
+            let handle = app.handle();
+            let first_run = handle
+                .path()
+                .app_config_dir()
+                .map(|d| !d.join("settings.json").exists())
+                .unwrap_or(false);
+
+            let loaded = settings::load(handle);
+            let errors = hotkeys::apply(handle, &loaded);
+            for e in &errors {
+                log::warn!("{e}");
+            }
+            let state = handle.state::<AppState>();
+            *state.settings.lock().unwrap() = loaded.clone();
+            *state.hotkey_errors.lock().unwrap() = errors.clone();
+
+            tray::create(handle)?;
+
+            // Show settings on first run (so users know the app is alive)
+            // or whenever a hotkey could not be registered.
+            if first_run {
+                let _ = settings::persist(handle, &loaded);
+            }
+            if first_run || !errors.is_empty() {
+                commands::show_settings(handle);
+            }
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                // Windows are reused: hide instead of destroying.
+                api.prevent_close();
+                if window.label() == OVERLAY {
+                    let _ = window.emit("capture:cancel", ());
+                } else {
+                    let _ = window.hide();
+                }
+            }
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::get_capture,
+            commands::overlay_ready,
+            commands::close_overlay,
+            commands::copy_image,
+            commands::copy_text,
+            commands::save_image,
+            commands::open_url,
+            commands::get_settings,
+            commands::save_settings,
+            commands::pick_folder,
+            commands::open_save_folder,
+            commands::open_settings,
+            commands::overlay_config,
+        ])
+        .build(tauri::generate_context!())
+        .expect("error while building the app")
+        .run(|_app, event| {
+            // Tray app: keep running with no visible windows; only "Quit" exits.
+            if let RunEvent::ExitRequested { api, code, .. } = event {
+                if code.is_none() {
+                    api.prevent_exit();
+                }
+            }
+        });
+}
