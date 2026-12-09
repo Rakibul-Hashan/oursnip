@@ -18,10 +18,34 @@ export type Settings = {
   autostart: boolean;
   defaultColor: string;
   defaultLineWidth: number;
+  enableGif: boolean;
+  enableScrolling: boolean;
+  gifFps: number;
+  gifMaxSeconds: number;
+  gifShowCursor: boolean;
+  scrollStep: number;
+  scrollDelayMs: number;
+  scrollMaxShots: number;
+};
+
+/** Optional modules compiled into this build (Cargo features). */
+export type Features = { gif: boolean; scrolling: boolean };
+
+export type OverlayConfig = { settings: Settings; features: Features };
+
+export type Region = { x: number; y: number; w: number; h: number };
+
+export type RecStatus = {
+  state: "recording" | "processing" | "done" | "error";
+  kind: "gif" | "scroll" | "";
+  label: string;
+  path: string | null;
+  maxSeconds: number;
 };
 
 export type SettingsPayload = {
   settings: Settings;
+  features: Features;
   resolvedSaveDir: string;
   hotkeyErrors: string[];
   version: string;
@@ -41,7 +65,17 @@ export const DEFAULT_SETTINGS: Settings = {
   autostart: false,
   defaultColor: "#ff1e1e",
   defaultLineWidth: 3,
+  enableGif: true,
+  enableScrolling: true,
+  gifFps: 12,
+  gifMaxSeconds: 30,
+  gifShowCursor: true,
+  scrollStep: 2,
+  scrollDelayMs: 400,
+  scrollMaxShots: 60,
 };
+
+const MOCK_FEATURES: Features = { gif: true, scrolling: true };
 
 // ---------------------------------------------------------------- mock ----
 const mockState = { settings: { ...DEFAULT_SETTINGS } };
@@ -83,10 +117,11 @@ const mockInvoke = async (cmd: string, args?: unknown): Promise<unknown> => {
     case "get_capture":
       return mockScreenshot();
     case "overlay_config":
-      return mockState.settings;
+      return { settings: mockState.settings, features: MOCK_FEATURES } satisfies OverlayConfig;
     case "get_settings":
       return {
         settings: mockState.settings,
+        features: MOCK_FEATURES,
         resolvedSaveDir: "C:\\Users\\you\\Pictures\\Screenshots",
         hotkeyErrors: [],
         version: "0.1.0-dev",
@@ -110,5 +145,11 @@ export const invoke = <T>(cmd: string, args?: InvokeArgs): Promise<T> =>
 export const listen = async <T>(event: string, handler: (payload: T) => void): Promise<void> => {
   if (isTauri()) {
     await tauriListen<T>(event, (e) => handler(e.payload));
+  } else {
+    mockListeners.set(event, handler as (p: unknown) => void);
   }
 };
+
+/** Browser preview only: lets the mock push events (e.g. recording status). */
+const mockListeners = new Map<string, (payload: unknown) => void>();
+export const mockEmit = (event: string, payload: unknown): void => mockListeners.get(event)?.(payload);

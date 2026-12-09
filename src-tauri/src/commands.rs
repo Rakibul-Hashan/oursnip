@@ -2,6 +2,7 @@
 
 use crate::{
     capture, hotkeys, output,
+    record::{self, Kind, RecStatus, Region},
     settings::{self, Settings},
     state::AppState,
     SETTINGS,
@@ -36,9 +37,9 @@ pub fn get_capture(state: State<'_, AppState>) -> Result<Response, String> {
 
 #[tauri::command]
 pub fn overlay_ready(window: WebviewWindow, state: State<'_, AppState>) {
-    if let Some((pos, size)) = *state.overlay_geometry.lock().unwrap() {
-        let _ = window.set_position(pos);
-        let _ = window.set_size(size);
+    if let Some(geom) = *state.capture_geometry.lock().unwrap() {
+        let _ = window.set_position(geom.position);
+        let _ = window.set_size(geom.size);
     }
     let _ = window.set_always_on_top(true);
     let _ = window.show();
@@ -115,10 +116,25 @@ pub fn open_url(app: AppHandle, url: String) -> Result<(), String> {
     app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
 }
 
+/// Optional modules compiled into this build.
+#[derive(Serialize, Clone, Copy)]
+pub struct Features {
+    gif: bool,
+    scrolling: bool,
+}
+
+fn features() -> Features {
+    Features {
+        gif: record::feature_enabled(Kind::Gif),
+        scrolling: record::feature_enabled(Kind::Scroll),
+    }
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SettingsPayload {
     settings: Settings,
+    features: Features,
     resolved_save_dir: String,
     hotkey_errors: Vec<String>,
     version: String,
@@ -131,6 +147,7 @@ pub fn get_settings(app: AppHandle, state: State<'_, AppState>) -> SettingsPaylo
         resolved_save_dir: settings.resolved_save_dir(&app).to_string_lossy().into_owned(),
         hotkey_errors: state.hotkey_errors.lock().unwrap().clone(),
         version: app.package_info().version.to_string(),
+        features: features(),
         settings,
     }
 }
@@ -189,8 +206,70 @@ pub fn show_settings(app: &AppHandle) {
     }
 }
 
-/// Used by the overlay to know whether Upload/Search can work.
+#[derive(Serialize)]
+pub struct OverlayConfig {
+    settings: Settings,
+    features: Features,
+}
+
+/// Settings + compiled-in modules, so the overlay shows the right buttons.
 #[tauri::command]
-pub fn overlay_config(state: State<'_, AppState>) -> Settings {
-    state.settings.lock().unwrap().clone()
+pub fn overlay_config(state: State<'_, AppState>) -> OverlayConfig {
+    OverlayConfig {
+        settings: state.settings.lock().unwrap().clone(),
+        features: features(),
+    }
+}
+
+// ------------------------------------------------- GIF / scrolling capture --
+
+#[tauri::command]
+pub fn start_gif(app: AppHandle, region: Region) -> Result<(), String> {
+    record::start(&app, Kind::Gif, region)
+}
+
+#[tauri::command]
+pub fn start_scroll(app: AppHandle, region: Region) -> Result<(), String> {
+    record::start(&app, Kind::Scroll, region)
+}
+
+#[tauri::command]
+pub fn stop_recording(app: AppHandle) {
+    record::request_stop(&app);
+}
+
+#[tauri::command]
+pub fn cancel_recording(app: AppHandle) {
+    record::request_cancel(&app);
+}
+
+#[tauri::command]
+pub fn close_recbar(app: AppHandle) {
+    if !app.state::<AppState>().rec_busy.load(std::sync::atomic::Ordering::SeqCst) {
+        record::hide_all(&app);
+    }
+}
+
+#[tauri::command]
+pub fn rec_status(app: AppHandle) -> Option<RecStatus> {
+    record::last_status(&app)
+}
+
+/// Only the file the last recording produced may be opened from the bar.
+fn last_result_path(app: &AppHandle) -> Result<String, String> {
+    record::last_status(app)
+        .and_then(|s| s.path)
+        .ok_or_else(|| "No recording to open".into())
+}
+
+#[tauri::command]
+pub fn open_result(app: AppHandle) -> Result<(), String> {
+    let path = last_result_path(&app)?;
+    app.opener().open_path(path, None::<&str>).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn reveal_result(app: AppHandle) -> Result<(), String> {
+    let path = last_result_path(&app)?;
+    tauri_plugin_opener::reveal_item_in_dir(path).map_err(|e| e.to_string())
 }

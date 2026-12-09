@@ -1,8 +1,16 @@
 //! Shared, thread-safe application state.
 
-use crate::{capture::Frame, settings::Settings};
+use crate::{capture::Frame, record::RecStatus, settings::Settings};
 use std::sync::{atomic::AtomicBool, Mutex};
 use tauri::{PhysicalPosition, PhysicalSize};
+
+/// The monitor a capture was taken from (physical pixels).
+#[derive(Clone, Copy, Debug)]
+pub struct MonitorGeom {
+    pub position: PhysicalPosition<i32>,
+    pub size: PhysicalSize<u32>,
+    pub scale: f64,
+}
 
 #[derive(Default)]
 pub struct AppState {
@@ -11,9 +19,18 @@ pub struct AppState {
     pub frame: Mutex<Option<Frame>>,
     /// True from the moment a capture starts until the overlay closes.
     pub overlay_busy: AtomicBool,
-    /// Where the overlay must sit for the current capture (re-applied right
-    /// before showing, in case a DPI change between monitors resized it).
-    pub overlay_geometry: Mutex<Option<(PhysicalPosition<i32>, PhysicalSize<u32>)>>,
+    /// Monitor of the latest capture. The overlay is placed here (re-applied
+    /// right before showing, in case a DPI change resized it) and GIF /
+    /// scrolling capture record regions relative to it.
+    pub capture_geometry: Mutex<Option<MonitorGeom>>,
+    /// A GIF recording or scrolling capture is running.
+    pub rec_busy: AtomicBool,
+    /// Finish the running recording normally (save the result).
+    pub rec_stop: AtomicBool,
+    /// Abort the running recording (discard the result).
+    pub rec_cancel: AtomicBool,
+    /// Last status shown in the recording bar (so a freshly loaded bar can catch up).
+    pub rec_status: Mutex<Option<RecStatus>>,
     /// Human-readable hotkey registration problems (shown in Settings).
     pub hotkey_errors: Mutex<Vec<String>>,
 }

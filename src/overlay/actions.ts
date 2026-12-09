@@ -1,4 +1,4 @@
-import { invoke, type Settings } from "../shared/api";
+import { invoke, type Region, type Settings } from "../shared/api";
 import type { Action, Editor } from "./editor";
 
 const toBlob = (canvas: HTMLCanvasElement, type: string, quality?: number): Promise<Blob> =>
@@ -78,12 +78,29 @@ export class Actions {
         case "print":
           await this.print();
           break;
+        case "gif":
+          await this.record("start_gif");
+          break;
+        case "scroll":
+          await this.record("start_scroll");
+          break;
       }
     } catch (e) {
       this.editor.toast(`⚠ ${errorText(e)}`, 4000);
     } finally {
       this.editor.setBusy(false);
     }
+  }
+
+  /**
+   * Hand the selected area to Rust, then get out of the way: the recording bar
+   * takes over. If Rust refuses (too small, already recording) we stay open.
+   */
+  private async record(command: "start_gif" | "start_scroll"): Promise<void> {
+    const region: Region | null = this.editor.selectionRegion;
+    if (!region) return;
+    await invoke(command, { region });
+    this.close();
   }
 
   private async copy(): Promise<void> {

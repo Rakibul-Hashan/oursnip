@@ -1,6 +1,6 @@
 [package]
 name = "oursnip"
-version = "0.1.0"
+version = "0.2.0"
 description = "Lightweight screenshot tool"
 edition = "2021"
 rust-version = "1.77"
@@ -26,6 +26,14 @@ arboard = { version = "3", default-features = false, features = ["image-data"] }
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 log = "0.4"
+# Optional modules — drop them from `default` to build a lighter app.
+gif = { version = "0.14", optional = true }
+enigo = { version = "0.6", optional = true, default-features = false, features = ["x11rb"] }
+
+[features]
+default = ["gif-recording", "scrolling-capture"]
+gif-recording = ["dep:gif"]
+scrolling-capture = ["dep:enigo"]
 
 # Size-first release profile: target is a ~2 MB installer.
 [profile.release]

@@ -45,12 +45,39 @@ knowledge and should be double-checked against the real app.
 - Private by default (no account, no telemetry, no upload unless configured)
 - Light/dark aware settings, all colours in one theme file
 
-## 3. Roadmap ideas
+## 3. ShareX comparison (from getsharex.com, checked 2026-12-09)
+
+ShareX is much bigger than Lightshot. Its capture methods include Fullscreen, Active window,
+Active monitor, Region, Last region, Screen recording, Screen recording (GIF), Scrolling capture
+and Auto capture. Its region tools add Speech balloon, Step, Magnify, Spotlight, Blur, Pixelate,
+Highlight and more. After-capture tasks include Pin to screen, Recognize text (OCR) and Scan QR code.
+
+| ShareX feature | OurSnip | Cost to add | Worth it? |
+|---|---|---|---|
+| Scrolling capture | ✅ v0.2 | — | — |
+| Screen recording (GIF) | ✅ v0.2 | — | — |
+| Pixelate | ✅ v0.1 | — | — |
+| Last region (re-capture same area) | ❌ | very small | **yes, next** |
+| Active window / active monitor capture | ❌ | small | yes |
+| Step numbers (1, 2, 3 badges) | ❌ | small | **yes** — top request for tutorials |
+| Blur, Highlight, Spotlight, Magnify | ❌ | small each | yes |
+| Pin to screen | ❌ | small | yes |
+| Recognize text (OCR) | ❌ | medium (Windows has a built-in OCR API) | yes |
+| Scan QR code | ❌ | small–medium | maybe |
+| Delay timer (3/5/10 s) | ❌ | very small | yes |
+| Screen recording to MP4 | ❌ | large (encoder adds MBs) | as an optional module |
+| Auto capture, image effects, workflows | ❌ | large | no — that is what makes ShareX heavy |
+
+## 4. Roadmap ideas
 1. Multi-monitor overlay spanning the whole virtual desktop
 2. Window/element auto-detect on hover (snap selection to a window)
 3. Step-number badges (1, 2, 3…) and a blur brush
 4. Pin screenshot to screen (always-on-top floating image)
 5. OCR (copy text from screenshot) — Windows has a built-in OCR API
 6. Capture history panel
-7. Scrolling capture / screen recording (bigger scope)
-8. macOS port: overlay above the menu bar, Screen Recording permission prompt
+7. ~~Scrolling capture~~ / ~~GIF recording~~ — done in v0.2
+8. MP4 screen recording as an optional module (Windows Media Foundation encoder, no bundled ffmpeg)
+9. "Smart zoom" recorder: log cursor and clicks during recording, then auto-zoom and pan toward
+   the cursor in a post-processing step (like Screen Studio). Builds on #8.
+10. macOS port: overlay above the menu bar, Screen Recording permission prompt, transparent
+    frame window needs `macOSPrivateApi`

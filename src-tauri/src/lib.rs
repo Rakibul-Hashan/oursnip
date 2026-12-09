@@ -3,10 +3,16 @@
 
 mod capture;
 mod commands;
+#[cfg(feature = "gif-recording")]
+mod gif_rec;
 mod hotkeys;
 mod output;
+mod record;
+#[cfg(feature = "scrolling-capture")]
+mod scroll_cap;
 mod settings;
 mod state;
+mod stitch;
 mod tray;
 
 use state::AppState;
@@ -71,6 +77,10 @@ pub fn run() {
                 api.prevent_close();
                 if window.label() == OVERLAY {
                     let _ = window.emit("capture:cancel", ());
+                } else if window.label() == record::RECBAR || window.label() == record::RECFRAME {
+                    // Alt+F4 on the bar = cancel the recording.
+                    record::request_cancel(window.app_handle());
+                    record::hide_all(window.app_handle());
                 } else {
                     let _ = window.hide();
                 }
@@ -90,6 +100,14 @@ pub fn run() {
             commands::open_save_folder,
             commands::open_settings,
             commands::overlay_config,
+            commands::start_gif,
+            commands::start_scroll,
+            commands::stop_recording,
+            commands::cancel_recording,
+            commands::close_recbar,
+            commands::rec_status,
+            commands::open_result,
+            commands::reveal_result,
         ])
         .build(tauri::generate_context!())
         .expect("error while building the app")

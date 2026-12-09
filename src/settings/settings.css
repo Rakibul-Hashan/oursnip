@@ -231,3 +231,11 @@ input[type="number"] {
 .status[data-kind="error"] {
   color: var(--danger);
 }
+
+.card.is-unavailable {
+  opacity: 0.55;
+}
+
+.feature-missing {
+  color: var(--danger);
+}

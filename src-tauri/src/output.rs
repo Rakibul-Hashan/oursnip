@@ -9,12 +9,16 @@ use std::{
 use tauri::AppHandle;
 
 pub fn timestamp_name(ext: &str) -> String {
+    prefixed_name("Screenshot", ext)
+}
+
+pub fn prefixed_name(prefix: &str, ext: &str) -> String {
     let now = chrono::Local::now();
-    format!("Screenshot_{}.{}", now.format("%Y-%m-%d_%H-%M-%S"), ext)
+    format!("{prefix}_{}.{}", now.format("%Y-%m-%d_%H-%M-%S"), ext)
 }
 
 /// Never overwrite: Screenshot_x.png -> Screenshot_x (2).png -> ...
-fn unique_path(dir: &Path, file_name: &str) -> PathBuf {
+pub fn unique_path(dir: &Path, file_name: &str) -> PathBuf {
     let candidate = dir.join(file_name);
     if !candidate.exists() {
         return candidate;

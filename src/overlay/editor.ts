@@ -1,4 +1,4 @@
-import type { Settings } from "../shared/api";
+import type { Features, OverlayConfig } from "../shared/api";
 import {
   clamp,
   clipToScreen,
@@ -20,7 +20,7 @@ import { ICONS, type IconName } from "./icons";
 import { drawShape, FONT_STACK, TEXT_LINE_HEIGHT, type Shape } from "./shapes";
 
 export type Tool = "select" | "pen" | "line" | "arrow" | "rect" | "ellipse" | "marker" | "text" | "pixelate";
-export type Action = "upload" | "search" | "print" | "copy" | "save" | "close";
+export type Action = "scroll" | "gif" | "upload" | "search" | "print" | "copy" | "save" | "close";
 
 type Mode =
   | { type: "idle" }
@@ -43,6 +43,8 @@ const TOOLS: ReadonlyArray<{ tool: Exclude<Tool, "select">; icon: IconName; titl
 ];
 
 const ACTIONS: ReadonlyArray<{ action: Action; icon: IconName; title: string }> = [
+  { action: "scroll", icon: "scroll", title: "Scrolling capture — scrolls the area and stitches one tall image" },
+  { action: "gif", icon: "gif", title: "Record this area as a GIF" },
   { action: "upload", icon: "upload", title: "Upload & copy link (Ctrl+D)" },
   { action: "search", icon: "search", title: "Search similar images" },
   { action: "print", icon: "print", title: "Print (Ctrl+P)" },
@@ -96,6 +98,8 @@ export class Editor {
   private readonly colorPop = el("div", "color-pop");
   private readonly toastEl = el("div", "toast");
   private readonly toolButtons = new Map<Tool, HTMLButtonElement>();
+  private readonly actionButtons = new Map<Action, HTMLButtonElement>();
+  private readonly captureSep = el("span", "tb-sep");
   private readonly undoBtn = el("button", "tb-btn");
   private readonly redoBtn = el("button", "tb-btn");
   private toastTimer = 0;
@@ -117,7 +121,7 @@ export class Editor {
   // ------------------------------------------------------------ lifecycle --
 
   /** `buffer` = [width u32 LE][height u32 LE][RGBA pixels]. */
-  open(buffer: ArrayBuffer, settings: Settings): void {
+  open(buffer: ArrayBuffer, { settings, features }: OverlayConfig): void {
     const view = new DataView(buffer);
     const w = view.getUint32(0, true);
     const h = view.getUint32(4, true);
@@ -140,6 +144,7 @@ export class Editor {
     this.lineWidth = settings.defaultLineWidth || 3;
     this.busy = false;
     this.active = true;
+    this.applyFeatures(features, settings.enableGif, settings.enableScrolling);
     this.cancelText();
     this.closeColorPop();
     this.hideToast();
@@ -163,6 +168,18 @@ export class Editor {
     this.canvas.height = 1;
     this.source.width = 1;
     this.source.height = 1;
+  }
+
+  /** Hide buttons for modules that are not compiled in or switched off in Settings. */
+  private applyFeatures(f: Features, gifOn: boolean, scrollOn: boolean): void {
+    this.actionButtons.get("gif")!.hidden = !(f.gif && gifOn);
+    this.actionButtons.get("scroll")!.hidden = !(f.scrolling && scrollOn);
+    this.captureSep.hidden = this.actionButtons.get("gif")!.hidden && this.actionButtons.get("scroll")!.hidden;
+  }
+
+  /** Selection in screenshot pixels (= physical pixels of the monitor). */
+  get selectionRegion(): { x: number; y: number; w: number; h: number } | null {
+    return this.selection ? roundRect(this.selection) : null;
   }
 
   setBusy(busy: boolean): void {
@@ -242,7 +259,9 @@ export class Editor {
       b.title = a.title;
       b.setAttribute("aria-label", a.title);
       b.addEventListener("click", () => this.onAction(a.action));
+      this.actionButtons.set(a.action, b);
       this.hbar.append(b);
+      if (a.action === "gif") this.hbar.append(this.captureSep);
     }
 
     // Color popover: palette + any custom color.

@@ -291,3 +291,17 @@ body {
     transition: none;
   }
 }
+
+.tb-btn[hidden] {
+  display: none;
+}
+
+.tb-sep {
+  width: 1px;
+  margin: 4px 3px;
+  background: var(--toolbar-border);
+}
+
+.tb-sep[hidden] {
+  display: none;
+}

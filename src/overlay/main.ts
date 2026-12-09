@@ -1,6 +1,6 @@
 import "../shared/theme.css";
 import "./overlay.css";
-import { DEFAULT_SETTINGS, invoke, isTauri, listen, type Settings } from "../shared/api";
+import { DEFAULT_SETTINGS, invoke, isTauri, listen, type OverlayConfig, type Settings } from "../shared/api";
 import { Actions } from "./actions";
 import { Editor } from "./editor";
 
@@ -21,9 +21,9 @@ const openCapture = async (): Promise<void> => {
   try {
     const [frame, cfg] = await Promise.all([
       invoke<ArrayBuffer>("get_capture"),
-      invoke<Settings>("overlay_config"),
+      invoke<OverlayConfig>("overlay_config"),
     ]);
-    settings = cfg;
+    settings = cfg.settings;
     editor.open(frame, cfg);
     await invoke("overlay_ready");
   } catch (e) {
@@ -40,8 +40,9 @@ if (isTauri()) {
   // A hotkey pressed before this page finished loading leaves a pending frame.
   invoke<ArrayBuffer>("get_capture")
     .then(async (frame) => {
-      settings = await invoke<Settings>("overlay_config");
-      editor.open(frame, settings);
+      const cfg = await invoke<OverlayConfig>("overlay_config");
+      settings = cfg.settings;
+      editor.open(frame, cfg);
       await invoke("overlay_ready");
     })
     .catch(() => {

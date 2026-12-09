@@ -1,7 +1,14 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Core APIs (events, window) for the overlay and settings windows. App commands are allowed by default.",
-  "windows": ["overlay", "settings"],
-  "permissions": ["core:default"]
+  "description": "Core APIs (events, window) for all app windows. App commands are allowed by default.",
+  "windows": [
+    "overlay",
+    "settings",
+    "recbar",
+    "recframe"
+  ],
+  "permissions": [
+    "core:default"
+  ]
 }

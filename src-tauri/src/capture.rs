@@ -1,8 +1,12 @@
 //! Screen capture + overlay lifecycle.
 
-use crate::{output, state::AppState, OVERLAY};
+use crate::{
+    output,
+    state::{AppState, MonitorGeom},
+    OVERLAY,
+};
 use std::sync::atomic::Ordering;
-use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize};
+use tauri::{AppHandle, Emitter, Manager};
 
 pub struct Frame {
     pub width: u32,
@@ -12,8 +16,7 @@ pub struct Frame {
 
 struct Target {
     frame: Frame,
-    position: PhysicalPosition<i32>,
-    size: PhysicalSize<u32>,
+    geom: MonitorGeom,
 }
 
 /// Capture the monitor that currently contains the mouse cursor.
@@ -46,14 +49,22 @@ fn capture_monitor_under_cursor(app: &AppHandle) -> Result<Target, String> {
             height: img.height(),
             rgba: img.into_raw(),
         },
-        position: *monitor.position(),
-        size: *monitor.size(),
+        geom: MonitorGeom {
+            position: *monitor.position(),
+            size: *monitor.size(),
+            scale: monitor.scale_factor(),
+        },
     })
 }
 
 /// Hotkey / tray entry point: grab the screen and open the selection overlay.
 pub fn start_area_capture(app: &AppHandle) {
     let state = app.state::<AppState>();
+    // While recording, the capture hotkey means "stop recording".
+    if state.rec_busy.load(Ordering::SeqCst) {
+        crate::record::request_stop(app);
+        return;
+    }
     // Ignore repeated presses while the overlay is already up.
     if state.overlay_busy.swap(true, Ordering::SeqCst) {
         if let Some(w) = app.get_webview_window(OVERLAY) {
@@ -78,10 +89,10 @@ pub fn start_area_capture(app: &AppHandle) {
 
     let (w, h) = (target.frame.width, target.frame.height);
     *state.frame.lock().unwrap() = Some(target.frame);
-    *state.overlay_geometry.lock().unwrap() = Some((target.position, target.size));
+    *state.capture_geometry.lock().unwrap() = Some(target.geom);
 
-    let _ = window.set_position(target.position);
-    let _ = window.set_size(target.size);
+    let _ = window.set_position(target.geom.position);
+    let _ = window.set_size(target.geom.size);
     // The frontend pulls the pixels, paints, then calls `overlay_ready`
     // which shows the window. This avoids flashing a stale frame.
     let _ = window.emit("capture:new", (w, h));

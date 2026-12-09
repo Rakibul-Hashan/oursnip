@@ -22,6 +22,20 @@ const f = {
   defaultLineWidth: $<HTMLInputElement>("defaultLineWidth"),
   imgbbApiKey: $<HTMLInputElement>("imgbbApiKey"),
   autostart: $<HTMLInputElement>("autostart"),
+  enableGif: $<HTMLInputElement>("enableGif"),
+  enableScrolling: $<HTMLInputElement>("enableScrolling"),
+  gifFps: $<HTMLInputElement>("gifFps"),
+  gifMaxSeconds: $<HTMLInputElement>("gifMaxSeconds"),
+  gifShowCursor: $<HTMLInputElement>("gifShowCursor"),
+  scrollStep: $<HTMLInputElement>("scrollStep"),
+  scrollDelayMs: $<HTMLInputElement>("scrollDelayMs"),
+  scrollMaxShots: $<HTMLInputElement>("scrollMaxShots"),
+};
+
+/** Number input → clamped integer, falling back to the default. */
+const num = (input: HTMLInputElement, min: number, max: number, fallback: number): number => {
+  const v = Math.round(Number(input.value));
+  return Number.isFinite(v) && input.value !== "" ? Math.min(max, Math.max(min, v)) : fallback;
 };
 
 const status = $<HTMLSpanElement>("status");
@@ -47,6 +61,14 @@ const fill = (s: Settings): void => {
   f.defaultLineWidth.value = String(s.defaultLineWidth);
   f.imgbbApiKey.value = s.imgbbApiKey;
   f.autostart.checked = s.autostart;
+  f.enableGif.checked = s.enableGif;
+  f.enableScrolling.checked = s.enableScrolling;
+  f.gifFps.value = String(s.gifFps);
+  f.gifMaxSeconds.value = String(s.gifMaxSeconds);
+  f.gifShowCursor.checked = s.gifShowCursor;
+  f.scrollStep.value = String(s.scrollStep);
+  f.scrollDelayMs.value = String(s.scrollDelayMs);
+  f.scrollMaxShots.value = String(s.scrollMaxShots);
   syncQuality();
 };
 
@@ -62,7 +84,29 @@ const read = (): Settings => ({
   defaultLineWidth: Math.min(40, Math.max(1, Number(f.defaultLineWidth.value) || 3)),
   imgbbApiKey: f.imgbbApiKey.value.trim(),
   autostart: f.autostart.checked,
+  enableGif: f.enableGif.checked,
+  enableScrolling: f.enableScrolling.checked,
+  gifFps: num(f.gifFps, 1, 30, DEFAULT_SETTINGS.gifFps),
+  gifMaxSeconds: num(f.gifMaxSeconds, 1, 300, DEFAULT_SETTINGS.gifMaxSeconds),
+  gifShowCursor: f.gifShowCursor.checked,
+  scrollStep: num(f.scrollStep, 1, 10, DEFAULT_SETTINGS.scrollStep),
+  scrollDelayMs: num(f.scrollDelayMs, 100, 3000, DEFAULT_SETTINGS.scrollDelayMs),
+  scrollMaxShots: num(f.scrollMaxShots, 2, 300, DEFAULT_SETTINGS.scrollMaxShots),
 });
+
+/** Grey out modules that this build does not contain. */
+const showFeatures = (features: SettingsPayload["features"]): void => {
+  const cards: Array<[string, boolean]> = [
+    ["card-gif", features.gif],
+    ["card-scroll", features.scrolling],
+  ];
+  for (const [id, available] of cards) {
+    const card = $(id);
+    card.classList.toggle("is-unavailable", !available);
+    card.querySelectorAll<HTMLInputElement>("input").forEach((i) => (i.disabled = !available));
+    card.querySelector<HTMLElement>(".feature-missing")!.hidden = available;
+  }
+};
 
 const syncQuality = (): void => {
   $("quality-row").hidden = f.format.value !== "jpg";
@@ -71,6 +115,7 @@ const syncQuality = (): void => {
 
 const showPayload = (p: SettingsPayload): void => {
   fill(p.settings);
+  showFeatures(p.features);
   f.saveDir.placeholder = p.resolvedSaveDir;
   $("version").textContent = `v${p.version}`;
   errorsBox.hidden = p.hotkeyErrors.length === 0;

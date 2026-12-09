@@ -74,6 +74,47 @@
         </label>
       </section>
 
+      <section class="card" id="card-scroll">
+        <h2>Scrolling capture</h2>
+        <label class="check"><input id="enableScrolling" type="checkbox" /> Show the Scrolling capture button</label>
+        <label class="row">
+          <span>Scroll step <span class="muted">(mouse-wheel notches)</span></span>
+          <input id="scrollStep" type="number" min="1" max="10" />
+        </label>
+        <label class="row">
+          <span>Wait after each scroll <span class="muted">(ms)</span></span>
+          <input id="scrollDelayMs" type="number" min="100" max="3000" step="50" />
+        </label>
+        <label class="row">
+          <span>Maximum shots</span>
+          <input id="scrollMaxShots" type="number" min="2" max="300" />
+        </label>
+        <p class="note">
+          Select the scrolling area, click the scroll button and don’t touch the mouse. If the result has
+          gaps or stops early, lower the scroll step or raise the wait.
+        </p>
+        <p class="note feature-missing" hidden>This build was made without scrolling capture.</p>
+      </section>
+
+      <section class="card" id="card-gif">
+        <h2>GIF recording</h2>
+        <label class="check"><input id="enableGif" type="checkbox" /> Show the Record GIF button</label>
+        <label class="row">
+          <span>Frames per second</span>
+          <input id="gifFps" type="number" min="1" max="30" />
+        </label>
+        <label class="row">
+          <span>Maximum length <span class="muted">(seconds)</span></span>
+          <input id="gifMaxSeconds" type="number" min="1" max="300" />
+        </label>
+        <label class="check"><input id="gifShowCursor" type="checkbox" /> Show the mouse pointer in recordings</label>
+        <p class="note">
+          Press the capture hotkey again (or Stop on the bar) to finish. Smaller areas and lower FPS give
+          much smaller files.
+        </p>
+        <p class="note feature-missing" hidden>This build was made without GIF recording.</p>
+      </section>
+
       <section class="card">
         <h2>Upload <span class="badge">optional</span></h2>
         <label class="row row--stack">
