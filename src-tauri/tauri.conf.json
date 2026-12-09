@@ -88,7 +88,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "PASTE_YOUR_PUBLIC_KEY_HERE",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDZBQUMzOEYyMkFFRUFDQjUKUldTMXJPNHE4amlzYWpTZFRPRS8zaWZQOFp0UG0yNTFQNVRDUmQ2VXFKNFpXaTdoQWtEUnlSWFYK",
       "endpoints": [
         "https://github.com/Rakibul-Hashan/oursnip/releases/latest/download/latest.json"
       ],
