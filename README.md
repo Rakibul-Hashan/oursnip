@@ -1,204 +1,282 @@
-# OurSnip (placeholder name)
+<div align="center">
 
-Lightshot-এর মতো একটি হালকা স্ক্রিনশট অ্যাপ। **PrtSc** চাপলে স্ক্রিন ফ্রিজ হবে, এরিয়া সিলেক্ট করবেন, তার ওপর আঁকবেন, তারপর Copy / Save / Print / Upload করবেন।
+<img src="app-icon.png" alt="OurSnip icon" width="96" height="96">
 
-- **Stack:** Tauri v2 (Rust) + Vanilla TypeScript + Vite. কোনো React/UI লাইব্রেরি নেই, কারণ লক্ষ্য ১–২ MB সাইজ। পুরো ফ্রন্টএন্ড gzip করলে প্রায় ১৪ KB।
-- **Windows-এ যা লাগবে না:** আলাদা কোনো runtime। Windows 10/11-এ WebView2 আগে থেকেই থাকে।
-- ফিচার রিসার্চ ও Lightshot-এর সাথে তুলনা: [`docs/LIGHTSHOT_FEATURES.md`](docs/LIGHTSHOT_FEATURES.md)
+# OurSnip
 
----
+**A fast, lightweight screenshot tool for Windows.**
+Press a key, select an area, mark it up, and share it in seconds.
 
-## শর্টকাট
+[![Download for Windows](https://img.shields.io/badge/Download-Windows%2010%20%2F%2011-22b5ec?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Rakibul-Hashan/oursnip/releases/latest)
+[![Website](https://img.shields.io/badge/Website-oursnip.vercel.app-0369a1?style=for-the-badge)](https://oursnip.vercel.app)
 
-| কী | কাজ |
+[![Latest release](https://img.shields.io/github/v/release/Rakibul-Hashan/oursnip?label=latest&color=5b55f0)](https://github.com/Rakibul-Hashan/oursnip/releases/latest)
+[![Build](https://github.com/Rakibul-Hashan/oursnip/actions/workflows/build-windows.yml/badge.svg)](https://github.com/Rakibul-Hashan/oursnip/actions/workflows/build-windows.yml)
+[![Downloads](https://img.shields.io/github/downloads/Rakibul-Hashan/oursnip/total?color=ff3d7f)](https://github.com/Rakibul-Hashan/oursnip/releases)
+
+</div>
+
+<p align="center">
+  <img src="docs/screenshots/editor.png" alt="OurSnip capture editor: a selected area with an arrow, a rectangle, a text note and a pixelated number, plus the tool and action toolbars" width="900">
+</p>
+
+## Contents
+
+- [Features](#features)
+- [Install](#install)
+- [Keyboard shortcuts](#keyboard-shortcuts)
+- [Scrolling capture and GIF recording](#scrolling-capture-and-gif-recording)
+- [Settings](#settings)
+- [Automatic updates](#automatic-updates)
+- [Troubleshooting](#troubleshooting)
+- [Building from source](#building-from-source)
+- [Releasing a new version](#releasing-a-new-version)
+- [Project structure](#project-structure)
+- [Known limitations](#known-limitations)
+
+## Features
+
+- **Instant area capture.** Press <kbd>PrtSc</kbd> and the screen freezes. Drag to select, then resize or move the selection with the handles or arrow keys.
+- **Annotation tools.** Pen, line, arrow, rectangle, ellipse, highlighter, text, and pixelate for hiding private details. Includes undo/redo, a colour picker, and line width on the mouse wheel.
+- **One-key actions.** Copy, save (PNG or JPG), print, upload to ImgBB with the link copied, or search for similar images with Google Lens.
+- **Full-screen save.** <kbd>Shift</kbd>+<kbd>PrtSc</kbd> saves the whole screen straight to your folder, with no editor.
+- **Scrolling capture.** OurSnip scrolls any window that responds to the mouse wheel (File Explorer, browsers, editors, chat apps) and stitches one tall image.
+- **GIF recording.** Record any area to GIF. Pause, resume, stop, or cancel from a small bar.
+- **Automatic updates.** New versions arrive from GitHub Releases, are signature-checked, and install from inside the app.
+- **Small and light.** Built with Tauri and Rust, with no bundled browser engine. The installer is about 1.5 MB.
+- **Modular.** Hide features you don't use in Settings, or leave them out of the build entirely.
+
+## Install
+
+1. Download the latest installer, **`OurSnip-Setup-x64.exe`**, from [Releases](https://github.com/Rakibul-Hashan/oursnip/releases/latest) or from [oursnip.vercel.app](https://oursnip.vercel.app).
+2. Run it. If Windows SmartScreen shows *"Windows protected your PC"*, click **More info → Run anyway**. This appears because the installer is not code-signed yet. It does not mean the file is harmful.
+3. OurSnip starts in the system tray, next to the clock. Press <kbd>PrtSc</kbd> to take your first screenshot.
+
+**Requirements:** Windows 10 or 11 (64-bit). WebView2 is used, and it is already included in Windows 10 and 11.
+
+> [!NOTE]
+> On Windows 11, <kbd>PrtSc</kbd> opens the Snipping Tool by default. See [Troubleshooting](#print-screen-opens-the-snipping-tool) to hand the key to OurSnip, or set a different hotkey in Settings.
+
+## Keyboard shortcuts
+
+| Shortcut | Action |
 |---|---|
-| `PrtSc` | এরিয়া সিলেক্ট করে স্ক্রিনশট (Settings থেকে বদলানো যায়) |
-| `Shift+PrtSc` | পুরো স্ক্রিন সরাসরি ফোল্ডারে সেভ |
-| `Ctrl+C` / `Enter` | কপি করে বন্ধ |
-| `Ctrl+S` | সেভ |
-| `Ctrl+D` | আপলোড করে লিংক কপি (ImgBB key দিলে) |
-| `Ctrl+P` | প্রিন্ট |
-| `Ctrl+Z` / `Ctrl+Y` | Undo / Redo |
-| `Ctrl+A` | পুরো স্ক্রিন সিলেক্ট |
-| `P L A R E M T B` | Pen, Line, Arrow, Rect, Ellipse, Marker, Text, Pixelate |
-| মাউস হুইল | লাইনের পুরুত্ব / টেক্সট সাইজ |
-| `Shift` + ড্র্যাগ | ৪৫° লাইন, বর্গ বা বৃত্ত |
-| Arrow কী | সিলেকশন সরানো (Shift দিলে ১০px করে) |
-| রাইট-ক্লিক | টুল বাদ, তারপর সিলেকশন বাদ, তারপর বন্ধ |
-| `Esc` | বন্ধ |
+| <kbd>PrtSc</kbd> | Capture an area (can be changed in Settings) |
+| <kbd>Shift</kbd>+<kbd>PrtSc</kbd> | Save the full screen to your folder instantly |
+| <kbd>Ctrl</kbd>+<kbd>C</kbd> or <kbd>Enter</kbd> | Copy to clipboard and close |
+| <kbd>Ctrl</kbd>+<kbd>S</kbd> | Save to a file |
+| <kbd>Ctrl</kbd>+<kbd>D</kbd> | Upload and copy the link (needs an ImgBB key) |
+| <kbd>Ctrl</kbd>+<kbd>P</kbd> | Print |
+| <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> | Undo / redo |
+| <kbd>Ctrl</kbd>+<kbd>A</kbd> | Select the whole screen |
+| <kbd>P</kbd> <kbd>L</kbd> <kbd>A</kbd> <kbd>R</kbd> <kbd>E</kbd> <kbd>M</kbd> <kbd>T</kbd> <kbd>B</kbd> | Pen, Line, Arrow, Rectangle, Ellipse, Marker, Text, Pixelate |
+| Mouse wheel | Change line width or text size |
+| <kbd>Shift</kbd> + drag | Snap lines to 45°, draw perfect squares and circles |
+| Arrow keys | Move the selection by 1 px (10 px with <kbd>Shift</kbd>) |
+| Right-click | Drop the tool, then the selection, then close |
+| <kbd>Esc</kbd> | Close |
 
----
+## Scrolling capture and GIF recording
 
-## নতুন (v0.2): স্ক্রলিং স্ক্রিনশট ও GIF রেকর্ডিং
+After selecting an area, two extra buttons appear on the left of the bottom toolbar.
 
-এরিয়া সিলেক্ট করার পর নিচের টুলবারের বাম দিকে দুটি নতুন বাটন পাবেন:
+<p align="center">
+  <img src="docs/screenshots/recording.png" alt="A GIF recording in progress: a thin red outline around the recorded area and a recording bar with Pause, Stop and Cancel buttons" width="820">
+</p>
 
-| বাটন | কাজ |
+**Scrolling capture**
+- Select the part of the window that scrolls, then click the scroll button and leave the mouse alone.
+- OurSnip scrolls with the mouse wheel and waits for the screen to settle after each step. When it reaches the end, it stops and stitches the shots together.
+- The result is saved to your folder and copied to the clipboard.
+- Sticky headers, footers, status bars, scrollbars, hover highlights and tooltips are detected and handled. A fixed side panel (such as the Explorer navigation pane) is fine: only the moving part is matched and kept.
+- If a step overshoots, OurSnip backs up and retries one notch at a time. If it still can't match, it saves what it has and tells you why.
+
+**GIF recording**
+- Click the record button, then use **Pause / Resume**, **Stop** or **✕** (cancel) on the bar. Pressing your capture hotkey again also stops recording.
+- Paused time is left out of the GIF. The mouse pointer is drawn in, which you can turn off in Settings.
+- Identical frames are merged, so recordings of a mostly still screen stay small.
+
+The red outline sits *outside* the recorded area, so clicks and scrolling reach the app underneath. On Windows 10 version 2004 and later, the outline and the bar never appear in your captures.
+
+## Settings
+
+Open Settings from the tray icon (right-click → **Settings**).
+
+<p align="center">
+  <img src="docs/screenshots/settings.png" alt="The OurSnip Settings window with Hotkeys, Saving, Editor, Scrolling capture, GIF recording, Upload, Updates and General sections" width="380">
+</p>
+
+| Section | What you can change |
 |---|---|
-| ⇵ **Scrolling capture** | সিলেক্ট করা অংশটি নিজে থেকে মাউস হুইল দিয়ে স্ক্রল করে, প্রতিটি অংশের স্ক্রিনশট নিয়ে জোড়া লাগিয়ে একটি লম্বা ছবি বানায়। পেজের শেষে পৌঁছালে নিজে থামে। ছবিটা ফোল্ডারে সেভ হয় আর ক্লিপবোর্ডেও কপি হয়। |
-| ⏺ **Record GIF** | সিলেক্ট করা অংশটি GIF হিসেবে রেকর্ড করে। রেকর্ডিং বারে **❚❚ Pause / ▶ Resume**, **■ Stop** আর **✕** (বাতিল) আছে। আবার **PrtSc** চাপলেও থামে। Pause থাকা সময়টা GIF-এ আসে না। |
+| Hotkeys | The capture and full-screen keys (click a box, press the new combination) |
+| Saving | PNG or JPG (with quality), the screenshots folder, "ask every time", copy after saving |
+| Editor | Default colour and line width |
+| Scrolling capture | Show/hide the button, scroll step, wait time, maximum shots |
+| GIF recording | Show/hide the button, frames per second, maximum length, show the pointer |
+| Upload | Your free [ImgBB API key](https://api.imgbb.com/), which enables Upload and Search similar |
+| Updates | Check now, install updates, automatic checks on or off |
+| General | Start with Windows |
 
-- রেকর্ড করা অংশের **বাইরে** চারপাশে সরু লাল দাগ থাকবে, আর নিচে বা উপরে ছোট একটা বার থাকবে। দাগগুলো অংশটির ওপরে পড়ে না, তাই মাউস ক্লিক বা স্ক্রল ঠিকমতো নিচের অ্যাপে যায়। Windows 10 (2004) বা তার পরের ভার্সনে এগুলো রেকর্ডিংয়ে আসে না।
-- GIF-এ মাউস পয়েন্টার দেখায় (Settings থেকে বন্ধ করা যায়)। একই রকম পরপর ফ্রেম একটি ফ্রেমে মিলিয়ে দেওয়া হয়, তাই স্থির স্ক্রিনের GIF ছোট হয়।
-- স্ক্রলিং যেকোনো অ্যাপে কাজ করে যেটা মাউস হুইলে স্ক্রল হয়: File Explorer, Settings, ব্রাউজার, এডিটর, চ্যাট। অ্যাপ নিজেই মাউস পয়েন্টার অংশটির উপরের দিকে রেখে স্ক্রল করে, শেষে পয়েন্টার আগের জায়গায় ফিরিয়ে দেয়। স্ক্রলিংয়ের সময় মাউস নাড়াবেন না।
-- জোড়া লাগানোর সময় স্টিকি হেডার (যেমন Explorer-এর কলামের নাম), ফুটার বা স্ট্যাটাস বার, স্ক্রলবার, মাউসের নিচে row হাইলাইট আর tooltip আলাদা করে সামলানো হয়।
-- এক ধাপে বেশি স্ক্রল হয়ে গেলে অ্যাপ নিজে পেছনে গিয়ে ১ notch করে আবার চেষ্টা করে। তারপরও না মিললে যতটুকু জোড়া লেগেছে ততটুকু সেভ করে কারণ জানায়।
-- পাশে স্থির প্যানেল থাকলে (যেমন Explorer-এর বাম দিকের navigation pane) অ্যাপ নিজে বুঝে নেয় কোন অংশটা স্ক্রল হচ্ছে। শুধু সেই অংশ মিলিয়ে জোড়া লাগায়, আর শেষ ছবিও সেটুকুতে কেটে দেয়।
-- প্রতিবার স্ক্রলের পর স্ক্রিন স্থির হওয়া পর্যন্ত অপেক্ষা করে (smooth scrolling বা লোডিং শেষ হওয়া পর্যন্ত), তারপর ছবি নেয়।
+Settings are stored in `%APPDATA%\app.oursnip.desktop\settings.json`, together with a backup copy. They are kept across updates.
 
-### ফিচার চালু/বন্ধ (অ্যাপ হালকা রাখতে)
-- **Settings থেকে:** "Show the Scrolling capture button" / "Show the Record GIF button" বন্ধ করলে বাটন লুকিয়ে যায়।
-- **বিল্ড থেকে বাদ দিলে** exe-ও ছোট হয়:
-  ```powershell
-  npx tauri build -- --no-default-features                              # শুধু স্ক্রিনশট
-  npx tauri build -- --no-default-features --features gif-recording     # স্ক্রিনশট + GIF
-  # মডিউলগুলোর নাম: gif-recording, scrolling-capture, auto-update
-  ```
-  বাদ দেওয়া মডিউলগুলো Settings-এ ধূসর হয়ে "not in this build" দেখায়।
+> [!IMPORTANT]
+> Uploaded images are public to anyone who has the link.
 
----
+## Automatic updates
 
-## অটো-আপডেট (v0.3 থেকে): GitHub Releases দিয়ে, বিনা খরচে
+When a new version is published:
+- The tray icon shows a **green dot**, and the tray menu shows **Update to vX.Y.Z**.
+- **Settings → Updates** shows what's new. Click **Update now** to download, verify and install. OurSnip restarts by itself.
 
-GitHub-এ নতুন ভার্সন রিলিজ করলে ইনস্টল করা অ্যাপ নিজেই তা ধরবে:
-- ট্রে আইকনে **সবুজ ডট** আসবে, ট্রে মেনুতে **⬆ Update to vX…** দেখাবে।
-- Settings → **Updates**-এ নতুন কী এসেছে দেখে **Update now** চাপুন।
-- আপডেট ব্যাকগ্রাউন্ডে ডাউনলোড হবে, তারপর সিগনেচার মিলিয়ে দেখা হবে, তারপর ইনস্টলার নিজে চলবে। শেষে অ্যাপ আবার খুলবে।
-- অ্যাপ চালু হওয়ার ২০ সেকেন্ড পরে একবার আর তারপর প্রতি ৬ ঘণ্টায় নিজে থেকে চেক করে (Settings থেকে বন্ধ করা যায়)।
-- কোনো সার্ভার লাগে না। অ্যাপ শুধু `releases/latest/download/latest.json` পড়ে।
+OurSnip checks 20 seconds after it starts, then every 6 hours. You can turn this off in Settings. Updates come straight from this repository's [GitHub Releases](https://github.com/Rakibul-Hashan/oursnip/releases). There is no other server, and every update is signature-verified before it installs.
 
-### একবারের সেটআপ (৫ মিনিট)
-**১. সাইনিং key বানান** (আপনার পিসিতে, প্রজেক্ট ফোল্ডারে):
+> [!NOTE]
+> Versions older than v0.3.0 have no updater. Install a newer version once by hand, and every update after that happens inside the app.
+
+## Troubleshooting
+
+### Print Screen opens the Snipping Tool
+Windows 11 assigns <kbd>PrtSc</kbd> to the Snipping Tool by default. Turn it off in **Settings → Accessibility → Keyboard → "Use the Print screen key to open screen capture"**, then restart OurSnip. You can also choose another hotkey in OurSnip's Settings, such as <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>X</kbd>.
+
+### "Could not register Shift+PrintScreen"
+Another app already uses that key; Lightshot is a common one. Quit that app, or pick a different hotkey in Settings.
+
+### The app opens and closes immediately
+Only one copy of OurSnip runs at a time, so an older copy is probably still running in the tray. Right-click the tray icon → **Quit**, then start OurSnip again.
+
+Always install with **`OurSnip-Setup-x64.exe`**. The bare `oursnip.exe` from build artifacts is only the program, not the installer.
+
+### An old version starts when Windows starts
+Uninstall the old version from **Settings → Apps**, install the latest release, and start it once. This refreshes the start-with-Windows entry.
+
+### Scrolling capture stops early or leaves gaps
+Lower **Scroll step** or raise **Max wait after each scroll** in Settings. Pages that change while scrolling, such as animations or lazy-loaded content, can confuse the stitching.
+
+## Building from source
+
+**Prerequisites:**
+- [Node.js 22 LTS](https://nodejs.org/)
+- [Rust](https://rustup.rs/), stable
+- [Microsoft C++ Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/), with the *Desktop development with C++* workload
+
 ```powershell
-npx tauri signer generate -w "$env:USERPROFILE\.tauri\oursnip.key"
-```
-একটা পাসওয়ার্ড দিন। এতে দুটি ফাইল তৈরি হবে: `oursnip.key` (প্রাইভেট, **কাউকে দেবেন না**) আর `oursnip.key.pub` (পাবলিক)।
-
-**২. পাবলিক key GitHub-এ রাখুন:** রিপো → **Settings → Secrets and variables → Actions → Variables ট্যাব → New repository variable**
-- `TAURI_UPDATER_PUBKEY` = `oursnip.key.pub` ফাইলের পুরো লেখা
-
-(`tauri.conf.json`-এ `PASTE_YOUR_PUBLIC_KEY_HERE` যেমন আছে তেমনই থাকবে। বিল্ডের সময় key এই variable থেকে বসানো হয়, তাই ফাইল বদলালেও key কখনো মুছে যায় না।)
-
-**৩. প্রাইভেট key GitHub-এ রাখুন:** রিপো → **Settings → Secrets and variables → Actions → New repository secret**
-- `TAURI_SIGNING_PRIVATE_KEY` = `oursnip.key` ফাইলের পুরো লেখা
-- `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` = ধাপ ১-এর পাসওয়ার্ড
-
-> ⚠ প্রাইভেট key আর পাসওয়ার্ড কোথাও ব্যাকআপ রাখুন (যেমন পাসওয়ার্ড ম্যানেজার)। হারিয়ে গেলে আগে ইনস্টল করা অ্যাপগুলো আর আপডেট নিতে পারবে না, তখন সবাইকে আবার হাতে করে ইনস্টল করাতে হবে।
-
-### প্রতিবার নতুন ভার্সন রিলিজ করতে
-1. ভার্সন বাড়ান, যেমন `0.3.0` থেকে `0.4.0`, এই তিন জায়গায়: `src-tauri/tauri.conf.json`, `package.json`, `src-tauri/Cargo.toml`
-2. Commit আর push করুন। তারপর ট্যাগ দিন:
-   ```bash
-   git tag v0.4.0
-   git push origin v0.4.0
-   ```
-3. ১০–১৫ মিনিট পর GitHub Releases-এ ইনস্টলার, সিগনেচার আর `latest.json` চলে আসবে। চালু থাকা অ্যাপগুলো ৬ ঘণ্টার মধ্যে আপডেট দেখাবে, আর **Check now** চাপলে সাথে সাথে দেখাবে।
-
-ট্যাগ আর ভার্সন না মিললে বা key সেট না থাকলে CI পরিষ্কার error দিয়ে থেমে যাবে। commit message-টাই আপডেটের "What's new" হিসেবে দেখাবে।
-
-> প্রথমবার: v0.3.0 নিজে হাতে একবার ইনস্টল করতে হবে, কারণ আগের ভার্সনে updater ছিল না। এরপর থেকে সব আপডেট অ্যাপের ভেতর থেকেই হবে।
-
----
-
-## Windows-এ চালানো (প্রথমবার)
-
-### ১. টুল ইনস্টল (একবারই করতে হবে)
-1. **Node.js 22 LTS** — https://nodejs.org
-2. **Rust** — https://rustup.rs থেকে `rustup-init.exe` চালান (default অপশন রাখুন)
-3. **Microsoft C++ Build Tools** — https://visualstudio.microsoft.com/visual-cpp-build-tools/ → ইনস্টলারে *“Desktop development with C++”* টিক দিন
-
-### ২. প্রজেক্ট চালানো
-```powershell
+git clone https://github.com/Rakibul-Hashan/oursnip.git
 cd oursnip
 npm install
-npm run tauri dev      # ডেভেলপমেন্ট মোড (প্রথমবার Rust কম্পাইলে কয়েক মিনিট লাগবে)
+npm run tauri dev      # run in development mode
+npm run tauri build    # build the installer
 ```
-অ্যাপটি ট্রে-তে (ঘড়ির পাশে) চলে যাবে। প্রথমবার Settings উইন্ডো খুলবে। এরপর `PrtSc` চাপুন।
 
-### ৩. ইনস্টলার বানানো
-```powershell
-npm run tauri build
-```
-আউটপুট:
-- `src-tauri\target\release\oursnip.exe` — শুধু exe (portable)
-- `src-tauri\target\release\bundle\nsis\OurSnip_0.1.0_x64-setup.exe` — ইনস্টলার
+Build output:
+- `src-tauri\target\release\oursnip.exe` is the program alone.
+- `src-tauri\target\release\bundle\nsis\OurSnip_<version>_x64-setup.exe` is the installer.
 
-### ⚠ নতুন exe খুলে সাথে সাথে বন্ধ হয়ে গেলে
-OurSnip একসাথে একটাই চলে। পুরনো কোনো কপি ট্রে-তে চালু থাকলে নতুনটা খোলার সাথে সাথে বন্ধ হয়ে যায়। ট্রে আইকনে রাইট-ক্লিক → **Quit**, তারপর আবার খুলুন। ইনস্টল করতে সবসময় **`OurSnip_x.y.z_x64-setup.exe`** চালাবেন। `oursnip.exe` শুধু অ্যাপ, ইনস্টলার নয়।
+**Without a local toolchain:** every push to `main` is built on GitHub Actions. Download the result from **Actions → latest run → Artifacts → `windows-build`**.
 
-### ⚠ PrtSc কাজ না করলে (Windows 11)
-Windows 11-এ PrtSc কী ডিফল্টভাবে Snipping Tool-কে দেওয়া থাকে। বন্ধ করতে:
-**Settings → Accessibility → Keyboard → “Use the Print screen key to open screen capture” → Off**, তারপর অ্যাপটি রিস্টার্ট করুন।
-অথবা অ্যাপের Settings থেকে অন্য কোনো কী সেট করুন (যেমন `Ctrl+Shift+X`)।
-
----
-
-## নিজের পিসিতে বিল্ড ছাড়াই exe পাওয়া (GitHub Actions)
-`.github/workflows/build-windows.yml` আগেই দেওয়া আছে। রিপোটি GitHub-এ পুশ করলে Windows মেশিনে নিজে থেকে বিল্ড হবে।
-তারপর **Actions → সর্বশেষ run → Artifacts → `windows-build`** থেকে exe আর ইনস্টলার ডাউনলোড করুন। এই ধাপে exe আর ইনস্টলারের আসল সাইজও দেখাবে।
-
----
-
-## ব্রাউজারে UI ডেভেলপ করা (Tauri ছাড়া)
+**UI work in the browser:**
 ```bash
 npm run dev
 ```
-- http://localhost:1420/ — ক্যাপচার এডিটর, একটি নকল ডেস্কটপ ইমেজ দিয়ে
-- http://localhost:1420/settings.html — সেটিংস পেজ
+`npm run dev` serves the pages in a normal browser, with every Rust call mocked in `src/shared/api.ts`:
+- `http://localhost:1420/` opens the editor on a mock desktop.
+- `/settings.html` opens the Settings page.
+- `/recbar.html?demo=gif|paused|scroll|done|error` opens the recording bar.
 
-`src/shared/api.ts` ব্রাউজারে সব Rust কল mock করে, তাই টুলবার বা ডিজাইনের কাজ শুধু ব্রাউজারেই করা যায়।
+### Optional modules
+The Cargo features `gif-recording`, `scrolling-capture` and `auto-update` are on by default. Leave them out for a smaller build:
+```powershell
+npx tauri build -- --no-default-features                              # screenshots only
+npx tauri build -- --no-default-features --features gif-recording     # screenshots + GIF
+```
+Modules that aren't in the build show as *not in this build* in Settings.
 
----
-
-## নাম ও রঙ বদলানো
-| কী বদলাবেন | কোথায় |
+### Renaming and rebranding
+| What | Where |
 |---|---|
-| অ্যাপের নাম | `src-tauri/tauri.conf.json` (`productName`, `identifier`, উইন্ডো `title`) · `src-tauri/src/lib.rs` (`APP_NAME`) · `src/shared/brand.ts` |
-| সব রঙ, ফন্ট, রেডিয়াস | `src/shared/theme.css` (CSS variables) |
-| টীকার রঙের প্যালেট | `src/overlay/editor.ts` → `PALETTE` |
-| আইকন | ১০২৪×১০২৪ PNG বানিয়ে `npx tauri icon your-icon.png -o src-tauri/icons` |
+| App name | `src-tauri/tauri.conf.json` (`productName`, `identifier`, window titles), `src-tauri/src/lib.rs` (`APP_NAME`), `src/shared/brand.ts` |
+| Colours, fonts, radii | `src/shared/theme.css` (CSS variables) |
+| Annotation palette | `PALETTE` in `src/overlay/editor.ts` |
+| Icon | `npx tauri icon your-icon.png -o src-tauri/icons` (1024×1024 PNG) |
 
----
+## Releasing a new version
 
-## প্রজেক্ট স্ট্রাকচার
+Releases are built and signed by [`.github/workflows/build-windows.yml`](.github/workflows/build-windows.yml) when a `v*` tag is pushed.
+
+**One-time setup** (repository **Settings → Secrets and variables → Actions**):
+
+| Type | Name | Value |
+|---|---|---|
+| Variable | `TAURI_UPDATER_PUBKEY` | Contents of `oursnip.key.pub` |
+| Secret | `TAURI_SIGNING_PRIVATE_KEY` | Contents of `oursnip.key` |
+| Secret | `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | The key's password |
+
+Create the key pair once with `npx tauri signer generate -w "%USERPROFILE%\.tauri\oursnip.key"`. Keep `tauri.conf.json`'s `pubkey` as the placeholder: CI injects the real one from the variable.
+
+> [!WARNING]
+> Never commit or share `oursnip.key`, and keep a backup of the key and its password, for example in a password manager. If it is lost, installed copies can no longer accept updates.
+
+**Each release:**
+1. Bump the version in `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` and `package.json`.
+2. Commit, tag and push:
+   ```bash
+   git add .
+   git commit -m "vX.Y.Z: short summary"
+   git push
+   git tag vX.Y.Z
+   git push origin vX.Y.Z
+   ```
+3. After about 10 minutes, the release appears with:
+   - the installer, plus a fixed-name copy `OurSnip-Setup-x64.exe` for the website,
+   - its `.sig` signature,
+   - `latest.json`.
+
+The commit message becomes the *What's new* text in the app. CI stops with a clear error if the tag and version don't match, or if a key is missing.
+
+## Project structure
+
 ```
-index.html / settings.html     ক্যাপচার এডিটর ও সেটিংস
-recbar.html / recframe.html    রেকর্ডিং বার ও লাল ফ্রেম
-src/recbar/     রেকর্ডিং বারের লজিক
-src/overlay/
-  editor.ts     সিলেকশন, হ্যান্ডেল, টুল, টুলবার, কীবোর্ড, রেন্ডারিং
-  shapes.ts     প্রতিটি টীকা কীভাবে আঁকা হয় (pen, arrow, pixelate…)
-  geometry.ts   rect/point হেল্পার
-  actions.ts    copy / save / upload / search / print
-  icons.ts      inline SVG আইকন
-src/settings/   সেটিংস UI + হটকি রেকর্ডার
-src/shared/     api (IPC + mock), theme, brand
+index.html, settings.html       Capture editor and Settings window
+recbar.html, recframe.html      Recording bar and recording outline
+src/overlay/                    Editor: selection, tools, toolbars, shapes, actions
+src/settings/                   Settings UI and hotkey recorder
+src/recbar/                     Recording bar logic
+src/shared/                     IPC + browser mock, theme, brand
 src-tauri/src/
-  lib.rs        অ্যাপ ওয়্যারিং, প্লাগইন, উইন্ডো লাইফসাইকেল
-  capture.rs    কার্সরের নিচের মনিটর ক্যাপচার (xcap), ওভারলে দেখানো
-  commands.rs   IPC কমান্ড (raw bytes, JSON নয়)
-  hotkeys.rs    গ্লোবাল হটকি
-  record.rs     রেকর্ডিং বার, ফ্রেম, start/stop (GIF ও স্ক্রলিংয়ে একসাথে ব্যবহৃত)
-  gif_rec.rs    GIF রেকর্ডার    [feature: gif-recording]
-  scroll_cap.rs অটো-স্ক্রল + ক্যাপচার    [feature: scrolling-capture]
-  stitch.rs     ছবি জোড়া লাগানোর অ্যালগরিদম (unit test সহ)
-  updater.rs    GitHub Releases থেকে আপডেট    [feature: auto-update]
-  tray.rs       ট্রে আইকন ও মেনু
-  output.rs     PNG/JPG এনকোড, ফাইল সেভ, ক্লিপবোর্ড
-  settings.rs   JSON সেটিংস (%APPDATA%\app.oursnip.desktop\settings.json)
+  lib.rs          App wiring, plugins, window lifecycle
+  capture.rs      Monitor capture under the cursor, overlay placement
+  commands.rs     IPC commands (raw bytes, no base64)
+  hotkeys.rs      Global hotkeys
+  record.rs       Recording bar, outline and job control
+  gif_rec.rs      GIF recorder               [feature: gif-recording]
+  scroll_cap.rs   Auto-scroll and capture    [feature: scrolling-capture]
+  stitch.rs       Image stitching (unit-tested)
+  updater.rs      GitHub Releases updater    [feature: auto-update]
+  tray.rs         Tray icon and menu
+  output.rs       PNG/JPG encoding, saving, clipboard
+  settings.rs     Settings file with backup and recovery
+website/                        Marketing site (deployed separately on Vercel)
 ```
 
-### কেন দ্রুত চলে
-- ক্যাপচার শুরুতেই ওভারলে উইন্ডো তৈরি হয়ে লুকানো থাকে, তাই PrtSc চাপলে নতুন উইন্ডো বানাতে সময় লাগে না।
-- পিক্সেল **raw RGBA bytes** হিসেবে IPC দিয়ে যায়। ৪K স্ক্রিনে base64 বা PNG round-trip হয় না।
-- ছবি পেইন্ট হওয়ার পরই উইন্ডো দেখানো হয়, ফলে আগের পুরনো ফ্রেম ঝলক দেয় না।
-- ওভারলে বন্ধ হলে ফ্রেমের মেমরি (৪K-তে প্রায় ৩০ MB) ছেড়ে দেওয়া হয়।
+**Tech stack:** [Tauri 2](https://tauri.app/) (Rust), TypeScript and [Vite](https://vite.dev/), with no UI framework. Capture uses [`xcap`](https://crates.io/crates/xcap), the clipboard uses [`arboard`](https://crates.io/crates/arboard), and GIF encoding uses [`gif`](https://crates.io/crates/gif).
+
+**Why it feels instant:**
+- The capture window is created at startup and kept hidden.
+- Pixels travel as raw RGBA bytes rather than base64.
+- The window only appears after the frame is painted.
+- Frame memory is freed as soon as the editor closes.
+
+## Known limitations
+
+- Windows only for now. The code is cross-platform, but macOS still needs menu-bar overlay handling and Screen Recording permission. A Mac build is planned.
+- With several monitors, only the monitor under the mouse is captured.
+- Content that changes while scrolling (animations, lazy loading) can produce imperfect scrolling captures.
+
+See [`docs/LIGHTSHOT_FEATURES.md`](docs/LIGHTSHOT_FEATURES.md) for a feature comparison with Lightshot.
 
 ---
 
-## জানা সীমাবদ্ধতা (v0.1)
-- **আসল Windows মেশিনে এখনো টেস্ট হয়নি।** Rust কোড Linux-এ কম্পাইল হয়েছে, আর এডিটর UI ব্রাউজারে টেস্ট করা হয়েছে। Windows-এ প্রথম রানে কোনো সমস্যা হলে error মেসেজটি পাঠান।
-- একাধিক মনিটর থাকলে শুধু মাউস যে মনিটরে আছে সেটিই ক্যাপচার হয়।
-- ImgBB আপলোড লাইভ API-এর বিরুদ্ধে টেস্ট করা হয়নি।
-- স্ক্রলিং ক্যাপচার ও GIF আসল Windows-এ এখনো টেস্ট হয়নি। জোড়া লাগানোর অ্যালগরিদম আর GIF এনকোডার unit test-এ পাস করেছে। যেসব পেজ স্ক্রল করার সময় নিজের চেহারা বদলায় (অ্যানিমেশন, lazy-load), সেখানে ফলাফল খারাপ হতে পারে।
-- macOS: কোড ক্রস-প্ল্যাটফর্ম, তবে মেনুবারের উপরে ওভারলে আর Screen Recording permission-এর কাজ এখনো বাকি।
+<div align="center">
+
+Made by [Rakibul Hashan Rabbi](https://rakibulhashanrabbi.com) · [Report a bug](https://github.com/Rakibul-Hashan/oursnip/issues/new) · [Buy me a coffee](https://buymeacoffee.com/rakibulhashanrabbi)
+
+</div>
