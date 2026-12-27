@@ -116,6 +116,48 @@
         <p class="note feature-missing" hidden>This build was made without GIF recording.</p>
       </section>
 
+      <section class="card" id="card-video">
+        <h2>Video recording</h2>
+        <label class="check"><input id="enableVideo" type="checkbox" /> Show the Record video button in the editor</label>
+        <label class="row">
+          <span>Resolution</span>
+          <select id="videoResolution"></select>
+        </label>
+        <label class="row">
+          <span>Frames per second</span>
+          <select id="videoFps"></select>
+        </label>
+        <label class="row">
+          <span>Quality</span>
+          <select id="videoQuality"></select>
+        </label>
+        <label class="row">
+          <span>Codec</span>
+          <select id="videoCodec">
+            <option value="h264">H.264 (plays everywhere)</option>
+            <option value="hevc">HEVC / H.265 (about a third smaller)</option>
+          </select>
+        </label>
+        <p class="note" id="video-estimate"></p>
+        <label class="check"><input id="videoSystemAudio" type="checkbox" /> Record system sound</label>
+        <label class="check"><input id="videoMic" type="checkbox" /> Record the microphone</label>
+        <label class="check"><input id="videoShowCursor" type="checkbox" /> Show the mouse pointer</label>
+        <div class="row row--stack">
+          <span>Videos folder</span>
+          <div class="folder">
+            <input id="videoDir" placeholder="" />
+            <button type="button" class="btn" id="browse-video">Browse…</button>
+          </div>
+        </div>
+        <p class="note">
+          Record an area from the editor, or a whole screen or one window from the tray menu
+          (<em>Record video…</em>). A window keeps recording while other windows cover it, but not
+          while it is minimized. HEVC needs a graphics card that supports it; without one, OurSnip
+          switches to H.264 by itself.
+        </p>
+        <p class="note feature-missing" hidden>This build was made without video recording.</p>
+      </section>
+
       <section class="card">
         <h2>Upload <span class="badge">optional</span></h2>
         <label class="row row--stack">

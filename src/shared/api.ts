@@ -27,10 +27,23 @@ export type Settings = {
   scrollStep: number;
   scrollDelayMs: number;
   scrollMaxShots: number;
+  enableVideo: boolean;
+  videoResolution: "source" | "2160" | "1440" | "1080" | "720" | "480";
+  videoFps: number;
+  videoQuality: "tiny" | "small" | "balanced" | "high";
+  videoCodec: "h264" | "hevc";
+  videoSystemAudio: boolean;
+  videoMic: boolean;
+  videoShowCursor: boolean;
+  videoDir: string;
 };
 
 /** Optional modules compiled into this build (Cargo features). */
-export type Features = { gif: boolean; scrolling: boolean; autoUpdate: boolean };
+export type Features = { gif: boolean; scrolling: boolean; video: boolean; autoUpdate: boolean };
+
+export type MonitorInfo = { index: number; name: string; width: number; height: number; primary: boolean };
+export type WindowInfo = { id: number; title: string; app: string };
+export type VideoSources = { monitors: MonitorInfo[]; windows: WindowInfo[] };
 
 export type UpdateStatus = {
   state: "idle" | "checking" | "none" | "available" | "downloading" | "error" | "unavailable";
@@ -47,7 +60,7 @@ export type Region = { x: number; y: number; w: number; h: number };
 
 export type RecStatus = {
   state: "recording" | "paused" | "processing" | "done" | "error";
-  kind: "gif" | "scroll" | "";
+  kind: "gif" | "scroll" | "video" | "";
   label: string;
   path: string | null;
   maxSeconds: number;
@@ -57,6 +70,7 @@ export type SettingsPayload = {
   settings: Settings;
   features: Features;
   resolvedSaveDir: string;
+  resolvedVideoDir: string;
   settingsFile: string;
   hotkeyErrors: string[];
   version: string;
@@ -85,9 +99,18 @@ export const DEFAULT_SETTINGS: Settings = {
   scrollStep: 2,
   scrollDelayMs: 400,
   scrollMaxShots: 60,
+  enableVideo: true,
+  videoResolution: "1080",
+  videoFps: 30,
+  videoQuality: "balanced",
+  videoCodec: "h264",
+  videoSystemAudio: true,
+  videoMic: false,
+  videoShowCursor: true,
+  videoDir: "",
 };
 
-const MOCK_FEATURES: Features = { gif: true, scrolling: true, autoUpdate: true };
+const MOCK_FEATURES: Features = { gif: true, scrolling: true, video: true, autoUpdate: true };
 
 // ---------------------------------------------------------------- mock ----
 const mockState = { settings: { ...DEFAULT_SETTINGS } };
@@ -135,6 +158,7 @@ const mockInvoke = async (cmd: string, args?: unknown): Promise<unknown> => {
         settings: mockState.settings,
         features: MOCK_FEATURES,
         resolvedSaveDir: "C:\\Users\\you\\Pictures\\Screenshots",
+        resolvedVideoDir: "C:\\Users\\you\\Videos\\OurSnip",
         settingsFile: "C:\\Users\\you\\AppData\\Roaming\\app.oursnip.desktop\\settings.json",
         hotkeyErrors: [],
         version: "0.1.0-dev",
@@ -144,6 +168,19 @@ const mockInvoke = async (cmd: string, args?: unknown): Promise<unknown> => {
       return mockInvoke("get_settings");
     case "save_image":
       return "C:\\Users\\you\\Pictures\\Screenshots\\Screenshot_mock.png";
+    case "video_sources":
+      return {
+        monitors: [
+          { index: 0, name: "\\\\.\\DISPLAY1", width: 1920, height: 1080, primary: true },
+          { index: 1, name: "\\\\.\\DISPLAY2", width: 2560, height: 1440, primary: false },
+        ],
+        windows: [
+          { id: 1, title: "Q4 sales report – Google Chrome", app: "chrome" },
+          { id: 2, title: "oursnip – Visual Studio Code", app: "Code" },
+          { id: 3, title: "Downloads", app: "explorer" },
+          { id: 4, title: "Spotify Premium", app: "Spotify" },
+        ],
+      } satisfies VideoSources;
     case "pick_folder":
       return "D:\\Screens";
     case "update_status":

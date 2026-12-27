@@ -11,6 +11,7 @@ use tauri::{
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let capture_item = MenuItem::with_id(app, "capture", "Take screenshot", true, None::<&str>)?;
     let instant_item = MenuItem::with_id(app, "instant", "Save full screen", true, None::<&str>)?;
+    let video_item = MenuItem::with_id(app, "video", "Record video…", true, None::<&str>)?;
     let folder_item = MenuItem::with_id(app, "folder", "Open screenshots folder", true, None::<&str>)?;
     let settings_item = MenuItem::with_id(app, "settings", "Settings…", true, None::<&str>)?;
     let update_item = MenuItem::with_id(app, "update", "Check for updates…", true, None::<&str>)?;
@@ -23,6 +24,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         &[
             &capture_item,
             &instant_item,
+            &video_item,
             &sep1,
             &folder_item,
             &settings_item,
@@ -52,6 +54,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
                         capture::instant_save(&app);
                     });
                 }
+                "video" => commands::show_picker(&app),
                 "folder" => {
                     let _ = commands::open_save_folder(app);
                 }

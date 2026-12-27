@@ -34,6 +34,7 @@ pub struct Settings {
     // ---- Optional modules (hide their buttons when off) ----
     pub enable_gif: bool,
     pub enable_scrolling: bool,
+    pub enable_video: bool,
 
     // ---- GIF recording ----
     pub gif_fps: u8,
@@ -46,6 +47,20 @@ pub struct Settings {
     /// Wait after each scroll so the page can finish rendering.
     pub scroll_delay_ms: u16,
     pub scroll_max_shots: u16,
+
+    // ---- Video recording ----
+    /// "source", "2160", "1440", "1080", "720" or "480" (target height; never upscales).
+    pub video_resolution: String,
+    pub video_fps: u8,
+    /// "tiny", "small", "balanced" or "high".
+    pub video_quality: String,
+    /// "h264" (plays everywhere) or "hevc" (smaller, needs GPU support).
+    pub video_codec: String,
+    pub video_system_audio: bool,
+    pub video_mic: bool,
+    pub video_show_cursor: bool,
+    /// Empty = <Videos>/OurSnip.
+    pub video_dir: String,
 }
 
 impl Default for Settings {
@@ -71,6 +86,15 @@ impl Default for Settings {
             scroll_step: 2,
             scroll_delay_ms: 400,
             scroll_max_shots: 60,
+            enable_video: true,
+            video_resolution: "1080".into(),
+            video_fps: 30,
+            video_quality: "balanced".into(),
+            video_codec: "h264".into(),
+            video_system_audio: true,
+            video_mic: false,
+            video_show_cursor: true,
+            video_dir: String::new(),
         }
     }
 }
@@ -88,6 +112,18 @@ impl Settings {
         self.scroll_step = self.scroll_step.clamp(1, 10);
         self.scroll_delay_ms = self.scroll_delay_ms.clamp(100, 3000);
         self.scroll_max_shots = self.scroll_max_shots.clamp(2, 300);
+        if !["source", "2160", "1440", "1080", "720", "480"].contains(&self.video_resolution.as_str()) {
+            self.video_resolution = "1080".into();
+        }
+        if ![15, 24, 30, 60].contains(&self.video_fps) {
+            self.video_fps = 30;
+        }
+        if !["tiny", "small", "balanced", "high"].contains(&self.video_quality.as_str()) {
+            self.video_quality = "balanced".into();
+        }
+        if self.video_codec != "hevc" {
+            self.video_codec = "h264".into();
+        }
         let color_ok = self.default_color.len() == 7
             && self.default_color.starts_with('#')
             && self.default_color[1..].chars().all(|c| c.is_ascii_hexdigit());
@@ -110,6 +146,20 @@ impl Settings {
             .or_else(|_| app.path().home_dir())
             .unwrap_or_else(|_| std::env::temp_dir())
             .join("Screenshots")
+    }
+}
+
+impl Settings {
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub fn resolved_video_dir(&self, app: &AppHandle) -> PathBuf {
+        if !self.video_dir.trim().is_empty() {
+            return PathBuf::from(self.video_dir.trim());
+        }
+        app.path()
+            .video_dir()
+            .or_else(|_| app.path().home_dir())
+            .unwrap_or_else(|_| std::env::temp_dir())
+            .join(crate::APP_NAME)
     }
 }
 

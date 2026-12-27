@@ -42,6 +42,7 @@ Press a key, select an area, mark it up, and share it in seconds.
 - **Full-screen save.** <kbd>Shift</kbd>+<kbd>PrtSc</kbd> saves the whole screen straight to your folder, with no editor.
 - **Scrolling capture.** OurSnip scrolls any window that responds to the mouse wheel (File Explorer, browsers, editors, chat apps) and stitches one tall image.
 - **GIF recording.** Record any area to GIF. Pause, resume, stop, or cancel from a small bar.
+- **Video recording (MP4).** Record an area, a whole screen, or one window, with system sound and microphone. Choose the resolution (480p up to 4K), frame rate and quality; H.264 or HEVC through Windows' built-in encoders, so nothing heavy is bundled. A recorded window keeps recording while other windows cover it.
 - **Automatic updates.** New versions arrive from GitHub Releases, are signature-checked, and install from inside the app.
 - **Small and light.** Built with Tauri and Rust, with no bundled browser engine. The installer is about 1.5 MB.
 - **Modular.** Hide features you don't use in Settings, or leave them out of the build entirely.
@@ -98,6 +99,13 @@ After selecting an area, two extra buttons appear on the left of the bottom tool
 
 The red outline sits *outside* the recorded area, so clicks and scrolling reach the app underneath. On Windows 10 version 2004 and later, the outline and the bar never appear in your captures.
 
+### Video recording
+- **An area:** select it in the editor and click the video-camera button.
+- **A whole screen or one window:** right-click the tray icon → **Record video…**, pick a screen or window, then **Start recording**.
+- Stop with **Stop** on the bar or by pressing your capture hotkey again. Videos are saved to `Videos\OurSnip` unless you choose another folder.
+- A window keeps recording while you work in other windows, but not while it is minimized (Windows stops drawing minimized windows).
+- File size depends on the quality preset; Settings and the picker show an estimate per hour. With sound, the audio alone is at least 96 kbit/s (about 43 MB per hour), because that is the lowest rate the Windows AAC encoder accepts.
+
 ## Settings
 
 Open Settings from the tray icon (right-click → **Settings**).
@@ -113,6 +121,7 @@ Open Settings from the tray icon (right-click → **Settings**).
 | Editor | Default colour and line width |
 | Scrolling capture | Show/hide the button, scroll step, wait time, maximum shots |
 | GIF recording | Show/hide the button, frames per second, maximum length, show the pointer |
+| Video recording | Show/hide the button, resolution, frames per second, quality, codec, system sound, microphone, pointer, videos folder |
 | Upload | Your free [ImgBB API key](https://api.imgbb.com/), which enables Upload and Search similar |
 | Updates | Check now, install updates, automatic checks on or off |
 | General | Start with Windows |
@@ -183,7 +192,7 @@ npm run dev
 - `/recbar.html?demo=gif|paused|scroll|done|error` opens the recording bar.
 
 ### Optional modules
-The Cargo features `gif-recording`, `scrolling-capture` and `auto-update` are on by default. Leave them out for a smaller build:
+The Cargo features `gif-recording`, `scrolling-capture`, `video-recording` and `auto-update` are on by default. Leave them out for a smaller build:
 ```powershell
 npx tauri build -- --no-default-features                              # screenshots only
 npx tauri build -- --no-default-features --features gif-recording     # screenshots + GIF
@@ -248,6 +257,8 @@ src-tauri/src/
   hotkeys.rs      Global hotkeys
   record.rs       Recording bar, outline and job control
   gif_rec.rs      GIF recorder               [feature: gif-recording]
+  video_rec.rs    MP4 recorder (Windows)     [feature: video-recording]
+  video_math.rs   Output size, bit rates, audio resampling (unit-tested)
   scroll_cap.rs   Auto-scroll and capture    [feature: scrolling-capture]
   stitch.rs       Image stitching (unit-tested)
   updater.rs      GitHub Releases updater    [feature: auto-update]

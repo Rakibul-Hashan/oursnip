@@ -1,9 +1,9 @@
-//! Shared plumbing for GIF recording and scrolling capture:
+//! Shared plumbing for GIF/video recording and scrolling capture:
 //! the recording bar + frame windows, status events, start/stop.
 
 // In a build without both optional modules the worker-facing helpers go unused.
 #![cfg_attr(
-    not(any(feature = "gif-recording", feature = "scrolling-capture")),
+    not(any(feature = "gif-recording", feature = "scrolling-capture", feature = "video-recording")),
     allow(dead_code)
 )]
 
@@ -37,6 +37,7 @@ pub struct Region {
 pub enum Kind {
     Gif,
     Scroll,
+    Video,
 }
 
 impl Kind {
@@ -44,6 +45,7 @@ impl Kind {
         match self {
             Kind::Gif => "gif",
             Kind::Scroll => "scroll",
+            Kind::Video => "video",
         }
     }
 }
@@ -71,6 +73,9 @@ pub struct Job {
     pub geom: MonitorGeom,
     pub region: Region,
     pub settings: Settings,
+    /// Video of one window (HWND) instead of a screen region.
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub window: Option<isize>,
 }
 
 impl Job {
@@ -127,6 +132,7 @@ pub fn feature_enabled(kind: Kind) -> bool {
     match kind {
         Kind::Gif => cfg!(feature = "gif-recording"),
         Kind::Scroll => cfg!(feature = "scrolling-capture"),
+        Kind::Video => cfg!(all(windows, feature = "video-recording")),
     }
 }
 
@@ -230,7 +236,7 @@ pub fn request_stop(app: &AppHandle) {
     app.state::<AppState>().rec_stop.store(true, Ordering::SeqCst);
 }
 
-/// Toggle pause (GIF only). Returns the new paused state.
+/// Toggle pause (GIF and video). Returns the new paused state.
 pub fn toggle_pause(app: &AppHandle) -> bool {
     let state = app.state::<AppState>();
     if !state.rec_busy.load(Ordering::SeqCst) {
@@ -245,24 +251,44 @@ pub fn request_cancel(app: &AppHandle) {
     app.state::<AppState>().rec_cancel.store(true, Ordering::SeqCst);
 }
 
-/// Validate, show the UI and run the worker on its own thread.
+fn feature_name(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Gif => "GIF recording",
+        Kind::Scroll => "scrolling capture",
+        Kind::Video => "video recording",
+    }
+}
+
+/// Record a region of the monitor the overlay was shown on.
 pub fn start(app: &AppHandle, kind: Kind, region: Region) -> Result<(), String> {
     if !feature_enabled(kind) {
-        return Err(format!("This build does not include {}", match kind {
-            Kind::Gif => "GIF recording",
-            Kind::Scroll => "scrolling capture",
-        }));
+        return Err(format!("This build does not include {}", feature_name(kind)));
     }
     let state = app.state::<AppState>();
     let geom = state.capture_geometry.lock().unwrap().ok_or("No capture to record from")?;
     let (mw, mh) = (geom.size.width, geom.size.height);
-    let min = if kind == Kind::Gif { 16 } else { 48 };
+    let min = if kind == Kind::Scroll { 48 } else { 16 };
     if region.w < min || region.h < min {
         return Err(format!("Select an area of at least {min}×{min} px"));
     }
     if region.x.saturating_add(region.w) > mw || region.y.saturating_add(region.h) > mh {
         return Err("Selected area is outside the screen".into());
     }
+    launch(app, kind, geom, region, None)
+}
+
+/// Video of a whole monitor or of one window, started without the overlay.
+/// `geom` is the monitor (for a window: the one it is on, to place the bar).
+pub fn start_video(app: &AppHandle, geom: MonitorGeom, window: Option<isize>) -> Result<(), String> {
+    if !feature_enabled(Kind::Video) {
+        return Err(format!("This build does not include {}", feature_name(Kind::Video)));
+    }
+    let full = Region { x: 0, y: 0, w: geom.size.width, h: geom.size.height };
+    launch(app, Kind::Video, geom, full, window)
+}
+
+fn launch(app: &AppHandle, kind: Kind, geom: MonitorGeom, region: Region, window: Option<isize>) -> Result<(), String> {
+    let state = app.state::<AppState>();
     if state.rec_busy.swap(true, Ordering::SeqCst) {
         return Err("A recording is already running".into());
     }
@@ -279,9 +305,12 @@ pub fn start(app: &AppHandle, kind: Kind, region: Region) -> Result<(), String> 
         max_seconds: if kind == Kind::Gif { u32::from(settings.gif_max_seconds) } else { 0 },
     });
     show_bar(app, geom, region);
-    show_edges(app, geom, region);
+    // A window recording follows the window, so there is no fixed area to outline.
+    if window.is_none() {
+        show_edges(app, geom, region);
+    }
 
-    let job = Job { app: app.clone(), geom, region, settings };
+    let job = Job { app: app.clone(), geom, region, settings, window };
     std::thread::spawn(move || {
         // Let the selection overlay finish hiding before the first frame.
         std::thread::sleep(std::time::Duration::from_millis(350));
@@ -320,6 +349,8 @@ fn run(kind: Kind, job: &Job) -> Result<Option<Outcome>, String> {
         Kind::Gif => crate::gif_rec::run(job),
         #[cfg(feature = "scrolling-capture")]
         Kind::Scroll => crate::scroll_cap::run(job),
+        #[cfg(all(windows, feature = "video-recording"))]
+        Kind::Video => crate::video_rec::run(job),
         #[allow(unreachable_patterns)]
         _ => Err("Not available in this build".into()),
     }

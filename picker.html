@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Record video</title>
+  </head>
+  <body>
+    <main class="page picker">
+      <header class="page__head">
+        <h1>Record video</h1>
+        <button type="button" class="btn btn--ghost" id="refresh" title="Look for new windows">Refresh</button>
+      </header>
+
+      <section class="card">
+        <h2>Screen</h2>
+        <div class="sources sources--screens" id="screens" role="listbox" aria-label="Screens"></div>
+      </section>
+
+      <section class="card">
+        <h2>Window</h2>
+        <input class="filter" id="filter" type="search" placeholder="Filter by name or app" aria-label="Filter windows" />
+        <div class="sources" id="windows" role="listbox" aria-label="Windows"></div>
+        <p class="note" id="no-windows" hidden>No windows match.</p>
+        <p class="note">
+          A window keeps recording while you work in other windows. Don’t minimize it: Windows stops
+          drawing minimized windows, so nothing new would be recorded.
+        </p>
+      </section>
+
+      <section class="card">
+        <h2>Output</h2>
+        <label class="row">
+          <span>Resolution</span>
+          <select id="videoResolution"></select>
+        </label>
+        <label class="row">
+          <span>Frames per second</span>
+          <select id="videoFps"></select>
+        </label>
+        <label class="row">
+          <span>Quality</span>
+          <select id="videoQuality"></select>
+        </label>
+        <label class="row">
+          <span>Codec</span>
+          <select id="videoCodec">
+            <option value="h264">H.264 (plays everywhere)</option>
+            <option value="hevc">HEVC (smaller files)</option>
+          </select>
+        </label>
+        <label class="check"><input id="videoSystemAudio" type="checkbox" /> System sound</label>
+        <label class="check"><input id="videoMic" type="checkbox" /> Microphone</label>
+        <label class="check"><input id="videoShowCursor" type="checkbox" /> Mouse pointer</label>
+      </section>
+
+      <footer class="page__foot">
+        <span class="status" id="status" role="status"></span>
+        <button type="button" class="btn btn--primary" id="start" disabled>Start recording</button>
+      </footer>
+    </main>
+    <script type="module" src="/src/picker/main.ts"></script>
+  </body>
+</html>

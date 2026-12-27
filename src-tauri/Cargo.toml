@@ -1,9 +1,9 @@
 [package]
 name = "oursnip"
-version = "0.3.6"
+version = "0.4.0"
 description = "Lightweight screenshot tool"
 edition = "2021"
-rust-version = "1.77"
+rust-version = "1.88"
 
 [lib]
 name = "oursnip_lib"
@@ -32,11 +32,20 @@ enigo = { version = "0.6", optional = true, default-features = false, features =
 # native-tls = Windows' built-in TLS (SChannel): much smaller than bundling rustls.
 tauri-plugin-updater = { version = "2", optional = true, default-features = false, features = ["native-tls"] }
 
+# Video recording (Windows): Graphics Capture + Media Foundation encoders,
+# WASAPI audio, SIMD scaling. All built into Windows, so nothing is bundled.
+[target.'cfg(windows)'.dependencies]
+windows-capture = { version = "2.0", optional = true }
+cpal = { version = "0.18", optional = true }
+fast_image_resize = { version = "6.2", optional = true, default-features = false, features = ["std", "only_u8x4"] }
+windows = { version = "0.62", optional = true, features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_System_WinRT"] }
+
 [features]
-default = ["gif-recording", "scrolling-capture", "auto-update"]
+default = ["gif-recording", "scrolling-capture", "video-recording", "auto-update"]
 gif-recording = ["dep:gif"]
 scrolling-capture = ["dep:enigo"]
 auto-update = ["dep:tauri-plugin-updater"]
+video-recording = ["dep:windows-capture", "dep:cpal", "dep:fast_image_resize", "dep:windows"]
 
 # Size-first release profile: target is a ~2 MB installer.
 [profile.release]

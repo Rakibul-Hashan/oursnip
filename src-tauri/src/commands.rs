@@ -5,13 +5,13 @@ use crate::{
     record::{self, Kind, RecStatus, Region},
     updater::{self, UpdateStatus},
     settings::{self, Settings},
-    state::AppState,
-    SETTINGS,
+    state::{AppState, MonitorGeom},
+    PICKER, SETTINGS,
 };
 use serde::Serialize;
 use tauri::{
     ipc::{InvokeBody, Request, Response},
-    AppHandle, Manager, State, WebviewWindow,
+    AppHandle, Emitter, Manager, State, WebviewWindow,
 };
 use tauri_plugin_autostart::ManagerExt as _;
 use tauri_plugin_dialog::DialogExt;
@@ -122,6 +122,7 @@ pub fn open_url(app: AppHandle, url: String) -> Result<(), String> {
 pub struct Features {
     gif: bool,
     scrolling: bool,
+    video: bool,
     auto_update: bool,
 }
 
@@ -129,6 +130,7 @@ fn features() -> Features {
     Features {
         gif: record::feature_enabled(Kind::Gif),
         scrolling: record::feature_enabled(Kind::Scroll),
+        video: record::feature_enabled(Kind::Video),
         auto_update: cfg!(feature = "auto-update"),
     }
 }
@@ -139,6 +141,7 @@ pub struct SettingsPayload {
     settings: Settings,
     features: Features,
     resolved_save_dir: String,
+    resolved_video_dir: String,
     settings_file: String,
     hotkey_errors: Vec<String>,
     version: String,
@@ -149,6 +152,7 @@ pub fn get_settings(app: AppHandle, state: State<'_, AppState>) -> SettingsPaylo
     let settings = state.settings.lock().unwrap().clone();
     SettingsPayload {
         resolved_save_dir: settings.resolved_save_dir(&app).to_string_lossy().into_owned(),
+        resolved_video_dir: settings.resolved_video_dir(&app).to_string_lossy().into_owned(),
         settings_file: settings::settings_path(&app)
             .map(|p| p.to_string_lossy().into_owned())
             .unwrap_or_default(),
@@ -239,6 +243,125 @@ pub async fn start_gif(app: AppHandle, region: Region) -> Result<(), String> {
 #[tauri::command]
 pub async fn start_scroll(app: AppHandle, region: Region) -> Result<(), String> {
     record::start(&app, Kind::Scroll, region)
+}
+
+#[tauri::command]
+pub async fn start_video(app: AppHandle, region: Region) -> Result<(), String> {
+    record::start(&app, Kind::Video, region)
+}
+
+// ------------------------------------------------------------ video sources --
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MonitorInfo {
+    index: usize,
+    name: String,
+    width: u32,
+    height: u32,
+    primary: bool,
+}
+
+#[derive(Serialize)]
+pub struct VideoSources {
+    monitors: Vec<MonitorInfo>,
+    #[cfg(all(windows, feature = "video-recording"))]
+    windows: Vec<crate::video_rec::WindowInfo>,
+    #[cfg(not(all(windows, feature = "video-recording")))]
+    windows: Vec<()>,
+}
+
+fn geom_of(m: &tauri::Monitor) -> MonitorGeom {
+    MonitorGeom { position: *m.position(), size: *m.size(), scale: m.scale_factor() }
+}
+
+/// Monitors and open windows, for the "Record video" picker.
+#[tauri::command]
+pub async fn video_sources(app: AppHandle) -> VideoSources {
+    let primary = app.primary_monitor().ok().flatten().map(|m| *m.position());
+    let monitors = app
+        .available_monitors()
+        .unwrap_or_default()
+        .iter()
+        .enumerate()
+        .map(|(index, m)| MonitorInfo {
+            index,
+            name: m.name().cloned().unwrap_or_else(|| format!("Screen {}", index + 1)),
+            width: m.size().width,
+            height: m.size().height,
+            primary: Some(*m.position()) == primary,
+        })
+        .collect();
+    VideoSources {
+        monitors,
+        #[cfg(all(windows, feature = "video-recording"))]
+        windows: crate::video_rec::list_windows(),
+        #[cfg(not(all(windows, feature = "video-recording")))]
+        windows: Vec::new(),
+    }
+}
+
+fn close_picker(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window(PICKER) {
+        let _ = w.close();
+    }
+}
+
+#[tauri::command]
+pub async fn start_video_monitor(app: AppHandle, index: usize) -> Result<(), String> {
+    let monitors = app.available_monitors().map_err(|e| e.to_string())?;
+    let m = monitors.get(index).ok_or("That screen is no longer connected")?;
+    let geom = geom_of(m);
+    close_picker(&app);
+    record::start_video(&app, geom, None)
+}
+
+#[tauri::command]
+pub async fn start_video_window(app: AppHandle, id: isize) -> Result<(), String> {
+    #[cfg(all(windows, feature = "video-recording"))]
+    {
+        let (x, y) = crate::video_rec::window_center(id).ok_or("That window is no longer open")?;
+        let monitor = app
+            .monitor_from_point(f64::from(x), f64::from(y))
+            .ok()
+            .flatten()
+            .or_else(|| app.primary_monitor().ok().flatten())
+            .ok_or("No screen found")?;
+        let geom = geom_of(&monitor);
+        close_picker(&app);
+        record::start_video(&app, geom, Some(id))
+    }
+    #[cfg(not(all(windows, feature = "video-recording")))]
+    {
+        let _ = (app, id);
+        Err("This build does not include video recording".into())
+    }
+}
+
+/// The "Record video" window: created when first needed, destroyed when closed.
+pub fn show_picker(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window(PICKER) {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+        let _ = w.emit("picker:refresh", ());
+        return;
+    }
+    let built = tauri::WebviewWindowBuilder::new(app, PICKER, tauri::WebviewUrl::App("picker.html".into()))
+        .title(format!("{} · Record video", crate::APP_NAME))
+        .inner_size(480.0, 640.0)
+        .min_inner_size(400.0, 480.0)
+        .center()
+        .visible(true)
+        .build();
+    if let Err(e) = built {
+        log::warn!("record picker: {e}");
+    }
+}
+
+#[tauri::command]
+pub async fn open_video_picker(app: AppHandle) {
+    show_picker(&app);
 }
 
 /// Returns true when the recording is now paused.

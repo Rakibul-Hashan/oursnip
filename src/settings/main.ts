@@ -10,6 +10,7 @@ import {
 } from "../shared/api";
 import { APP_NAME } from "../shared/brand";
 import { attachRecorder } from "./hotkey";
+import { FPS_CHOICES, formatSize, mbPerHour, QUALITIES, RESOLUTIONS } from "../shared/video";
 
 const $ = <T extends HTMLElement>(id: string): T => {
   const node = document.getElementById(id);
@@ -38,6 +39,31 @@ const f = {
   scrollStep: $<HTMLInputElement>("scrollStep"),
   scrollDelayMs: $<HTMLInputElement>("scrollDelayMs"),
   scrollMaxShots: $<HTMLInputElement>("scrollMaxShots"),
+  enableVideo: $<HTMLInputElement>("enableVideo"),
+  videoResolution: $<HTMLSelectElement>("videoResolution"),
+  videoFps: $<HTMLSelectElement>("videoFps"),
+  videoQuality: $<HTMLSelectElement>("videoQuality"),
+  videoCodec: $<HTMLSelectElement>("videoCodec"),
+  videoSystemAudio: $<HTMLInputElement>("videoSystemAudio"),
+  videoMic: $<HTMLInputElement>("videoMic"),
+  videoShowCursor: $<HTMLInputElement>("videoShowCursor"),
+  videoDir: $<HTMLInputElement>("videoDir"),
+};
+
+const addOptions = (select: HTMLSelectElement, items: { value: string; label: string }[]): void => {
+  select.replaceChildren(...items.map(({ value, label }) => new Option(label, value)));
+};
+addOptions(f.videoResolution, RESOLUTIONS);
+addOptions(f.videoFps, FPS_CHOICES.map((n) => ({ value: String(n), label: `${n} fps` })));
+addOptions(f.videoQuality, QUALITIES);
+
+/** "≈ 900 MB per hour" for a 1920×1080 screen, updated as options change. */
+const syncVideoEstimate = (): void => {
+  const s = read();
+  const q = QUALITIES.find((x) => x.value === s.videoQuality);
+  $("video-estimate").textContent =
+    `About ${formatSize(mbPerHour(s, 1920, 1080))} per hour for a 1920×1080 screen. ${q?.hint ?? ""} ` +
+    "Busy screens can come out a little larger, still screens a little smaller.";
 };
 
 /** Number input → clamped integer, falling back to the default. */
@@ -78,7 +104,17 @@ const fill = (s: Settings): void => {
   f.scrollStep.value = String(s.scrollStep);
   f.scrollDelayMs.value = String(s.scrollDelayMs);
   f.scrollMaxShots.value = String(s.scrollMaxShots);
+  f.enableVideo.checked = s.enableVideo;
+  f.videoResolution.value = s.videoResolution;
+  f.videoFps.value = String(s.videoFps);
+  f.videoQuality.value = s.videoQuality;
+  f.videoCodec.value = s.videoCodec;
+  f.videoSystemAudio.checked = s.videoSystemAudio;
+  f.videoMic.checked = s.videoMic;
+  f.videoShowCursor.checked = s.videoShowCursor;
+  f.videoDir.value = s.videoDir;
   syncQuality();
+  syncVideoEstimate();
 };
 
 const read = (): Settings => ({
@@ -102,6 +138,15 @@ const read = (): Settings => ({
   scrollStep: num(f.scrollStep, 1, 10, DEFAULT_SETTINGS.scrollStep),
   scrollDelayMs: num(f.scrollDelayMs, 100, 3000, DEFAULT_SETTINGS.scrollDelayMs),
   scrollMaxShots: num(f.scrollMaxShots, 2, 300, DEFAULT_SETTINGS.scrollMaxShots),
+  enableVideo: f.enableVideo.checked,
+  videoResolution: (f.videoResolution.value || DEFAULT_SETTINGS.videoResolution) as Settings["videoResolution"],
+  videoFps: Number(f.videoFps.value) || DEFAULT_SETTINGS.videoFps,
+  videoQuality: (f.videoQuality.value || DEFAULT_SETTINGS.videoQuality) as Settings["videoQuality"],
+  videoCodec: f.videoCodec.value === "hevc" ? "hevc" : "h264",
+  videoSystemAudio: f.videoSystemAudio.checked,
+  videoMic: f.videoMic.checked,
+  videoShowCursor: f.videoShowCursor.checked,
+  videoDir: f.videoDir.value.trim(),
 });
 
 /** Grey out modules that this build does not contain. */
@@ -109,6 +154,7 @@ const showFeatures = (features: SettingsPayload["features"]): void => {
   const cards: Array<[string, boolean]> = [
     ["card-gif", features.gif],
     ["card-scroll", features.scrolling],
+    ["card-video", features.video],
     ["card-update", features.autoUpdate],
   ];
   for (const [id, available] of cards) {
@@ -128,6 +174,7 @@ const showPayload = (p: SettingsPayload): void => {
   fill(p.settings);
   showFeatures(p.features);
   f.saveDir.placeholder = p.resolvedSaveDir;
+  f.videoDir.placeholder = p.resolvedVideoDir;
   $("settings-file").textContent = p.settingsFile;
   $("version").textContent = `v${p.version}`;
   errorsBox.hidden = p.hotkeyErrors.length === 0;
@@ -173,6 +220,16 @@ for (const input of Object.values(f)) {
   input.addEventListener("change", markDirty);
 }
 f.format.addEventListener("change", syncQuality);
+for (const input of [f.videoResolution, f.videoFps, f.videoQuality, f.videoCodec, f.videoSystemAudio, f.videoMic]) {
+  input.addEventListener("change", syncVideoEstimate);
+}
+$("browse-video").addEventListener("click", async () => {
+  const dir = await invoke<string | null>("pick_folder");
+  if (dir) {
+    f.videoDir.value = dir;
+    markDirty();
+  }
+});
 f.jpegQuality.addEventListener("input", syncQuality);
 
 $("browse").addEventListener("click", async () => {

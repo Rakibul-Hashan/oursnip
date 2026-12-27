@@ -84,6 +84,9 @@ export class Actions {
         case "scroll":
           await this.record("start_scroll");
           break;
+        case "video":
+          await this.record("start_video");
+          break;
       }
     } catch (e) {
       this.editor.toast(`⚠ ${errorText(e)}`, 4000);
@@ -96,7 +99,7 @@ export class Actions {
    * Hand the selected area to Rust, then get out of the way: the recording bar
    * takes over. If Rust refuses (too small, already recording) we stay open.
    */
-  private async record(command: "start_gif" | "start_scroll"): Promise<void> {
+  private async record(command: "start_gif" | "start_scroll" | "start_video"): Promise<void> {
     const region: Region | null = this.editor.selectionRegion;
     if (!region) return;
     await invoke(command, { region });

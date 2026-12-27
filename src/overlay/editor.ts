@@ -1,4 +1,4 @@
-import type { Features, OverlayConfig } from "../shared/api";
+import type { Features, OverlayConfig, Settings } from "../shared/api";
 import {
   clamp,
   clipToScreen,
@@ -20,7 +20,7 @@ import { ICONS, type IconName } from "./icons";
 import { drawShape, FONT_STACK, TEXT_LINE_HEIGHT, type Shape } from "./shapes";
 
 export type Tool = "select" | "pen" | "line" | "arrow" | "rect" | "ellipse" | "marker" | "text" | "pixelate";
-export type Action = "scroll" | "gif" | "upload" | "search" | "print" | "copy" | "save" | "close";
+export type Action = "scroll" | "gif" | "video" | "upload" | "search" | "print" | "copy" | "save" | "close";
 
 type Mode =
   | { type: "idle" }
@@ -45,6 +45,7 @@ const TOOLS: ReadonlyArray<{ tool: Exclude<Tool, "select">; icon: IconName; titl
 const ACTIONS: ReadonlyArray<{ action: Action; icon: IconName; title: string }> = [
   { action: "scroll", icon: "scroll", title: "Scrolling capture — scrolls the area and stitches one tall image" },
   { action: "gif", icon: "gif", title: "Record this area as a GIF" },
+  { action: "video", icon: "video", title: "Record this area as a video (MP4)" },
   { action: "upload", icon: "upload", title: "Upload & copy link (Ctrl+D)" },
   { action: "search", icon: "search", title: "Search similar images" },
   { action: "print", icon: "print", title: "Print (Ctrl+P)" },
@@ -154,7 +155,7 @@ export class Editor {
     this.lineWidth = settings.defaultLineWidth || 3;
     this.busy = false;
     this.active = true;
-    this.applyFeatures(features, settings.enableGif, settings.enableScrolling);
+    this.applyFeatures(features, settings);
     this.cancelText();
     this.closeColorPop();
     this.hideToast();
@@ -191,10 +192,14 @@ export class Editor {
   }
 
   /** Hide buttons for modules that are not compiled in or switched off in Settings. */
-  private applyFeatures(f: Features, gifOn: boolean, scrollOn: boolean): void {
-    this.actionButtons.get("gif")!.hidden = !(f.gif && gifOn);
-    this.actionButtons.get("scroll")!.hidden = !(f.scrolling && scrollOn);
-    this.captureSep.hidden = this.actionButtons.get("gif")!.hidden && this.actionButtons.get("scroll")!.hidden;
+  private applyFeatures(f: Features, s: Settings): void {
+    const show: [Action, boolean][] = [
+      ["gif", f.gif && s.enableGif],
+      ["scroll", f.scrolling && s.enableScrolling],
+      ["video", f.video && s.enableVideo],
+    ];
+    for (const [action, on] of show) this.actionButtons.get(action)!.hidden = !on;
+    this.captureSep.hidden = !show.some(([, on]) => on);
   }
 
   /** Selection in screenshot pixels (= physical pixels of the monitor). */
@@ -281,7 +286,7 @@ export class Editor {
       b.addEventListener("click", () => this.onAction(a.action));
       this.actionButtons.set(a.action, b);
       this.hbar.append(b);
-      if (a.action === "gif") this.hbar.append(this.captureSep);
+      if (a.action === "video") this.hbar.append(this.captureSep);
     }
 
     // Color popover: palette + any custom color.

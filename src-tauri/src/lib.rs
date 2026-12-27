@@ -15,6 +15,10 @@ mod state;
 mod stitch;
 mod tray;
 mod updater;
+#[cfg(feature = "video-recording")]
+mod video_math;
+#[cfg(all(windows, feature = "video-recording"))]
+mod video_rec;
 
 use state::AppState;
 use tauri::{Emitter, Manager, RunEvent, WindowEvent};
@@ -23,6 +27,8 @@ use tauri::{Emitter, Manager, RunEvent, WindowEvent};
 pub const APP_NAME: &str = "OurSnip";
 pub const OVERLAY: &str = "overlay";
 pub const SETTINGS: &str = "settings";
+/// "Record video" source picker (created on demand).
+pub const PICKER: &str = "picker";
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -90,7 +96,11 @@ pub fn run() {
         })
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
-                // Windows are reused: hide instead of destroying.
+                // The picker is rarely used: let it close and free its memory.
+                if window.label() == PICKER {
+                    return;
+                }
+                // Other windows are reused: hide instead of destroying.
                 api.prevent_close();
                 if window.label() == OVERLAY {
                     let _ = window.emit("capture:cancel", ());
@@ -119,6 +129,11 @@ pub fn run() {
             commands::overlay_config,
             commands::start_gif,
             commands::start_scroll,
+            commands::start_video,
+            commands::video_sources,
+            commands::start_video_monitor,
+            commands::start_video_window,
+            commands::open_video_picker,
             commands::stop_recording,
             commands::toggle_pause,
             commands::cancel_recording,

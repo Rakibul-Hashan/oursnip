@@ -77,8 +77,10 @@ const render = (s: RecStatus): void => {
 
   switch (s.state) {
     case "recording": {
-      if (s.kind === "gif") {
-        label.textContent = "REC";
+      if (s.kind === "gif" || s.kind === "video") {
+        // Video of a window: the label carries the window title.
+        label.textContent = s.kind === "video" && s.label ? `REC · ${s.label}` : "REC";
+        label.title = s.label;
         if (!tick) {
           if (!resumedAt) resumedAt = Date.now();
           showTime(s);
@@ -114,7 +116,8 @@ const render = (s: RecStatus): void => {
         // Rust sends "<file name> · <details>"; the name is on hover, details stay visible.
         const cut = s.label.indexOf(" · ");
         const details = cut >= 0 ? s.label.slice(cut) : "";
-        label.textContent = `${s.kind === "gif" ? "GIF" : "Image"} saved${details}`;
+        const what = s.kind === "gif" ? "GIF" : s.kind === "video" ? "Video" : "Image";
+        label.textContent = `${what} saved${details}`;
         label.title = s.path ?? s.label;
       }
       actions.replaceChildren(
@@ -152,6 +155,14 @@ if (!isTauri()) {
   const base: RecStatus = { state: "recording", kind: "gif", label: "", path: null, maxSeconds: 30 };
   const demos: Record<string, RecStatus> = {
     gif: base,
+    video: { ...base, kind: "video", label: "oursnip – Visual Studio Code", maxSeconds: 0 },
+    videodone: {
+      ...base,
+      kind: "video",
+      state: "done",
+      label: "Video_2026-12-27_10-30-00.mp4 · 1920×1080 · 42.6 MB",
+      path: "C:\\demo.mp4",
+    },
     paused: { ...base, state: "paused" },
     scroll: { ...base, kind: "scroll", label: "7 shots · 4210 px" },
     processing: { ...base, state: "processing", label: "Saving GIF…" },
