@@ -13,7 +13,21 @@ const TARGET: Record<Settings["videoResolution"], number | null> = {
   "480": 480,
 };
 
-const BASE_KBPS: Record<Settings["videoQuality"], number> = { tiny: 200, small: 700, balanced: 2000, high: 5000 };
+const BASE_KBPS: Record<Settings["videoQuality"], number> = {
+  tiny: 200,
+  small: 900,
+  balanced: 4000,
+  high: 12000,
+  original: 24000,
+};
+
+const AUDIO_KBPS: Record<Settings["videoQuality"], number> = {
+  tiny: 96,
+  small: 96,
+  balanced: 128,
+  high: 192,
+  original: 192,
+};
 
 export const RESOLUTIONS: { value: Settings["videoResolution"]; label: string }[] = [
   { value: "source", label: "Same as source" },
@@ -29,6 +43,11 @@ export const QUALITIES: { value: Settings["videoQuality"]; label: string; hint: 
   { value: "small", label: "Small", hint: "Good for tutorials and mostly still screens." },
   { value: "balanced", label: "Balanced", hint: "Sharp text, smooth scrolling. A good default." },
   { value: "high", label: "High", hint: "For games, video playback and fast motion." },
+  {
+    value: "original",
+    label: "Original",
+    hint: "Every pixel of the screen, never resized, at a very high bit rate. Large files.",
+  },
 ];
 
 export const FPS_CHOICES = [15, 24, 30, 60];
@@ -45,14 +64,18 @@ export const outputSize = (srcW: number, srcH: number, resolution: Settings["vid
   return [even(w), even(h)];
 };
 
+/** "Original" quality always keeps the source size. */
+export const effectiveResolution = (s: Settings): Settings["videoResolution"] =>
+  s.videoQuality === "original" ? "source" : s.videoResolution;
+
 /** Total bit rate (video + audio) in kbit/s. */
 export const totalKbps = (s: Settings, srcW: number, srcH: number): number => {
-  const [w, h] = outputSize(srcW, srcH, s.videoResolution);
+  const [w, h] = outputSize(srcW, srcH, effectiveResolution(s));
   const fps = Math.min(60, Math.max(5, s.videoFps));
   let kbps = BASE_KBPS[s.videoQuality] * ((w * h) / (1920 * 1080)) ** 0.75 * Math.sqrt(fps / 30);
   if (s.videoCodec === "hevc") kbps *= 0.65;
-  kbps = Math.max(40, kbps);
-  const audio = s.videoSystemAudio || s.videoMic ? (s.videoQuality === "tiny" || s.videoQuality === "small" ? 96 : 128) : 0;
+  kbps = Math.min(120_000, Math.max(40, kbps));
+  const audio = s.videoSystemAudio || s.videoMic ? AUDIO_KBPS[s.videoQuality] : 0;
   return kbps + audio;
 };
 

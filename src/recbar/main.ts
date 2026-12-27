@@ -1,11 +1,15 @@
 import "../shared/theme.css";
 import "./recbar.css";
+import type { InvokeArgs } from "@tauri-apps/api/core";
 import { invoke, isTauri, listen, mockEmit, type RecStatus } from "../shared/api";
+import { ICONS, type IconName } from "../shared/icons";
 
 const bar = document.getElementById("bar")!;
 const label = document.getElementById("label")!;
 const timer = document.getElementById("timer")!;
 const actions = document.getElementById("actions")!;
+
+type Mode = "full" | "mini" | "hidden";
 
 // Elapsed time only counts while actually recording (not while paused).
 let activeMs = 0;
@@ -13,29 +17,46 @@ let resumedAt = 0;
 let tick = 0;
 let autoHide = 0;
 
-const fmt = (s: number): string => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+const pad = (n: number): string => String(n).padStart(2, "0");
+const fmt = (s: number): string => {
+  const h = Math.floor(s / 3600);
+  const m = Math.floor(s / 60) % 60;
+  return h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${pad(m)}:${pad(s % 60)}`;
+};
 
-const button = (text: string, onClick: () => void, cls = ""): HTMLButtonElement => {
+const tile = (icon: IconName, title: string, onClick: () => void, cls = ""): HTMLButtonElement => {
   const b = document.createElement("button");
   b.type = "button";
-  b.className = `btn ${cls}`.trim();
-  b.textContent = text;
+  b.className = `dock__tile ${cls}`.trim();
+  b.innerHTML = ICONS[icon];
+  b.title = title;
+  b.setAttribute("aria-label", title);
   b.addEventListener("click", onClick);
   return b;
 };
 
-const run = (cmd: string): void => {
-  invoke(cmd).catch((e) => {
-    label.textContent = String(e);
-  });
+const separator = (): HTMLElement => {
+  const s = document.createElement("span");
+  s.className = "dock__sep";
+  return s;
 };
 
-/** Instant feedback on ✕: fade the bar at once, even before the window hides. */
-const closeNow = (cmd: "cancel_recording" | "close_recbar"): void => {
+const fail = (e: unknown): void => {
+  label.textContent = String(e);
+};
+
+const run = (cmd: string, args?: InvokeArgs): void => {
+  invoke(cmd, args).catch(fail);
+};
+
+const setMode = (mode: Mode): void => run("set_bar_mode", { mode });
+
+/** Finished bars close at once; the fade is instant feedback on slow machines. */
+const closeNow = (): void => {
   if (bar.classList.contains("is-closing")) return;
   bar.classList.add("is-closing");
   window.clearTimeout(autoHide);
-  run(cmd);
+  run("close_recbar");
 };
 
 const stopTimer = (): void => {
@@ -43,7 +64,7 @@ const stopTimer = (): void => {
   tick = 0;
 };
 
-/** Called when a new recording starts (state goes back to "recording" from done/error/idle). */
+/** Called when a new recording starts (from countdown/done/error/idle). */
 const resetTimer = (): void => {
   stopTimer();
   activeMs = 0;
@@ -53,16 +74,29 @@ const resetTimer = (): void => {
 const elapsedSec = (): number => Math.floor((activeMs + (resumedAt ? Date.now() - resumedAt : 0)) / 1000);
 
 const showTime = (s: RecStatus): void => {
-  const sec = elapsedSec();
-  timer.textContent = s.maxSeconds ? `${fmt(sec)} / ${fmt(s.maxSeconds)}` : fmt(sec);
+  timer.textContent = fmt(elapsedSec());
+  if (!s.maxSeconds) return;
+  const max = document.createElement("small");
+  max.textContent = ` / ${fmt(s.maxSeconds)}`;
+  timer.append(max);
 };
 
-const gifButtons = (paused: boolean, close: HTMLButtonElement): void => {
-  const pause = button(paused ? "▶ Resume" : "❚❚ Pause", () => {
-    invoke<boolean>("toggle_pause").catch((e) => (label.textContent = String(e)));
-  });
-  pause.title = paused ? "Continue recording" : "Pause — nothing is recorded until you resume";
-  actions.replaceChildren(pause, button("■ Stop", () => run("stop_recording"), "btn--primary"), close);
+/** Tiles for a running GIF/video, laid out like a dock with one divider. */
+const liveTiles = (paused: boolean): void => {
+  actions.replaceChildren(
+    paused
+      ? tile("play", "Resume", () => run("toggle_pause"), "is-active")
+      : tile("pause", "Pause (nothing is recorded until you resume)", () => run("toggle_pause")),
+    tile("stop", "Stop and save", () => run("stop_recording"), "tile--rec"),
+    separator(),
+    tile("shrink", "Shrink to just the timer", () => setMode("mini")),
+    tile(
+      "hide",
+      "Hide completely. Recording goes on; press the capture hotkey to stop, or use the tray icon.",
+      () => setMode("hidden"),
+    ),
+    tile("trash", "Discard the recording", () => run("cancel_recording"), "dock__tile--danger"),
+  );
 };
 
 const render = (s: RecStatus): void => {
@@ -71,37 +105,43 @@ const render = (s: RecStatus): void => {
   if (s.state === "recording" && prev !== "recording" && prev !== "paused") resetTimer();
   bar.dataset.state = s.state;
   window.clearTimeout(autoHide);
-  const live = s.state === "recording" || s.state === "paused";
-  const close = button("✕", () => closeNow(live ? "cancel_recording" : "close_recbar"), "btn--icon");
-  close.title = live ? "Cancel (discard the recording)" : "Close";
+  label.title = "";
 
   switch (s.state) {
-    case "recording": {
+    case "countdown":
+      resetTimer();
+      timer.textContent = s.label;
+      label.textContent = s.kind === "shot" ? "Screenshot in…" : "Recording starts in…";
+      actions.replaceChildren(tile("close", "Cancel", () => run("cancel_recording"), "dock__tile--danger"));
+      break;
+    case "recording":
       if (s.kind === "gif" || s.kind === "video") {
         // Video of a window: the label carries the window title.
-        label.textContent = s.kind === "video" && s.label ? `REC · ${s.label}` : "REC";
+        label.textContent = s.kind === "gif" ? "Recording GIF" : s.label || "Recording video";
         label.title = s.label;
         if (!tick) {
           if (!resumedAt) resumedAt = Date.now();
           showTime(s);
           tick = window.setInterval(() => showTime(s), 250);
         }
-        gifButtons(false, close);
+        liveTiles(false);
       } else {
         stopTimer();
         timer.textContent = "";
-        label.textContent = s.label ? `Scrolling… ${s.label}` : "Scrolling… keep the mouse still";
-        actions.replaceChildren(button("Done", () => run("stop_recording"), "btn--primary"), close);
+        label.textContent = s.label ? `Scrolling: ${s.label}` : "Scrolling. Keep the mouse still.";
+        actions.replaceChildren(
+          tile("stop", "Finish now and save", () => run("stop_recording"), "tile--rec"),
+          tile("trash", "Discard", () => run("cancel_recording"), "dock__tile--danger"),
+        );
       }
       break;
-    }
     case "paused":
       if (resumedAt) activeMs += Date.now() - resumedAt;
       resumedAt = 0;
       stopTimer();
       showTime(s);
       label.textContent = "Paused";
-      gifButtons(true, close);
+      liveTiles(true);
       break;
     case "processing":
       stopTimer();
@@ -109,39 +149,43 @@ const render = (s: RecStatus): void => {
       label.textContent = s.label || "Saving…";
       actions.replaceChildren();
       break;
-    case "done":
+    case "done": {
       stopTimer();
       timer.textContent = "";
-      {
-        // Rust sends "<file name> · <details>"; the name is on hover, details stay visible.
-        const cut = s.label.indexOf(" · ");
-        const details = cut >= 0 ? s.label.slice(cut) : "";
-        const what = s.kind === "gif" ? "GIF" : s.kind === "video" ? "Video" : "Image";
-        label.textContent = `${what} saved${details}`;
-        label.title = s.path ?? s.label;
-      }
+      // Rust sends "<file name> · <details>"; the name is on hover, details stay visible.
+      const details = s.label.split(" · ").slice(1).join(", ");
+      const what = s.kind === "gif" ? "GIF" : s.kind === "video" ? "Video" : "Image";
+      label.textContent = details ? `${what} saved. ${details}` : `${what} saved`;
+      label.title = s.path ?? s.label;
       actions.replaceChildren(
-        button("Open", () => run("open_result")),
-        button("Folder", () => run("reveal_result")),
-        close,
+        tile("open", "Open", () => run("open_result"), "dock__tile--primary"),
+        tile("folder", "Show in folder", () => run("reveal_result")),
+        tile("close", "Close", closeNow),
       );
       // Do not leave an always-on-top bar around forever.
-      autoHide = window.setTimeout(() => closeNow("close_recbar"), 20_000);
+      autoHide = window.setTimeout(closeNow, 20_000);
       break;
+    }
     case "error":
       stopTimer();
       timer.textContent = "";
-      label.textContent = `⚠ ${s.label}`;
+      label.textContent = s.label;
       label.title = s.label;
-      actions.replaceChildren(close);
+      actions.replaceChildren(tile("close", "Close", closeNow));
       break;
   }
 };
 
+document.getElementById("expand")!.addEventListener("click", () => setMode("full"));
+void listen<Mode>("rec:mode", (mode) => {
+  bar.dataset.mode = mode;
+});
+
 bar.addEventListener("pointerenter", () => window.clearTimeout(autoHide));
 document.addEventListener("keydown", (e) => {
-  const live = bar.dataset.state === "recording" || bar.dataset.state === "paused";
-  if (e.key === "Escape") closeNow(live ? "cancel_recording" : "close_recbar");
+  if (e.key !== "Escape") return;
+  if (bar.dataset.state === "done" || bar.dataset.state === "error") closeNow();
+  else if (bar.dataset.state !== "processing") run("cancel_recording");
 });
 
 void listen<RecStatus>("rec:status", render);
@@ -149,7 +193,7 @@ invoke<RecStatus | null>("rec_status")
   .then((s) => s && render(s))
   .catch(() => undefined);
 
-// Browser preview: recbar.html?demo=gif|paused|scroll|processing|done|error
+// Browser preview: recbar.html?demo=gif|video|countdown|mini|paused|scroll|processing|done|error
 if (!isTauri()) {
   const demo = new URLSearchParams(location.search).get("demo") ?? "gif";
   const base: RecStatus = { state: "recording", kind: "gif", label: "", path: null, maxSeconds: 30 };
@@ -163,11 +207,14 @@ if (!isTauri()) {
       label: "Video_2026-12-27_10-30-00.mp4 · 1920×1080 · 42.6 MB",
       path: "C:\\demo.mp4",
     },
+    countdown: { ...base, kind: "video", state: "countdown", label: "3", maxSeconds: 3 },
+    mini: { ...base, kind: "video", maxSeconds: 0 },
     paused: { ...base, state: "paused" },
     scroll: { ...base, kind: "scroll", label: "7 shots · 4210 px" },
     processing: { ...base, state: "processing", label: "Saving GIF…" },
     done: { ...base, state: "done", label: "Recording_2026-12-09_10-30-00.gif · 1.4 MB", path: "C:\\demo.gif" },
     error: { ...base, state: "error", label: "Screen capture failed: access denied" },
   };
+  mockEmit("rec:mode", demo === "mini" ? "mini" : "full");
   mockEmit("rec:status", demos[demo] ?? base);
 }

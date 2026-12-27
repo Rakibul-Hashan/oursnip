@@ -205,6 +205,15 @@ pub fn open_save_folder(app: AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
+pub async fn open_video_folder(app: AppHandle) -> Result<(), String> {
+    let dir = app.state::<AppState>().settings.lock().unwrap().resolved_video_dir(&app);
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    app.opener()
+        .open_path(dir.to_string_lossy(), None::<&str>)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 pub fn open_settings(app: AppHandle) {
     show_settings(&app);
 }
@@ -221,6 +230,8 @@ pub fn show_settings(app: &AppHandle) {
 pub struct OverlayConfig {
     settings: Settings,
     features: Features,
+    /// Run this action right after the first selection (from the launcher).
+    intent: Option<String>,
 }
 
 /// Settings + compiled-in modules, so the overlay shows the right buttons.
@@ -229,6 +240,7 @@ pub fn overlay_config(state: State<'_, AppState>) -> OverlayConfig {
     OverlayConfig {
         settings: state.settings.lock().unwrap().clone(),
         features: features(),
+        intent: state.intent.lock().unwrap().take(),
     }
 }
 
@@ -349,8 +361,9 @@ pub fn show_picker(app: &AppHandle) {
     }
     let built = tauri::WebviewWindowBuilder::new(app, PICKER, tauri::WebviewUrl::App("picker.html".into()))
         .title(format!("{} · Record video", crate::APP_NAME))
-        .inner_size(480.0, 640.0)
-        .min_inner_size(400.0, 480.0)
+        .inner_size(560.0, 720.0)
+        .min_inner_size(460.0, 520.0)
+        .background_color(tauri::window::Color(7, 13, 26, 255))
         .center()
         .visible(true)
         .build();
@@ -375,9 +388,16 @@ pub async fn stop_recording(app: AppHandle) {
     record::request_stop(&app);
 }
 
+/// ✕ on the toolbar: asks "Discard this recording?" first.
 #[tauri::command]
 pub async fn cancel_recording(app: AppHandle) {
-    record::request_cancel(&app);
+    crate::panels::request_discard(&app);
+}
+
+/// "full", "mini" or "hidden". Recording goes on either way.
+#[tauri::command]
+pub async fn set_bar_mode(app: AppHandle, mode: String) {
+    record::set_bar_mode(&app, record::BarMode::parse(&mode));
 }
 
 /// async: runs off the UI thread so the click is handled even while the UI

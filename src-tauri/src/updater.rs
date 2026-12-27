@@ -67,6 +67,7 @@ fn publish(app: &AppHandle, mut status: UpdateStatus) -> UpdateStatus {
     }
 
     let _ = app.emit_to(SETTINGS, "update:status", status.clone());
+    let _ = app.emit_to(crate::panels::LAUNCHER, "update:status", status.clone());
     status
 }
 

@@ -48,7 +48,7 @@ body {
 
 .size-label {
   display: none;
-  padding: 2px 6px;
+  padding: 2px 8px;
   border-radius: var(--radius-sm);
   background: var(--label-bg);
   color: var(--label-fg);
@@ -64,12 +64,6 @@ body {
 
 .toolbar {
   display: none;
-  gap: 2px;
-  padding: 3px;
-  background: var(--toolbar-bg);
-  border: 1px solid var(--toolbar-border);
-  border-radius: var(--radius);
-  box-shadow: var(--toolbar-shadow);
 }
 
 .toolbar--show {
@@ -80,42 +74,18 @@ body {
   flex-direction: column;
 }
 
-.tb-btn {
-  display: grid;
-  place-items: center;
-  width: var(--btn-size);
-  height: var(--btn-size);
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--btn-fg);
-  cursor: pointer;
+.toolbar--v .dock__sep {
+  width: auto;
+  height: 1px;
+  margin: 2px 5px;
 }
 
-.tb-btn:hover {
-  background: var(--btn-hover);
-}
-
-.tb-btn:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-
-.tb-btn.is-active {
-  background: var(--btn-active-bg);
-  color: var(--btn-active-fg);
-}
-
-.tb-btn:disabled {
-  opacity: 0.35;
-  cursor: default;
-  background: transparent;
-}
-
-.tb-btn--close:hover {
-  background: var(--danger);
-  color: #fff;
+/* In the vertical dock the "running" dot sits beside the tile. */
+.toolbar--v .dock__tile.is-active::after {
+  bottom: auto;
+  left: -5px;
+  top: 50%;
+  margin: -2px 0 0;
 }
 
 .color-btn .swatch {
@@ -129,10 +99,10 @@ body {
 .color-pop {
   display: none;
   padding: 8px;
-  background: var(--toolbar-bg);
-  border: 1px solid var(--toolbar-border);
+  background: #0f1c33;
+  border: 1px solid var(--hairline-strong);
   border-radius: var(--radius);
-  box-shadow: var(--toolbar-shadow);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
 }
 
 .color-pop--show {
@@ -163,7 +133,7 @@ body {
   width: 100%;
   height: 26px;
   padding: 0;
-  border: 1px solid var(--toolbar-border);
+  border: 1px solid var(--hairline-strong);
   border-radius: var(--radius-sm);
   background: transparent;
   cursor: pointer;
@@ -197,10 +167,6 @@ body {
   transition: opacity 0.2s ease;
 }
 
-.hint::before {
-  content: "Drag to select an area  ·  Ctrl+A full screen  ·  Esc to cancel";
-}
-
 .hint--show {
   opacity: 1;
 }
@@ -232,8 +198,8 @@ body {
   padding: 3px 10px;
   border: 0;
   border-radius: var(--radius-sm);
-  background: var(--accent);
-  color: #fff;
+  background: var(--accent-grad);
+  color: var(--on-accent);
   font: inherit;
   cursor: pointer;
 }
@@ -247,7 +213,9 @@ body {
 .link-panel input {
   width: 100%;
   padding: 4px 6px;
-  border: 0;
+  border: 1px solid var(--hairline-strong);
+  background: var(--raised);
+  color: var(--text);
   border-radius: var(--radius-sm);
   font: inherit;
   user-select: text;
@@ -292,18 +260,4 @@ body {
   .toast {
     transition: none;
   }
-}
-
-.tb-btn[hidden] {
-  display: none;
-}
-
-.tb-sep {
-  width: 1px;
-  margin: 4px 3px;
-  background: var(--toolbar-border);
-}
-
-.tb-sep[hidden] {
-  display: none;
 }

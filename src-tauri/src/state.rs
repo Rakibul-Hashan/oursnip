@@ -1,6 +1,10 @@
 //! Shared, thread-safe application state.
 
-use crate::{capture::Frame, record::RecStatus, settings::Settings};
+use crate::{
+    capture::Frame,
+    record::{BarPlace, RecStatus},
+    settings::Settings,
+};
 use std::sync::{atomic::AtomicBool, Mutex};
 use tauri::{PhysicalPosition, PhysicalSize};
 
@@ -33,6 +37,10 @@ pub struct AppState {
     pub rec_pause: AtomicBool,
     /// Last status shown in the recording bar (so a freshly loaded bar can catch up).
     pub rec_status: Mutex<Option<RecStatus>>,
+    /// Where the running recording's toolbar and outline belong.
+    pub bar_place: Mutex<Option<BarPlace>>,
+    /// Action to run right after the next area selection ("gif", "video", "scroll").
+    pub intent: Mutex<Option<String>>,
     /// Human-readable hotkey registration problems (shown in Settings).
     pub hotkey_errors: Mutex<Vec<String>>,
 }

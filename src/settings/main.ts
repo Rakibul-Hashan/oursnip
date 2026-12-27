@@ -1,5 +1,4 @@
 import "../shared/theme.css";
-import "./settings.css";
 import {
   DEFAULT_SETTINGS,
   invoke,
@@ -8,9 +7,12 @@ import {
   type SettingsPayload,
   type UpdateStatus,
 } from "../shared/api";
-import { APP_NAME } from "../shared/brand";
+import { APP_NAME, AUTHOR } from "../shared/brand";
+import { ICONS, type IconName } from "../shared/icons";
+import { attachEdgeFade, attachLevel, openUrl, renderSupport, showAlert, syncLevel } from "../shared/ui";
 import { attachRecorder } from "./hotkey";
 import { FPS_CHOICES, formatSize, mbPerHour, QUALITIES, RESOLUTIONS } from "../shared/video";
+import "./settings.css";
 
 const $ = <T extends HTMLElement>(id: string): T => {
   const node = document.getElementById(id);
@@ -42,12 +44,17 @@ const f = {
   enableVideo: $<HTMLInputElement>("enableVideo"),
   videoResolution: $<HTMLSelectElement>("videoResolution"),
   videoFps: $<HTMLSelectElement>("videoFps"),
-  videoQuality: $<HTMLSelectElement>("videoQuality"),
+  /** Slider: index into QUALITIES. */
+  videoQuality: $<HTMLInputElement>("videoQuality"),
   videoCodec: $<HTMLSelectElement>("videoCodec"),
   videoSystemAudio: $<HTMLInputElement>("videoSystemAudio"),
   videoMic: $<HTMLInputElement>("videoMic"),
   videoShowCursor: $<HTMLInputElement>("videoShowCursor"),
   videoDir: $<HTMLInputElement>("videoDir"),
+  videoMaxMinutes: $<HTMLSelectElement>("videoMaxMinutes"),
+  recCountdown: $<HTMLSelectElement>("recCountdown"),
+  recBar: $<HTMLSelectElement>("recBar"),
+  confirmDiscard: $<HTMLInputElement>("confirmDiscard"),
 };
 
 const addOptions = (select: HTMLSelectElement, items: { value: string; label: string }[]): void => {
@@ -55,15 +62,51 @@ const addOptions = (select: HTMLSelectElement, items: { value: string; label: st
 };
 addOptions(f.videoResolution, RESOLUTIONS);
 addOptions(f.videoFps, FPS_CHOICES.map((n) => ({ value: String(n), label: `${n} fps` })));
-addOptions(f.videoQuality, QUALITIES);
+const MINUTES = [0, 1, 5, 10, 15, 30, 60, 120, 180];
+addOptions(
+  f.videoMaxMinutes,
+  MINUTES.map((m) => ({ value: String(m), label: m === 0 ? "Never" : m < 60 ? `${m} min` : `${m / 60} h` })),
+);
 
-/** "≈ 900 MB per hour" for a 1920×1080 screen, updated as options change. */
+const qualityAt = (index: number): (typeof QUALITIES)[number] => QUALITIES[index] ?? QUALITIES[2]!;
+
+// Sliders on level bars. Green/yellow/red shows how fast files grow.
+attachLevel(f.jpegQuality, { format: (v) => `${v}%`, thresholds: { warn: 88, crit: 96 } });
+attachLevel(f.defaultLineWidth, { format: (v) => `${v} px` });
+attachLevel(f.scrollStep, { segments: 10, format: (v) => (v === 1 ? "1 notch" : `${v} notches`) });
+attachLevel(f.scrollDelayMs, { format: (v) => `${v} ms` });
+attachLevel(f.scrollMaxShots);
+attachLevel(f.gifFps, { segments: 15, format: (v) => `${v} fps`, thresholds: { warn: 14, crit: 22 } });
+attachLevel(f.gifMaxSeconds, { format: (v) => `${v} s` });
+attachLevel(f.videoQuality, {
+  segments: 10,
+  format: (v) => qualityAt(v).label,
+  thresholds: { warn: 2, crit: 3.2 },
+});
+const SLIDERS = document.querySelectorAll<HTMLInputElement>('.level input[type="range"]');
+
+/** Size estimate and hints, updated as options change. */
 const syncVideoEstimate = (): void => {
   const s = read();
-  const q = QUALITIES.find((x) => x.value === s.videoQuality);
-  $("video-estimate").textContent =
-    `About ${formatSize(mbPerHour(s, 1920, 1080))} per hour for a 1920×1080 screen. ${q?.hint ?? ""} ` +
-    "Busy screens can come out a little larger, still screens a little smaller.";
+  const original = s.videoQuality === "original";
+  $("video-estimate").textContent = `About ${formatSize(mbPerHour(s, 1920, 1080))}`;
+  $("quality-hint").textContent = qualityAt(Number(f.videoQuality.value)).hint;
+  $("resolution-hint").textContent = original
+    ? "Original always records at full size"
+    : "Smaller than your screen means softer text";
+  $("resolution-row").classList.toggle("is-off", original);
+  f.videoResolution.disabled = original;
+  const quality = qualityAt(Number(f.videoQuality.value)).label;
+  $("home-video-text").textContent = `${quality} quality, ${s.videoFps} fps. A window keeps recording while others cover it.`;
+};
+
+const BAR_HINTS: Record<Settings["recBar"], string> = {
+  full: "You can still shrink or hide it with one click",
+  mini: "Click the timer to get the toolbar back",
+  hidden: "Stop with the capture hotkey or from the tray",
+};
+const syncBarHint = (): void => {
+  $("bar-hint").textContent = BAR_HINTS[f.recBar.value as Settings["recBar"]] ?? "";
 };
 
 /** Number input → clamped integer, falling back to the default. */
@@ -75,6 +118,48 @@ const num = (input: HTMLInputElement, min: number, max: number, fallback: number
 const status = $<HTMLSpanElement>("status");
 const errorsBox = $<HTMLDivElement>("hotkey-errors");
 const saveBtn = $<HTMLButtonElement>("save");
+
+// ------------------------------------------------------------- navigation --
+const content = $("content");
+const refreshFade = attachEdgeFade(content);
+const navButtons = new Map<string, HTMLButtonElement>();
+
+const openPane = (id: string): void => {
+  if (!navButtons.has(id)) return;
+  document.querySelectorAll<HTMLElement>(".pane").forEach((p) => p.classList.toggle("is-open", p.dataset.pane === id));
+  navButtons.forEach((b, key) => (key === id ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
+  content.scrollTop = 0;
+  refreshFade();
+};
+
+document.querySelectorAll<HTMLElement>(".pane").forEach((pane) => {
+  const { pane: id = "", title = "", icon = "home" } = pane.dataset;
+  const heading = document.createElement("h1");
+  heading.className = "pane__title";
+  heading.textContent = title;
+  pane.prepend(heading);
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "nav";
+  b.innerHTML = ICONS[icon as IconName];
+  b.append(title);
+  b.addEventListener("click", () => openPane(id));
+  navButtons.set(id, b);
+  $("nav").append(b);
+});
+attachEdgeFade($("nav"));
+
+/** Red count next to a section that needs attention. */
+const setBadge = (id: string, count: number): void => {
+  const b = navButtons.get(id);
+  b?.querySelector(".badge-count")?.remove();
+  if (!b || !count) return;
+  const badge = document.createElement("span");
+  badge.className = "badge-count";
+  badge.textContent = String(count);
+  b.append(badge);
+};
+openPane("home");
 
 const setStatus = (text: string, kind: "ok" | "error" | "" = ""): void => {
   status.textContent = text;
@@ -107,12 +192,23 @@ const fill = (s: Settings): void => {
   f.enableVideo.checked = s.enableVideo;
   f.videoResolution.value = s.videoResolution;
   f.videoFps.value = String(s.videoFps);
-  f.videoQuality.value = s.videoQuality;
+  f.videoQuality.value = String(Math.max(0, QUALITIES.findIndex((q) => q.value === s.videoQuality)));
   f.videoCodec.value = s.videoCodec;
   f.videoSystemAudio.checked = s.videoSystemAudio;
   f.videoMic.checked = s.videoMic;
   f.videoShowCursor.checked = s.videoShowCursor;
   f.videoDir.value = s.videoDir;
+  // Keep a hand-edited value selectable instead of silently changing it.
+  if (!MINUTES.includes(s.videoMaxMinutes)) {
+    f.videoMaxMinutes.append(new Option(`${s.videoMaxMinutes} min`, String(s.videoMaxMinutes)));
+  }
+  f.videoMaxMinutes.value = String(s.videoMaxMinutes);
+  f.recCountdown.value = String(s.recCountdown);
+  f.recBar.value = s.recBar;
+  f.confirmDiscard.checked = s.confirmDiscard;
+  SLIDERS.forEach(syncLevel);
+  syncBarHint();
+  syncHotkeyTile();
   syncQuality();
   syncVideoEstimate();
 };
@@ -141,12 +237,16 @@ const read = (): Settings => ({
   enableVideo: f.enableVideo.checked,
   videoResolution: (f.videoResolution.value || DEFAULT_SETTINGS.videoResolution) as Settings["videoResolution"],
   videoFps: Number(f.videoFps.value) || DEFAULT_SETTINGS.videoFps,
-  videoQuality: (f.videoQuality.value || DEFAULT_SETTINGS.videoQuality) as Settings["videoQuality"],
+  videoQuality: qualityAt(Number(f.videoQuality.value)).value,
   videoCodec: f.videoCodec.value === "hevc" ? "hevc" : "h264",
   videoSystemAudio: f.videoSystemAudio.checked,
   videoMic: f.videoMic.checked,
   videoShowCursor: f.videoShowCursor.checked,
   videoDir: f.videoDir.value.trim(),
+  videoMaxMinutes: Number(f.videoMaxMinutes.value) || 0,
+  recCountdown: Number(f.recCountdown.value),
+  recBar: f.recBar.value as Settings["recBar"],
+  confirmDiscard: f.confirmDiscard.checked,
 });
 
 /** Grey out modules that this build does not contain. */
@@ -160,16 +260,31 @@ const showFeatures = (features: SettingsPayload["features"]): void => {
   for (const [id, available] of cards) {
     const card = $(id);
     card.classList.toggle("is-unavailable", !available);
-    card.querySelectorAll<HTMLInputElement | HTMLButtonElement>("input, button").forEach((i) => (i.disabled = !available));
+    card.querySelectorAll<HTMLInputElement | HTMLButtonElement | HTMLSelectElement>("input, button, select").forEach((i) => {
+      if (!available) i.disabled = true;
+    });
     card.querySelector<HTMLElement>(".feature-missing")!.hidden = available;
   }
 };
 
 const syncQuality = (): void => {
   $("quality-row").hidden = f.format.value !== "jpg";
-  $("quality-out").textContent = f.jpegQuality.value;
 };
 
+const syncHotkeyTile = (): void => {
+  const keys = f.hotkeyCapture.value.split("+").filter(Boolean);
+  $("home-hotkey").replaceChildren(
+    ...(keys.length
+      ? keys.map((k) => {
+          const kbd = document.createElement("kbd");
+          kbd.textContent = k.replace("PrintScreen", "Print Screen");
+          return kbd;
+        })
+      : ["No hotkey set"]),
+  );
+};
+
+let warnedAboutHotkeys = false;
 const showPayload = (p: SettingsPayload): void => {
   fill(p.settings);
   showFeatures(p.features);
@@ -178,6 +293,16 @@ const showPayload = (p: SettingsPayload): void => {
   $("settings-file").textContent = p.settingsFile;
   $("version").textContent = `v${p.version}`;
   errorsBox.hidden = p.hotkeyErrors.length === 0;
+  setBadge("hotkeys", p.hotkeyErrors.length);
+  if (p.hotkeyErrors.length && !warnedAboutHotkeys) {
+    warnedAboutHotkeys = true;
+    void showAlert({
+      title: "A hotkey is already taken",
+      text: "Another app, such as Lightshot, is using it. Quit that app or choose other keys here.",
+      confirm: "Choose keys",
+      cancel: "Later",
+    }).then(({ confirmed }) => confirmed && openPane("hotkeys"));
+  }
   errorsBox.replaceChildren(
     ...p.hotkeyErrors.map((msg) => {
       const line = document.createElement("div");
@@ -193,7 +318,7 @@ const save = async (): Promise<void> => {
     const payload = await invoke<SettingsPayload>("save_settings", { settings: read() });
     showPayload(payload);
     if (payload.hotkeyErrors.length) setStatus("Saved, but a hotkey could not be registered", "error");
-    else setStatus("Saved ✓", "ok");
+    else setStatus("Saved", "ok");
   } catch (e) {
     setStatus(String(e), "error");
   } finally {
@@ -204,14 +329,31 @@ const save = async (): Promise<void> => {
 // ------------------------------------------------------------------ wiring --
 document.title = `${APP_NAME} Settings`;
 document.querySelector("[data-app-name]")!.textContent = APP_NAME;
+document.querySelector("[data-author]")!.textContent = AUTHOR;
+document.querySelectorAll<HTMLElement>("[data-support]").forEach((box) => renderSupport(box));
+$("repo-link").addEventListener("click", () => openUrl("https://github.com/Rakibul-Hashan/oursnip"));
 
-attachRecorder(f.hotkeyCapture, markDirty);
+document.querySelectorAll<HTMLButtonElement>("[data-goto]").forEach((b) =>
+  b.addEventListener("click", () => openPane(b.dataset.goto!)),
+);
+document.querySelectorAll<HTMLButtonElement>("[data-run]").forEach((b) =>
+  b.addEventListener("click", () => {
+    invoke("launcher_run", { action: b.dataset.run, delay: 0 }).catch((e) => setStatus(String(e), "error"));
+  }),
+);
+f.recBar.addEventListener("change", syncBarHint);
+
+attachRecorder(f.hotkeyCapture, () => {
+  markDirty();
+  syncHotkeyTile();
+});
 attachRecorder(f.hotkeyInstantSave, markDirty);
 document.querySelectorAll<HTMLButtonElement>("[data-clear]").forEach((btn) =>
   btn.addEventListener("click", (e) => {
     e.preventDefault();
     $<HTMLInputElement>(btn.dataset.clear!).value = "";
     markDirty();
+    syncHotkeyTile();
   }),
 );
 
@@ -221,7 +363,7 @@ for (const input of Object.values(f)) {
 }
 f.format.addEventListener("change", syncQuality);
 for (const input of [f.videoResolution, f.videoFps, f.videoQuality, f.videoCodec, f.videoSystemAudio, f.videoMic]) {
-  input.addEventListener("change", syncVideoEstimate);
+  input.addEventListener("input", syncVideoEstimate);
 }
 $("browse-video").addEventListener("click", async () => {
   const dir = await invoke<string | null>("pick_folder");
@@ -230,7 +372,6 @@ $("browse-video").addEventListener("click", async () => {
     markDirty();
   }
 });
-f.jpegQuality.addEventListener("input", syncQuality);
 
 $("browse").addEventListener("click", async () => {
   const dir = await invoke<string | null>("pick_folder");
@@ -253,8 +394,16 @@ $("imgbb-link").addEventListener("click", (e) => {
   void invoke("open_url", { url: "https://api.imgbb.com/" });
 });
 $("reset").addEventListener("click", () => {
-  fill({ ...DEFAULT_SETTINGS });
-  markDirty();
+  void showAlert({
+    title: "Restore all default settings?",
+    text: "Your hotkeys, folders and ImgBB key go back to their defaults when you press Save.",
+    confirm: "Restore",
+    cancel: "Cancel",
+  }).then(({ confirmed }) => {
+    if (!confirmed) return;
+    fill({ ...DEFAULT_SETTINGS });
+    markDirty();
+  });
 });
 saveBtn.addEventListener("click", () => void save());
 document.addEventListener("keydown", (e) => {
@@ -283,11 +432,13 @@ const renderUpdate = (u: UpdateStatus): void => {
     checking: "Checking…",
     none: `You have the latest version (${u.current}).`,
     available: `Version ${u.version} is available (you have ${u.current}).`,
-    downloading: `Downloading ${u.version}… ${Math.round(u.progress ?? 0)}% — the app restarts when done.`,
-    error: `⚠ ${u.message ?? "Update failed"}`,
+    downloading: `Downloading ${u.version}… ${Math.round(u.progress ?? 0)}%. The app restarts when done.`,
+    error: u.message ?? "Update failed",
     unavailable: "Auto-update is not included in this build.",
   };
   updateText.textContent = text[u.state];
+  $("home-update").textContent = text[u.state];
+  setBadge("updates", u.state === "available" ? 1 : 0);
 };
 
 updateCheck.addEventListener("click", () => {
@@ -302,13 +453,20 @@ updateInstall.addEventListener("click", () => {
 void listen<UpdateStatus>("update:status", renderUpdate);
 // Tray "Update…" item: bring the Updates card into view (and check if we haven't yet).
 void listen("update:focus", () => {
-  $("card-update").scrollIntoView({ behavior: "smooth", block: "center" });
+  openPane("updates");
   invoke<UpdateStatus>("update_status")
     .then((u) => (u.state === "idle" || u.state === "none" ? invoke<UpdateStatus>("check_update") : u))
     .then(renderUpdate)
     .catch(() => undefined);
 });
 invoke<UpdateStatus>("update_status").then(renderUpdate).catch(() => undefined);
+
+// Launcher and tray open a section directly ("settings" keeps the current one).
+void listen<string>("settings:pane", openPane);
+// "Don't ask me again" was ticked in the alert window.
+void listen("settings:changed", () => {
+  f.confirmDiscard.checked = false;
+});
 
 invoke<SettingsPayload>("get_settings")
   .then(showPayload)

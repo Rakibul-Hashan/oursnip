@@ -1,7 +1,8 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 
-// Pages: capture overlay (index.html), settings, recording bar, recording frame and video picker.
+// Pages: capture overlay (index.html), settings, recording bar, recording frame,
+// video picker, quick-access launcher and alert dialog.
 export default defineConfig({
   clearScreen: false,
   server: { port: 1420, strictPort: true },
@@ -15,6 +16,8 @@ export default defineConfig({
         settings: fileURLToPath(new URL("./settings.html", import.meta.url)),
         recbar: fileURLToPath(new URL("./recbar.html", import.meta.url)),
         recframe: fileURLToPath(new URL("./recframe.html", import.meta.url)),
+        launcher: fileURLToPath(new URL("./launcher.html", import.meta.url)),
+        alert: fileURLToPath(new URL("./alert.html", import.meta.url)),
         picker: fileURLToPath(new URL("./picker.html", import.meta.url)),
       },
     },

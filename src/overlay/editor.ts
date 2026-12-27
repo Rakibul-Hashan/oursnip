@@ -16,7 +16,7 @@ import {
   type Point,
   type Rect,
 } from "./geometry";
-import { ICONS, type IconName } from "./icons";
+import { ICONS, type IconName } from "../shared/icons";
 import { drawShape, FONT_STACK, TEXT_LINE_HEIGHT, type Shape } from "./shapes";
 
 export type Tool = "select" | "pen" | "line" | "arrow" | "rect" | "ellipse" | "marker" | "text" | "pixelate";
@@ -59,9 +59,16 @@ export const PALETTE = [
   "#2563eb", "#9333ea", "#ec4899", "#000000", "#ffffff",
 ] as const;
 
+const HINT = "Drag to select an area. Ctrl+A selects the full screen, Esc cancels.";
+const INTENT_HINT = {
+  gif: "Drag over the area to record as a GIF. Esc cancels.",
+  video: "Drag over the area to record as a video. Ctrl+A records the full screen, Esc cancels.",
+  scroll: "Drag over the part that scrolls. Esc cancels.",
+} as const;
+
 const HANDLE_CSS = 7; // handle square size in CSS px
 const MIN_SELECTION = 3; // smaller drags count as a click
-const GAP = 6; // toolbar distance from the selection, CSS px
+const GAP = 10; // toolbar distance from the selection, CSS px
 
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string): HTMLElementTagNameMap[K] => {
   const node = document.createElement(tag);
@@ -91,18 +98,22 @@ export class Editor {
   private active = false;
 
   // DOM
-  private readonly vbar = el("div", "toolbar toolbar--v");
-  private readonly hbar = el("div", "toolbar toolbar--h");
+  private readonly vbar = el("div", "toolbar toolbar--v dock");
+  private readonly hbar = el("div", "toolbar toolbar--h dock");
   private readonly sizeLabel = el("div", "size-label");
   private readonly hint = el("div", "hint");
-  private readonly colorBtn = el("button", "tb-btn color-btn");
+  private readonly colorBtn = el("button", "dock__tile color-btn");
   private readonly colorPop = el("div", "color-pop");
   private readonly toastEl = el("div", "toast");
   private readonly toolButtons = new Map<Tool, HTMLButtonElement>();
   private readonly actionButtons = new Map<Action, HTMLButtonElement>();
-  private readonly captureSep = el("span", "tb-sep");
-  private readonly undoBtn = el("button", "tb-btn");
-  private readonly redoBtn = el("button", "tb-btn");
+  private readonly captureSep = el("span", "dock__sep");
+  private readonly undoBtn = el("button", "dock__tile");
+  private readonly redoBtn = el("button", "dock__tile");
+  /** How many annotations can be undone. */
+  private readonly undoBadge = el("span", "badge-count");
+  /** Launcher chose GIF / video / scrolling first: start it after the selection. */
+  private intent: OverlayConfig["intent"] = null;
   private toastTimer = 0;
   private shrinkTimer = 0;
   /** Start time of the dim fade-in (screen darkens over ~120 ms when opening). */
@@ -126,7 +137,7 @@ export class Editor {
   // ------------------------------------------------------------ lifecycle --
 
   /** `buffer` = [width u32 LE][height u32 LE][RGBA pixels]. */
-  open(buffer: ArrayBuffer, { settings, features }: OverlayConfig): void {
+  open(buffer: ArrayBuffer, { settings, features, intent }: OverlayConfig): void {
     const view = new DataView(buffer);
     const w = view.getUint32(0, true);
     const h = view.getUint32(4, true);
@@ -159,6 +170,8 @@ export class Editor {
     this.cancelText();
     this.closeColorPop();
     this.hideToast();
+    this.intent = intent;
+    this.hint.textContent = intent ? INTENT_HINT[intent] : HINT;
     this.hint.classList.add("hint--show");
     this.dimStart = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : performance.now();
     this.syncUi();
@@ -250,7 +263,7 @@ export class Editor {
 
   private buildToolbars(): void {
     for (const t of TOOLS) {
-      const b = el("button", "tb-btn");
+      const b = el("button", "dock__tile");
       b.type = "button";
       b.innerHTML = ICONS[t.icon];
       b.title = `${t.title} (${t.key})`;
@@ -265,11 +278,12 @@ export class Editor {
     this.colorBtn.setAttribute("aria-label", "Color");
     this.colorBtn.innerHTML = '<span class="swatch"></span>';
     this.colorBtn.addEventListener("click", () => this.toggleColorPop());
-    this.vbar.append(this.colorBtn);
+    this.vbar.append(el("span", "dock__sep"), this.colorBtn);
 
     this.undoBtn.type = "button";
     this.undoBtn.innerHTML = ICONS.undo;
     this.undoBtn.title = "Undo (Ctrl+Z)";
+    this.undoBtn.append(this.undoBadge);
     this.undoBtn.addEventListener("click", () => this.undo());
     this.redoBtn.type = "button";
     this.redoBtn.innerHTML = ICONS.redo;
@@ -278,7 +292,7 @@ export class Editor {
     this.vbar.append(this.undoBtn, this.redoBtn);
 
     for (const a of ACTIONS) {
-      const b = el("button", `tb-btn${a.action === "close" ? " tb-btn--close" : ""}`);
+      const b = el("button", `dock__tile${a.action === "close" ? " dock__tile--danger" : a.action === "copy" ? " dock__tile--primary" : ""}`);
       b.type = "button";
       b.innerHTML = ICONS[a.icon];
       b.title = a.title;
@@ -352,6 +366,8 @@ export class Editor {
     }
     (this.colorBtn.firstElementChild as HTMLElement).style.background = this.color;
     this.undoBtn.disabled = this.shapes.length === 0;
+    this.undoBadge.hidden = this.shapes.length === 0;
+    this.undoBadge.textContent = String(this.shapes.length);
     this.redoBtn.disabled = this.redoStack.length === 0;
 
     const showBars = this.active && this.selection !== null && this.mode.type !== "creating";
@@ -548,6 +564,15 @@ export class Editor {
     this.syncUi();
     this.updateCursor(this.pos(e));
     this.requestRender();
+    if (m.type === "creating") this.runIntent();
+  }
+
+  /** Runs once; if it fails (area too small…) the normal editor stays open. */
+  private runIntent(): void {
+    const action = this.intent;
+    if (!action || !this.selection) return;
+    this.intent = null;
+    this.onAction(action);
   }
 
   private isMeaningful(s: Shape): boolean {
@@ -670,6 +695,7 @@ export class Editor {
     this.hint.classList.remove("hint--show");
     this.syncUi();
     this.requestRender();
+    this.runIntent();
   }
 
   // ----------------------------------------------------------------- text --

@@ -12,7 +12,7 @@ use crate::{
     state::{AppState, MonitorGeom},
 };
 use serde::{Deserialize, Serialize};
-use std::{path::PathBuf, sync::atomic::Ordering};
+use std::{path::PathBuf, sync::atomic::Ordering, time::Duration};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindowBuilder};
 
 pub const RECBAR: &str = "recbar";
@@ -21,8 +21,44 @@ pub const RECBAR: &str = "recbar";
 const EDGE_PREFIX: &str = "recedge-";
 
 /// Recording-bar size in logical (CSS) pixels — keep in sync with recbar.css.
-const BAR_W: f64 = 420.0;
-const BAR_H: f64 = 44.0;
+const BAR_FULL: (f64, f64) = (444.0, 60.0);
+const BAR_MINI: (f64, f64) = (124.0, 36.0);
+
+/// How much of the toolbar is visible while recording.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BarMode {
+    Full,
+    Mini,
+    /// Nothing on screen; stop with the hotkey or from the tray.
+    Hidden,
+}
+
+impl BarMode {
+    pub fn parse(s: &str) -> Self {
+        match s {
+            "mini" => BarMode::Mini,
+            "hidden" => BarMode::Hidden,
+            _ => BarMode::Full,
+        }
+    }
+
+    fn as_str(self) -> &'static str {
+        match self {
+            BarMode::Full => "full",
+            BarMode::Mini => "mini",
+            BarMode::Hidden => "hidden",
+        }
+    }
+}
+
+/// Where the toolbar and outline of the running recording belong.
+#[derive(Debug, Clone, Copy)]
+pub struct BarPlace {
+    pub geom: MonitorGeom,
+    pub region: Region,
+    /// Area recordings have an outline, window recordings do not.
+    pub outline: bool,
+}
 
 /// Area to record, in physical pixels relative to the captured monitor.
 #[derive(Debug, Clone, Copy, Deserialize)]
@@ -50,7 +86,7 @@ impl Kind {
     }
 }
 
-/// What the recording bar shows. `state`: recording | paused | processing | done | error.
+/// What the recording bar shows. `state`: countdown | recording | paused | processing | done | error.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RecStatus {
@@ -112,11 +148,9 @@ impl Job {
 fn emit(app: &AppHandle, mut status: RecStatus) {
     let state = app.state::<AppState>();
     let mut slot = state.rec_status.lock().unwrap();
-    // Workers may not know the kind; inherit it from the running job.
+    // Workers may not know the kind or limit; inherit them from the running job.
     if status.kind.is_empty() {
         status.kind = slot.as_ref().map(|s| s.kind).unwrap_or("");
-    }
-    if status.max_seconds == 0 {
         status.max_seconds = slot.as_ref().map(|s| s.max_seconds).unwrap_or(0);
     }
     *slot = Some(status.clone());
@@ -192,10 +226,10 @@ fn show_bar(app: &AppHandle, geom: MonitorGeom, r: Region) {
     let (rx, ry, rw, rh) = (r.x as i32, r.y as i32, r.w as i32, r.h as i32);
     let m = (4.0 * s).ceil() as i32;
 
-    let bw = (BAR_W * s).round() as i32;
-    let bh = (BAR_H * s).round() as i32;
+    let bw = (BAR_FULL.0 * s).round() as i32;
+    let bh = (BAR_FULL.1 * s).round() as i32;
     let gap = (8.0 * s).round() as i32;
-    let bx = (ox + rx + rw - bw).clamp(ox, ox + mw - bw);
+    let bx = (ox + rx + (rw - bw) / 2).clamp(ox, (ox + mw - bw).max(ox));
     let below = oy + ry + rh + m + gap;
     let above = oy + ry - m - gap - bh;
     let by = if below + bh <= oy + mh {
@@ -207,11 +241,93 @@ fn show_bar(app: &AppHandle, geom: MonitorGeom, r: Region) {
         oy + ry + rh - bh - gap
     };
     if let Some(bar) = app.get_webview_window(RECBAR) {
+        let _ = bar.emit_to(RECBAR, "rec:mode", BarMode::Full.as_str());
         let _ = bar.set_size(PhysicalSize::new(bw as u32, bh as u32));
         let _ = bar.set_position(PhysicalPosition::new(bx, by));
         let _ = bar.set_always_on_top(true);
         let _ = bar.show();
     }
+}
+
+/// Shrink, hide or bring back the toolbar. The recording is not affected.
+pub fn set_bar_mode(app: &AppHandle, mode: BarMode) {
+    let Some(place) = *app.state::<AppState>().bar_place.lock().unwrap() else { return };
+    let Some(bar) = app.get_webview_window(RECBAR) else { return };
+    let busy = app.state::<AppState>().rec_busy.load(Ordering::SeqCst);
+    if mode == BarMode::Hidden {
+        let _ = bar.hide();
+        hide_frame(app); // vanish completely
+        return;
+    }
+    let _ = bar.emit_to(RECBAR, "rec:mode", mode.as_str());
+    let s = place.geom.scale.max(0.5);
+    let (w, h) = if mode == BarMode::Mini { BAR_MINI } else { BAR_FULL };
+    let (w, h) = ((w * s).round() as i32, (h * s).round() as i32);
+    // Keep the middle of the bar where it is (the user may have dragged it).
+    if let (Ok(p), Ok(old)) = (bar.outer_position(), bar.outer_size()) {
+        let g = place.geom;
+        let x = p.x + (old.width as i32 - w) / 2;
+        let y = p.y + (old.height as i32 - h) / 2;
+        let (max_x, max_y) =
+            (g.position.x + g.size.width as i32 - w, g.position.y + g.size.height as i32 - h);
+        let _ = bar.set_size(PhysicalSize::new(w as u32, h as u32));
+        let _ = bar.set_position(PhysicalPosition::new(
+            x.clamp(g.position.x, max_x.max(g.position.x)),
+            y.clamp(g.position.y, max_y.max(g.position.y)),
+        ));
+    }
+    let _ = bar.show();
+    if busy && place.outline {
+        show_edges(app, place.geom, place.region);
+    }
+}
+
+/// Count down in the toolbar. Returns false when stopped or cancelled meanwhile.
+fn count_down(app: &AppHandle, kind: &'static str, seconds: u8) -> bool {
+    let state = app.state::<AppState>();
+    for left in (1..=seconds).rev() {
+        emit(app, RecStatus {
+            state: "countdown",
+            kind,
+            label: left.to_string(),
+            path: None,
+            max_seconds: u32::from(seconds),
+        });
+        for _ in 0..20 {
+            if state.rec_stop.load(Ordering::SeqCst) || state.rec_cancel.load(Ordering::SeqCst) {
+                return false;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+    true
+}
+
+/// Delayed screenshot: time to open a menu or hover something first.
+pub fn countdown_for_shot(app: &AppHandle, seconds: u8) -> bool {
+    let state = app.state::<AppState>();
+    if state.rec_busy.swap(true, Ordering::SeqCst) {
+        return false;
+    }
+    state.rec_stop.store(false, Ordering::SeqCst);
+    state.rec_cancel.store(false, Ordering::SeqCst);
+    let monitor = app
+        .cursor_position()
+        .ok()
+        .and_then(|c| app.monitor_from_point(c.x, c.y).ok().flatten())
+        .or_else(|| app.primary_monitor().ok().flatten());
+    if let Some(m) = monitor {
+        let geom = MonitorGeom { position: *m.position(), size: *m.size(), scale: m.scale_factor() };
+        let region = Region { x: 0, y: 0, w: geom.size.width, h: geom.size.height };
+        *state.bar_place.lock().unwrap() = Some(BarPlace { geom, region, outline: false });
+        show_bar(app, geom, region);
+    }
+    let go = count_down(app, "shot", seconds);
+    hide_all(app);
+    state.rec_busy.store(false, Ordering::SeqCst);
+    // Give the bar a moment to leave the screen.
+    std::thread::sleep(Duration::from_millis(120));
+    go
 }
 
 /// Outline windows are created on first use and then only hidden/shown.
@@ -297,27 +413,60 @@ fn launch(app: &AppHandle, kind: Kind, geom: MonitorGeom, region: Region, window
     state.rec_pause.store(false, Ordering::SeqCst);
     let settings = state.settings.lock().unwrap().clone();
 
-    emit(app, RecStatus {
+    let place = BarPlace { geom, region, outline: window.is_none() };
+    *state.bar_place.lock().unwrap() = Some(place);
+    // Scrolling capture starts at once: the area must not be touched anyway.
+    let countdown = if kind == Kind::Scroll { 0 } else { settings.rec_countdown };
+    let recording = RecStatus {
         state: "recording",
         kind: kind.as_str(),
         label: String::new(),
         path: None,
-        max_seconds: if kind == Kind::Gif { u32::from(settings.gif_max_seconds) } else { 0 },
-    });
+        max_seconds: match kind {
+            Kind::Gif => u32::from(settings.gif_max_seconds),
+            Kind::Video => u32::from(settings.video_max_minutes) * 60,
+            Kind::Scroll => 0,
+        },
+    };
+    if countdown == 0 {
+        emit(app, recording.clone());
+    }
     show_bar(app, geom, region);
     // A window recording follows the window, so there is no fixed area to outline.
-    if window.is_none() {
+    if place.outline {
         show_edges(app, geom, region);
     }
+    crate::tray::set_recording(app, true);
+    let bar_mode = if kind == Kind::Scroll { BarMode::Full } else { BarMode::parse(&settings.rec_bar) };
 
     let job = Job { app: app.clone(), geom, region, settings, window };
     std::thread::spawn(move || {
-        // Let the selection overlay finish hiding before the first frame.
-        std::thread::sleep(std::time::Duration::from_millis(350));
-        let result = run(kind, &job);
         let app = job.app.clone();
+        let go = if countdown > 0 {
+            count_down(&app, kind.as_str(), countdown)
+        } else {
+            // Let the selection overlay finish hiding before the first frame.
+            std::thread::sleep(Duration::from_millis(350));
+            true
+        };
+        let result = if go {
+            if countdown > 0 {
+                emit(&app, recording);
+            }
+            if bar_mode != BarMode::Full {
+                set_bar_mode(&app, bar_mode);
+            }
+            run(kind, &job)
+        } else {
+            Ok(None)
+        };
         app.state::<AppState>().rec_busy.store(false, Ordering::SeqCst);
+        crate::tray::set_recording(&app, false);
         hide_frame(&app);
+        if !matches!(result, Ok(None)) {
+            // Saved or failed: the full bar comes back to say so.
+            set_bar_mode(&app, BarMode::Full);
+        }
         match result {
             Ok(Some(Outcome { path, note })) => emit(&app, RecStatus {
                 state: "done",

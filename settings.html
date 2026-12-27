@@ -6,203 +6,286 @@
     <title>Settings</title>
   </head>
   <body>
-    <main class="page">
-      <header class="page__head">
-        <h1 data-app-name>Settings</h1>
-        <span class="muted" id="version"></span>
-      </header>
+    <div class="shell">
+      <nav class="side" aria-label="Settings sections">
+        <div class="side__brand">
+          <img src="/src/assets/app-icon.png" alt="" width="28" height="28" />
+          <span><strong data-app-name></strong><small class="muted" id="version"></small></span>
+        </div>
+        <div id="nav" class="side__nav"></div>
+      </nav>
 
-      <div class="alert" id="hotkey-errors" hidden></div>
-
-      <section class="card">
-        <h2>Hotkeys</h2>
-        <label class="row">
-          <span>Capture area</span>
-          <span class="hotkey">
-            <input id="hotkeyCapture" class="hotkey__input" readonly />
-            <button type="button" class="btn btn--ghost" data-clear="hotkeyCapture" title="Disable">Clear</button>
-          </span>
-        </label>
-        <label class="row">
-          <span>Save full screen instantly</span>
-          <span class="hotkey">
-            <input id="hotkeyInstantSave" class="hotkey__input" readonly />
-            <button type="button" class="btn btn--ghost" data-clear="hotkeyInstantSave" title="Disable">Clear</button>
-          </span>
-        </label>
-        <p class="note">
-          Click a box and press the new key combination. On Windows 11, if Print Screen opens the
-          Snipping Tool instead, turn off <em>Settings → Accessibility → Keyboard → “Use the Print screen
-          key to open screen capture”</em>, then restart this app.
-        </p>
-      </section>
-
-      <section class="card">
-        <h2>Saving</h2>
-        <label class="row">
-          <span>Image format</span>
-          <select id="format">
-            <option value="png">PNG (lossless)</option>
-            <option value="jpg">JPG (smaller)</option>
-          </select>
-        </label>
-        <label class="row" id="quality-row">
-          <span>JPG quality <output id="quality-out"></output></span>
-          <input id="jpegQuality" type="range" min="40" max="100" step="1" />
-        </label>
-        <div class="row row--stack">
-          <span>Screenshots folder</span>
-          <div class="folder">
-            <input id="saveDir" placeholder="" />
-            <button type="button" class="btn" id="browse">Browse…</button>
-            <button type="button" class="btn btn--ghost" id="open-folder">Open</button>
+      <main class="content" id="content">
+        <!-- ------------------------------------------------------- overview -->
+        <section class="pane" data-pane="home" data-title="Overview" data-icon="home">
+          <div class="bento">
+            <article class="card tile tile--capture">
+              <h2>Take a screenshot</h2>
+              <p class="muted">Press the hotkey anywhere, then drag over what you need.</p>
+              <div class="tile__keys" id="home-hotkey"></div>
+              <button type="button" class="btn btn--primary" data-run="capture">Capture area</button>
+            </article>
+            <article class="card tile tile--video" id="home-video">
+              <h2>Record video</h2>
+              <p class="muted" id="home-video-text"></p>
+              <button type="button" class="btn" data-run="video">Screen or window</button>
+            </article>
+            <article class="card tile">
+              <h2>Updates</h2>
+              <p class="muted" id="home-update"></p>
+              <button type="button" class="btn" data-goto="updates">See updates</button>
+            </article>
+            <article class="card tile">
+              <h2>Files</h2>
+              <p class="muted">Everything you save, one click away.</p>
+              <div class="tile__row">
+                <button type="button" class="btn" data-run="screenshots">Screenshots</button>
+                <button type="button" class="btn" data-run="videos">Videos</button>
+              </div>
+            </article>
+            <article class="card tile tile--support">
+              <h2>☕ Support me, if you like</h2>
+              <p class="muted">OurSnip is free. A coffee keeps new features coming.</p>
+              <div data-support></div>
+            </article>
           </div>
-        </div>
-        <label class="check"><input id="askSaveLocation" type="checkbox" /> Ask where to save every time</label>
-        <label class="check"><input id="copyAfterSave" type="checkbox" /> Also copy to clipboard after saving</label>
-      </section>
+        </section>
 
-      <section class="card">
-        <h2>Editor</h2>
-        <label class="row">
-          <span>Default color</span>
-          <input id="defaultColor" type="color" />
-        </label>
-        <label class="row">
-          <span>Default line width</span>
-          <input id="defaultLineWidth" type="number" min="1" max="40" />
-        </label>
-      </section>
-
-      <section class="card" id="card-scroll">
-        <h2>Scrolling capture</h2>
-        <label class="check"><input id="enableScrolling" type="checkbox" /> Show the Scrolling capture button</label>
-        <label class="row">
-          <span>Scroll step <span class="muted">(mouse-wheel notches)</span></span>
-          <input id="scrollStep" type="number" min="1" max="10" />
-        </label>
-        <label class="row">
-          <span>Max wait after each scroll <span class="muted">(ms)</span></span>
-          <input id="scrollDelayMs" type="number" min="100" max="3000" step="50" />
-        </label>
-        <label class="row">
-          <span>Maximum shots</span>
-          <input id="scrollMaxShots" type="number" min="2" max="300" />
-        </label>
-        <p class="note">
-          Select the part of the window that scrolls (a fixed side panel is fine — it is cropped out),
-          click the scroll button and don’t touch the mouse. It moves on as soon as the screen settles.
-          If the result has gaps or stops early, lower the scroll step or raise the wait.
-        </p>
-        <p class="note feature-missing" hidden>This build was made without scrolling capture.</p>
-      </section>
-
-      <section class="card" id="card-gif">
-        <h2>GIF recording</h2>
-        <label class="check"><input id="enableGif" type="checkbox" /> Show the Record GIF button</label>
-        <label class="row">
-          <span>Frames per second</span>
-          <input id="gifFps" type="number" min="1" max="30" />
-        </label>
-        <label class="row">
-          <span>Maximum length <span class="muted">(seconds)</span></span>
-          <input id="gifMaxSeconds" type="number" min="1" max="300" />
-        </label>
-        <label class="check"><input id="gifShowCursor" type="checkbox" /> Show the mouse pointer in recordings</label>
-        <p class="note">
-          Press the capture hotkey again (or Stop on the bar) to finish. Smaller areas and lower FPS give
-          much smaller files.
-        </p>
-        <p class="note feature-missing" hidden>This build was made without GIF recording.</p>
-      </section>
-
-      <section class="card" id="card-video">
-        <h2>Video recording</h2>
-        <label class="check"><input id="enableVideo" type="checkbox" /> Show the Record video button in the editor</label>
-        <label class="row">
-          <span>Resolution</span>
-          <select id="videoResolution"></select>
-        </label>
-        <label class="row">
-          <span>Frames per second</span>
-          <select id="videoFps"></select>
-        </label>
-        <label class="row">
-          <span>Quality</span>
-          <select id="videoQuality"></select>
-        </label>
-        <label class="row">
-          <span>Codec</span>
-          <select id="videoCodec">
-            <option value="h264">H.264 (plays everywhere)</option>
-            <option value="hevc">HEVC / H.265 (about a third smaller)</option>
-          </select>
-        </label>
-        <p class="note" id="video-estimate"></p>
-        <label class="check"><input id="videoSystemAudio" type="checkbox" /> Record system sound</label>
-        <label class="check"><input id="videoMic" type="checkbox" /> Record the microphone</label>
-        <label class="check"><input id="videoShowCursor" type="checkbox" /> Show the mouse pointer</label>
-        <div class="row row--stack">
-          <span>Videos folder</span>
-          <div class="folder">
-            <input id="videoDir" placeholder="" />
-            <button type="button" class="btn" id="browse-video">Browse…</button>
+        <!-- ------------------------------------------------------- hotkeys -->
+        <section class="pane" data-pane="hotkeys" data-title="Hotkeys" data-icon="keyboard">
+          <div class="problems" id="hotkey-errors" hidden></div>
+          <div class="card">
+            <label class="row">
+              <span>Capture area</span>
+              <span class="hotkey">
+                <input id="hotkeyCapture" class="hotkey__input" readonly />
+                <button type="button" class="btn btn--ghost" data-clear="hotkeyCapture">Clear</button>
+              </span>
+            </label>
+            <label class="row">
+              <span>Save full screen instantly</span>
+              <span class="hotkey">
+                <input id="hotkeyInstantSave" class="hotkey__input" readonly />
+                <button type="button" class="btn btn--ghost" data-clear="hotkeyInstantSave">Clear</button>
+              </span>
+            </label>
           </div>
-        </div>
-        <p class="note">
-          Record an area from the editor, or a whole screen or one window from the tray menu
-          (<em>Record video…</em>). A window keeps recording while other windows cover it, but not
-          while it is minimized. HEVC needs a graphics card that supports it; without one, OurSnip
-          switches to H.264 by itself.
-        </p>
-        <p class="note feature-missing" hidden>This build was made without video recording.</p>
-      </section>
+          <p class="note">
+            Click a box and press the new keys. While recording, the capture hotkey stops the recording. If Print
+            Screen opens the Snipping Tool on Windows 11, turn off <em>Settings → Accessibility → Keyboard → “Use the
+            Print screen key to open screen capture”</em> and restart this app.
+          </p>
+        </section>
 
-      <section class="card">
-        <h2>Upload <span class="badge">optional</span></h2>
-        <label class="row row--stack">
-          <span>ImgBB API key — enables Upload &amp; “Search similar”</span>
-          <span class="folder">
-            <input id="imgbbApiKey" type="password" autocomplete="off" spellcheck="false" />
-            <button type="button" class="btn btn--ghost" id="toggle-key">Show</button>
-          </span>
-        </label>
-        <p class="note">
-          Uploaded images are public to anyone with the link. Get a free key at
-          <a href="#" id="imgbb-link">api.imgbb.com</a>.
-        </p>
-      </section>
+        <!-- ---------------------------------------------------- screenshots -->
+        <section class="pane" data-pane="saving" data-title="Screenshots" data-icon="save">
+          <div class="card">
+            <h2>Saving</h2>
+            <label class="row">
+              <span>Image format</span>
+              <select id="format">
+                <option value="png">PNG (lossless)</option>
+                <option value="jpg">JPG (smaller)</option>
+              </select>
+            </label>
+            <label class="row" id="quality-row">
+              <span>JPG quality</span>
+              <input id="jpegQuality" type="range" min="40" max="100" step="1" />
+            </label>
+            <div class="row row--stack">
+              <span>Screenshots folder</span>
+              <div class="folder">
+                <input id="saveDir" aria-label="Screenshots folder" />
+                <button type="button" class="btn" id="browse">Browse…</button>
+                <button type="button" class="btn btn--ghost" id="open-folder">Open</button>
+              </div>
+            </div>
+            <label class="switch"><span>Ask where to save every time</span><input id="askSaveLocation" type="checkbox" /></label>
+            <label class="switch"><span>Also copy to clipboard after saving</span><input id="copyAfterSave" type="checkbox" /></label>
+          </div>
+          <div class="card">
+            <h2>Editor</h2>
+            <label class="row"><span>Default colour</span><input id="defaultColor" type="color" /></label>
+            <label class="row">
+              <span>Default line width</span>
+              <input id="defaultLineWidth" type="range" min="1" max="40" />
+            </label>
+          </div>
+        </section>
 
-      <section class="card" id="card-update">
-        <h2>Updates</h2>
-        <div class="row">
-          <span id="update-text">You have the latest version.</span>
-          <span class="update-actions">
-            <button type="button" class="btn" id="update-check">Check now</button>
-            <button type="button" class="btn btn--primary" id="update-install" hidden>Update now</button>
-          </span>
-        </div>
-        <progress id="update-progress" max="100" value="0" hidden></progress>
-        <pre class="update-notes" id="update-notes" hidden></pre>
-        <label class="check"><input id="autoUpdate" type="checkbox" /> Check for updates automatically</label>
-        <p class="note">Updates come from this app's GitHub Releases page and are signature-checked before installing.</p>
-        <p class="note feature-missing" hidden>This build was made without auto-update.</p>
-      </section>
+        <!-- ------------------------------------------------------ scrolling -->
+        <section class="pane" data-pane="scroll" data-title="Scrolling" data-icon="scroll" id="card-scroll">
+          <p class="note feature-missing" hidden>This build was made without scrolling capture.</p>
+          <div class="card">
+            <label class="switch"><span>Show the scrolling capture button</span><input id="enableScrolling" type="checkbox" /></label>
+            <label class="row">
+              <span>Scroll step<small>Smaller steps overlap more and stitch more safely</small></span>
+              <input id="scrollStep" type="range" min="1" max="10" />
+            </label>
+            <label class="row">
+              <span>Longest wait after each scroll<small>It moves on as soon as the screen settles</small></span>
+              <input id="scrollDelayMs" type="range" min="100" max="3000" step="50" />
+            </label>
+            <label class="row"><span>Maximum shots</span><input id="scrollMaxShots" type="range" min="2" max="300" /></label>
+          </div>
+          <p class="note">
+            Select the part of the window that scrolls and leave the mouse alone. A fixed side panel is fine: it is
+            cropped out. If the result has gaps or stops early, lower the step or raise the wait.
+          </p>
+        </section>
 
-      <section class="card">
-        <h2>General</h2>
-        <label class="check"><input id="autostart" type="checkbox" /> Start automatically when I sign in</label>
-        <p class="note">
-          Settings are kept in <code id="settings-file"></code> (with a backup copy) and survive updates.
-        </p>
-      </section>
+        <!-- ---------------------------------------------------------- video -->
+        <section class="pane" data-pane="video" data-title="Video" data-icon="video" id="card-video">
+          <p class="note feature-missing" hidden>This build was made without video recording.</p>
+          <div class="card">
+            <h2>Picture</h2>
+            <label class="row">
+              <span>Quality<small id="quality-hint"></small></span>
+              <input id="videoQuality" type="range" min="0" max="4" step="1" />
+            </label>
+            <label class="row" id="resolution-row">
+              <span>Resolution<small id="resolution-hint">Smaller than your screen means softer text</small></span>
+              <select id="videoResolution"></select>
+            </label>
+            <label class="row"><span>Frames per second</span><select id="videoFps"></select></label>
+            <label class="row">
+              <span>Codec<small>HEVC needs a graphics card that supports it</small></span>
+              <select id="videoCodec">
+                <option value="h264">H.264 (plays everywhere)</option>
+                <option value="hevc">HEVC (about a third smaller)</option>
+              </select>
+            </label>
+            <p class="estimate"><strong id="video-estimate"></strong> <span class="muted">per hour, at most, on a 1920×1080 screen</span></p>
+          </div>
+          <div class="card">
+            <h2>Sound and pointer</h2>
+            <label class="switch"><span>System sound</span><input id="videoSystemAudio" type="checkbox" /></label>
+            <label class="switch"><span>Microphone</span><input id="videoMic" type="checkbox" /></label>
+            <label class="switch"><span>Mouse pointer</span><input id="videoShowCursor" type="checkbox" /></label>
+          </div>
+          <div class="card">
+            <h2>Files</h2>
+            <label class="row">
+              <span>Stop automatically after<small>The video is saved when the time is up</small></span>
+              <select id="videoMaxMinutes"></select>
+            </label>
+            <div class="row row--stack">
+              <span>Videos folder</span>
+              <div class="folder">
+                <input id="videoDir" aria-label="Videos folder" />
+                <button type="button" class="btn" id="browse-video">Browse…</button>
+              </div>
+            </div>
+            <label class="switch"><span>Show the record video button in the editor</span><input id="enableVideo" type="checkbox" /></label>
+          </div>
+        </section>
 
-      <footer class="page__foot">
+        <!-- ------------------------------------------------------------ gif -->
+        <section class="pane" data-pane="gif" data-title="GIF" data-icon="gif" id="card-gif">
+          <p class="note feature-missing" hidden>This build was made without GIF recording.</p>
+          <div class="card">
+            <label class="switch"><span>Show the record GIF button</span><input id="enableGif" type="checkbox" /></label>
+            <label class="row">
+              <span>Frames per second<small>More frames make bigger files</small></span>
+              <input id="gifFps" type="range" min="1" max="30" />
+            </label>
+            <label class="row"><span>Maximum length</span><input id="gifMaxSeconds" type="range" min="5" max="300" step="5" /></label>
+            <label class="switch"><span>Mouse pointer</span><input id="gifShowCursor" type="checkbox" /></label>
+          </div>
+        </section>
+
+        <!-- -------------------------------------------------------- toolbar -->
+        <section class="pane" data-pane="toolbar" data-title="Recording toolbar" data-icon="pause">
+          <div class="card">
+            <label class="row">
+              <span>Countdown before recording<small>For GIF and video</small></span>
+              <select id="recCountdown">
+                <option value="0">Off</option>
+                <option value="3">3 seconds</option>
+                <option value="5">5 seconds</option>
+                <option value="10">10 seconds</option>
+              </select>
+            </label>
+            <label class="row">
+              <span>While recording<small id="bar-hint"></small></span>
+              <select id="recBar">
+                <option value="full">Show the toolbar</option>
+                <option value="mini">Show only the timer</option>
+                <option value="hidden">Hide everything</option>
+              </select>
+            </label>
+            <label class="switch"><span>Ask before discarding a recording</span><input id="confirmDiscard" type="checkbox" /></label>
+          </div>
+          <p class="note">
+            The toolbar never appears in your recordings. When it is hidden, press the capture hotkey to stop, or
+            left-click the tray icon to stop or bring the toolbar back.
+          </p>
+        </section>
+
+        <!-- --------------------------------------------------------- upload -->
+        <section class="pane" data-pane="upload" data-title="Upload" data-icon="upload">
+          <div class="card">
+            <label class="row row--stack">
+              <span>ImgBB API key<small>Optional. Turns on Upload and Search similar.</small></span>
+              <span class="folder">
+                <input id="imgbbApiKey" type="password" autocomplete="off" spellcheck="false" />
+                <button type="button" class="btn btn--ghost" id="toggle-key">Show</button>
+              </span>
+            </label>
+          </div>
+          <p class="note">
+            Uploaded images are public to anyone with the link. Get a free key at
+            <a href="#" id="imgbb-link">api.imgbb.com</a>.
+          </p>
+        </section>
+
+        <!-- -------------------------------------------------------- updates -->
+        <section class="pane" data-pane="updates" data-title="Updates" data-icon="update" id="card-update">
+          <p class="note feature-missing" hidden>This build was made without auto-update.</p>
+          <div class="card">
+            <div class="row">
+              <span id="update-text">You have the latest version.</span>
+              <span class="update-actions">
+                <button type="button" class="btn" id="update-check">Check now</button>
+                <button type="button" class="btn btn--primary" id="update-install" hidden>Update now</button>
+              </span>
+            </div>
+            <progress id="update-progress" max="100" value="0" hidden></progress>
+            <pre class="update-notes" id="update-notes" hidden></pre>
+            <label class="switch"><span>Check for updates automatically</span><input id="autoUpdate" type="checkbox" /></label>
+          </div>
+          <p class="note">Updates come from this app’s GitHub Releases page and are signature-checked before installing.</p>
+        </section>
+
+        <!-- ---------------------------------------------------------- about -->
+        <section class="pane" data-pane="about" data-title="About and support" data-icon="heart">
+          <div class="card about">
+            <img src="/src/assets/app-icon.png" alt="" width="72" height="72" />
+            <div>
+              <h2>☕ Support me, if you like</h2>
+              <p class="muted">
+                I’m <span data-author></span>, and I build OurSnip in my free time. If it saves you time, you can buy me a
+                coffee or just say hello.
+              </p>
+              <div data-support></div>
+            </div>
+          </div>
+          <div class="card">
+            <label class="switch"><span>Start automatically when I sign in</span><input id="autostart" type="checkbox" /></label>
+          </div>
+          <p class="note">
+            Settings are kept in <code id="settings-file"></code> with a backup copy, and survive updates.
+            <button type="button" class="link" id="repo-link">Source code on GitHub</button>
+          </p>
+        </section>
+      </main>
+
+      <footer class="foot">
         <span class="status" id="status" role="status"></span>
         <button type="button" class="btn btn--ghost" id="reset">Restore defaults</button>
         <button type="button" class="btn btn--primary" id="save">Save</button>
       </footer>
-    </main>
+    </div>
     <script type="module" src="/src/settings/main.ts"></script>
   </body>
 </html>

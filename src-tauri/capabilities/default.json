@@ -6,9 +6,12 @@
     "overlay",
     "settings",
     "recbar",
-    "picker"
+    "picker",
+    "launcher",
+    "alert"
   ],
   "permissions": [
-    "core:default"
+    "core:default",
+    "core:window:allow-start-dragging"
   ]
 }

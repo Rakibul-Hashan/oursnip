@@ -4,8 +4,8 @@
 //! - Windows.Graphics.Capture (via `windows-capture`) delivers frames of a
 //!   monitor or of a single window. A window keeps recording while it is
 //!   covered by other windows (but not while minimized: Windows stops drawing it).
-//! - Each frame is cropped/scaled on the CPU to the chosen output size
-//!   (letterboxed if a window changes shape) into one shared canvas.
+//! - Each frame is copied 1:1 into one shared canvas. It is only resampled when
+//!   a smaller output resolution was chosen (or a window grows mid-recording).
 //! - A clock thread sends the canvas to the encoder at a constant frame rate,
 //!   so a still screen still produces frames and pausing simply stops the clock.
 //! - System sound (WASAPI loopback) and the microphone are mixed to
@@ -27,7 +27,7 @@ use std::{
     path::Path,
     sync::{
         atomic::{AtomicBool, Ordering},
-        Arc, Mutex,
+        Arc, Mutex, OnceLock,
     },
     time::{Duration, Instant},
 };
@@ -46,7 +46,7 @@ use windows_capture::{
     window::Window,
 };
 
-use crate::video_math::{blit_flipped, fit, plan, Converter, Plan, AUDIO_RATE};
+use crate::video_math::{blit_flipped, layout, output_size, plan, resolution_of, Converter, Layout, Plan, AUDIO_RATE};
 
 const HNS_PER_SEC: i64 = 10_000_000; // Media Foundation time unit: 100 ns
 
@@ -55,8 +55,12 @@ const HNS_PER_SEC: i64 = 10_000_000; // Media Foundation time unit: 100 ns
 /// Where the capture thread puts the newest picture (bottom-up BGRA, the
 /// layout Media Foundation expects for raw RGB32 samples).
 struct Shared {
-    width: u32,
-    height: u32,
+    /// Target resolution setting, applied to the size of the first real frame.
+    /// (Window APIs report sizes that include invisible borders, so planning
+    /// from those made every frame of a window slightly resampled and soft.)
+    resolution: String,
+    /// (source size, canvas size), known once the first frame is in.
+    size: OnceLock<((u32, u32), (u32, u32))>,
     canvas: Mutex<Vec<u8>>,
     has_frame: AtomicBool,
     closed: AtomicBool,
@@ -75,7 +79,7 @@ struct Grabber {
     resizer: Resizer,
     unpadded: Vec<u8>,
     scaled: Vec<u8>,
-    last_layout: (u32, u32, u32, u32),
+    last_layout: Layout,
 }
 
 impl GraphicsCaptureApiHandler for Grabber {
@@ -89,7 +93,7 @@ impl GraphicsCaptureApiHandler for Grabber {
             resizer: Resizer::new(),
             unpadded: Vec::new(),
             scaled: Vec::new(),
-            last_layout: (0, 0, 0, 0),
+            last_layout: Layout::default(),
         })
     }
 
@@ -129,32 +133,34 @@ impl Grabber {
         };
 
         let shared = &self.shared;
-        let layout = fit(sw, sh, shared.width, shared.height);
-        let (dw, dh, dx, dy) = layout;
-        let rows: &[u8] = if (dw, dh) == (sw, sh) {
-            src
-        } else {
-            self.scaled.resize(dw as usize * dh as usize * 4, 0);
+        let (_, (cw, ch)) = *shared.size.get_or_init(|| ((sw, sh), output_size(sw, sh, &shared.resolution)));
+        let place = layout(sw, sh, cw, ch);
+        let (rows, stride): (&[u8], u32) = if place.scaled {
+            self.scaled.resize(place.w as usize * place.h as usize * 4, 0);
             let src_img = ImageRef::new(sw, sh, src, PixelType::U8x4).map_err(|e| e.to_string())?;
             let mut dst_img =
-                Image::from_slice_u8(dw, dh, &mut self.scaled, PixelType::U8x4).map_err(|e| e.to_string())?;
+                Image::from_slice_u8(place.w, place.h, &mut self.scaled, PixelType::U8x4).map_err(|e| e.to_string())?;
+            // Lanczos keeps small text readable where bilinear smears it.
             let options = ResizeOptions::new()
-                .resize_alg(ResizeAlg::Convolution(FilterType::Bilinear))
+                .resize_alg(ResizeAlg::Convolution(FilterType::Lanczos3))
                 .use_alpha(false);
             self.resizer.resize(&src_img, &mut dst_img, &options).map_err(|e| e.to_string())?;
-            &self.scaled
+            (&self.scaled, place.w)
+        } else {
+            (src, sw)
         };
 
         let mut canvas = shared.canvas.lock().unwrap();
-        if layout != self.last_layout {
-            // Shape changed (window resized): clear the old letterbox bars.
-            canvas.fill(0);
+        if place != self.last_layout {
+            // First frame, or the window changed shape: start from black.
+            canvas.clear();
+            canvas.resize(cw as usize * ch as usize * 4, 0);
             for px in canvas.chunks_exact_mut(4) {
                 px[3] = 255;
             }
-            self.last_layout = layout;
+            self.last_layout = place;
         }
-        blit_flipped(&mut canvas, shared.width, shared.height, rows, dw, dh, dx, dy);
+        blit_flipped(&mut canvas, cw, ch, rows, stride, place);
         drop(canvas);
         shared.has_frame.store(true, Ordering::SeqCst);
         Ok(())
@@ -395,15 +401,14 @@ pub fn run(job: &Job) -> Result<Option<Outcome>, String> {
     }
     let s = &job.settings;
 
-    let (target, src_w, src_h, title) = match job.window {
+    let (target, title) = match job.window {
         Some(hwnd) => {
             let window = Window::from_raw_hwnd(hwnd as *mut std::ffi::c_void);
             if !window.is_valid() {
                 return Err("That window is no longer open".into());
             }
-            let (w, h) = (window.width().unwrap_or(1280), window.height().unwrap_or(720));
             let title = window.title().unwrap_or_default();
-            (Target::Window(window), w.max(16) as u32, h.max(16) as u32, Some(title))
+            (Target::Window(window), Some(title))
         }
         None => {
             let r = job.region;
@@ -411,12 +416,11 @@ pub fn run(job: &Job) -> Result<Option<Outcome>, String> {
             let monitor = monitor_at(p.x + (job.geom.size.width / 2) as i32, p.y + (job.geom.size.height / 2) as i32)?;
             let full = r.x == 0 && r.y == 0 && r.w == job.geom.size.width && r.h == job.geom.size.height;
             let crop = if full { None } else { Some((r.x, r.y, r.w, r.h)) };
-            (Target::Monitor(monitor, crop), r.w, r.h, None)
+            (Target::Monitor(monitor, crop), None)
         }
     };
 
     let mixer = Mixer::open(s.video_system_audio, s.video_mic);
-    let plan = plan(s, src_w, src_h, !mixer.is_empty());
 
     let dir = s.resolved_video_dir(&job.app);
     fs::create_dir_all(&dir).map_err(|e| format!("Cannot create {}: {e}", dir.display()))?;
@@ -424,13 +428,13 @@ pub fn run(job: &Job) -> Result<Option<Outcome>, String> {
     let part_path = final_path.with_extension("mp4.part");
 
     let shared = Arc::new(Shared {
-        width: plan.width,
-        height: plan.height,
-        canvas: Mutex::new(vec![0; plan.width as usize * plan.height as usize * 4]),
+        resolution: resolution_of(s).to_string(),
+        size: OnceLock::new(),
+        canvas: Mutex::new(Vec::new()),
         has_frame: AtomicBool::new(false),
         closed: AtomicBool::new(false),
     });
-    let control = start_capture(target, shared.clone(), plan.fps, s.video_show_cursor)?;
+    let control = start_capture(target, shared.clone(), u32::from(s.video_fps), s.video_show_cursor)?;
 
     // Wait for the first picture so the video does not start with black frames.
     let waited = Instant::now();
@@ -448,6 +452,10 @@ pub fn run(job: &Job) -> Result<Option<Outcome>, String> {
         }
         std::thread::sleep(Duration::from_millis(15));
     }
+
+    let ((src_w, src_h), _) = *shared.size.get().ok_or("No picture size")?;
+    let plan = plan(s, src_w, src_h, !mixer.is_empty());
+    mixer.clear(); // sound from before the first picture
 
     // HEVC needs an encoder for it (most GPUs have one); otherwise use H.264.
     let mut hevc = plan.hevc;
@@ -481,6 +489,7 @@ pub fn run(job: &Job) -> Result<Option<Outcome>, String> {
     let mut audio_sent: u64 = 0; // stereo frames
     let mut pcm = Vec::new();
     let mut failure: Option<String> = None;
+    let max_len = (s.video_max_minutes > 0).then(|| Duration::from_secs(u64::from(s.video_max_minutes) * 60));
 
     while !job.should_stop() && !shared.closed.load(Ordering::SeqCst) {
         if job.paused() {
@@ -498,6 +507,9 @@ pub fn run(job: &Job) -> Result<Option<Outcome>, String> {
         }
 
         let recorded = started.elapsed().saturating_sub(paused_total);
+        if max_len.is_some_and(|m| recorded >= m) {
+            break; // auto-stop timer
+        }
         let index = (recorded.as_secs_f64() * f64::from(plan.fps)).floor() as i64;
         if index <= last_index {
             let next = Duration::from_secs_f64((last_index + 1) as f64 / f64::from(plan.fps));

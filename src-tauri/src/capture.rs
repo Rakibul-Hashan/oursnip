@@ -70,6 +70,11 @@ pub fn place_overlay(window: &tauri::WebviewWindow, geom: MonitorGeom) {
 
 /// Hotkey / tray entry point: grab the screen and open the selection overlay.
 pub fn start_area_capture(app: &AppHandle) {
+    start_with_intent(app, None);
+}
+
+/// Same, but run `intent` ("gif", "video", "scroll") as soon as an area is selected.
+pub fn start_with_intent(app: &AppHandle, intent: Option<String>) {
     let state = app.state::<AppState>();
     // While recording, the capture hotkey means "stop recording".
     if state.rec_busy.load(Ordering::SeqCst) {
@@ -84,6 +89,7 @@ pub fn start_area_capture(app: &AppHandle) {
         return;
     }
 
+    *state.intent.lock().unwrap() = intent;
     let target = match capture_monitor_under_cursor(app) {
         Ok(t) => t,
         Err(err) => {

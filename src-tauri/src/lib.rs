@@ -7,6 +7,7 @@ mod commands;
 mod gif_rec;
 mod hotkeys;
 mod output;
+mod panels;
 mod record;
 #[cfg(feature = "scrolling-capture")]
 mod scroll_cap;
@@ -55,6 +56,8 @@ pub fn run() {
         ))
         .manage(AppState::default())
         .manage(updater::UpdateState::default())
+        .manage(panels::PanelState::default())
+        .manage(tray::TrayState::default())
         .setup(|app| {
             let handle = app.handle();
             let first_run = handle
@@ -95,6 +98,12 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            // The launcher behaves like a menu: clicking elsewhere closes it.
+            if let WindowEvent::Focused(false) = event {
+                if window.label() == panels::LAUNCHER {
+                    panels::hide_launcher(window.app_handle());
+                }
+            }
             if let WindowEvent::CloseRequested { api, .. } = event {
                 // The picker is rarely used: let it close and free its memory.
                 if window.label() == PICKER {
@@ -105,9 +114,9 @@ pub fn run() {
                 if window.label() == OVERLAY {
                     let _ = window.emit("capture:cancel", ());
                 } else if window.label() == record::RECBAR || record::is_edge(window.label()) {
-                    // Alt+F4 on the bar = cancel the recording.
-                    record::request_cancel(window.app_handle());
-                    record::hide_all(window.app_handle());
+                    // Alt+F4 on the bar = ✕ (off the UI thread: it may open the alert).
+                    let app = window.app_handle().clone();
+                    std::thread::spawn(move || panels::request_discard(&app));
                 } else {
                     let _ = window.hide();
                 }
@@ -125,6 +134,7 @@ pub fn run() {
             commands::save_settings,
             commands::pick_folder,
             commands::open_save_folder,
+            commands::open_video_folder,
             commands::open_settings,
             commands::overlay_config,
             commands::start_gif,
@@ -137,6 +147,11 @@ pub fn run() {
             commands::stop_recording,
             commands::toggle_pause,
             commands::cancel_recording,
+            commands::set_bar_mode,
+            panels::launcher_run,
+            panels::close_launcher,
+            panels::alert_kind,
+            panels::alert_answer,
             commands::close_recbar,
             commands::rec_status,
             commands::open_result,

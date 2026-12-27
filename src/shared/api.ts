@@ -30,12 +30,16 @@ export type Settings = {
   enableVideo: boolean;
   videoResolution: "source" | "2160" | "1440" | "1080" | "720" | "480";
   videoFps: number;
-  videoQuality: "tiny" | "small" | "balanced" | "high";
+  videoQuality: "tiny" | "small" | "balanced" | "high" | "original";
   videoCodec: "h264" | "hevc";
   videoSystemAudio: boolean;
   videoMic: boolean;
   videoShowCursor: boolean;
   videoDir: string;
+  videoMaxMinutes: number;
+  recCountdown: number;
+  recBar: "full" | "mini" | "hidden";
+  confirmDiscard: boolean;
 };
 
 /** Optional modules compiled into this build (Cargo features). */
@@ -54,13 +58,14 @@ export type UpdateStatus = {
   message: string | null;
 };
 
-export type OverlayConfig = { settings: Settings; features: Features };
+/** `intent`: action to run right after the first selection (chosen in the launcher). */
+export type OverlayConfig = { settings: Settings; features: Features; intent: "gif" | "video" | "scroll" | null };
 
 export type Region = { x: number; y: number; w: number; h: number };
 
 export type RecStatus = {
-  state: "recording" | "paused" | "processing" | "done" | "error";
-  kind: "gif" | "scroll" | "video" | "";
+  state: "countdown" | "recording" | "paused" | "processing" | "done" | "error";
+  kind: "gif" | "scroll" | "video" | "shot" | "";
   label: string;
   path: string | null;
   maxSeconds: number;
@@ -108,6 +113,10 @@ export const DEFAULT_SETTINGS: Settings = {
   videoMic: false,
   videoShowCursor: true,
   videoDir: "",
+  videoMaxMinutes: 0,
+  recCountdown: 3,
+  recBar: "full",
+  confirmDiscard: true,
 };
 
 const MOCK_FEATURES: Features = { gif: true, scrolling: true, video: true, autoUpdate: true };
@@ -152,7 +161,7 @@ const mockInvoke = async (cmd: string, args?: unknown): Promise<unknown> => {
     case "get_capture":
       return mockScreenshot();
     case "overlay_config":
-      return { settings: mockState.settings, features: MOCK_FEATURES } satisfies OverlayConfig;
+      return { settings: mockState.settings, features: MOCK_FEATURES, intent: null } satisfies OverlayConfig;
     case "get_settings":
       return {
         settings: mockState.settings,
@@ -161,7 +170,7 @@ const mockInvoke = async (cmd: string, args?: unknown): Promise<unknown> => {
         resolvedVideoDir: "C:\\Users\\you\\Videos\\OurSnip",
         settingsFile: "C:\\Users\\you\\AppData\\Roaming\\app.oursnip.desktop\\settings.json",
         hotkeyErrors: [],
-        version: "0.1.0-dev",
+        version: "0.5.0",
       } satisfies SettingsPayload;
     case "save_settings":
       mockState.settings = (args as { settings: Settings }).settings;
@@ -187,9 +196,9 @@ const mockInvoke = async (cmd: string, args?: unknown): Promise<unknown> => {
     case "check_update":
       return {
         state: "available",
-        current: "0.3.0-dev",
-        version: "0.4.0",
-        notes: "Scrolling capture improvements\nNew step-number tool",
+        current: "0.5.0",
+        version: "0.5.1",
+        notes: "Faster scrolling capture\nBug fixes",
         progress: null,
         message: null,
       } satisfies UpdateStatus;

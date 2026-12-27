@@ -89,7 +89,7 @@ export class Actions {
           break;
       }
     } catch (e) {
-      this.editor.toast(`⚠ ${errorText(e)}`, 4000);
+      this.editor.toast(errorText(e), 4000);
     } finally {
       this.editor.setBusy(false);
     }

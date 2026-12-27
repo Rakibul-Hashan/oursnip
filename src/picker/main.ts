@@ -1,9 +1,9 @@
 import "../shared/theme.css";
-import "../settings/settings.css";
-import "./picker.css";
 import { invoke, listen, type Settings, type SettingsPayload, type VideoSources } from "../shared/api";
 import { APP_NAME } from "../shared/brand";
-import { FPS_CHOICES, formatSize, mbPerHour, outputSize, QUALITIES, RESOLUTIONS } from "../shared/video";
+import { attachEdgeFade, attachLevel, syncLevel } from "../shared/ui";
+import { effectiveResolution, FPS_CHOICES, formatSize, mbPerHour, outputSize, QUALITIES, RESOLUTIONS } from "../shared/video";
+import "./picker.css";
 
 const $ = <T extends HTMLElement>(id: string): T => {
   const node = document.getElementById(id);
@@ -21,11 +21,13 @@ const startBtn = $<HTMLButtonElement>("start");
 const f = {
   videoResolution: $<HTMLSelectElement>("videoResolution"),
   videoFps: $<HTMLSelectElement>("videoFps"),
-  videoQuality: $<HTMLSelectElement>("videoQuality"),
+  /** Slider: index into QUALITIES. */
+  videoQuality: $<HTMLInputElement>("videoQuality"),
   videoCodec: $<HTMLSelectElement>("videoCodec"),
   videoSystemAudio: $<HTMLInputElement>("videoSystemAudio"),
   videoMic: $<HTMLInputElement>("videoMic"),
   videoShowCursor: $<HTMLInputElement>("videoShowCursor"),
+  recBar: $<HTMLSelectElement>("recBar"),
 };
 
 let settings: Settings | null = null;
@@ -37,18 +39,26 @@ const addOptions = (select: HTMLSelectElement, items: { value: string; label: st
 };
 addOptions(f.videoResolution, RESOLUTIONS);
 addOptions(f.videoFps, FPS_CHOICES.map((n) => ({ value: String(n), label: `${n} fps` })));
-addOptions(f.videoQuality, QUALITIES);
+const qualityAt = (index: number): (typeof QUALITIES)[number] => QUALITIES[index] ?? QUALITIES[2]!;
+attachLevel(f.videoQuality, {
+  segments: 10,
+  format: (v) => qualityAt(v).label,
+  thresholds: { warn: 2, crit: 3.2 },
+});
+attachEdgeFade($("scroll"));
+const refreshWindowsFade = attachEdgeFade(windowsBox, 20);
 
 const current = (): Settings | null =>
   settings && {
     ...settings,
     videoResolution: f.videoResolution.value as Settings["videoResolution"],
     videoFps: Number(f.videoFps.value),
-    videoQuality: f.videoQuality.value as Settings["videoQuality"],
+    videoQuality: qualityAt(Number(f.videoQuality.value)).value,
     videoCodec: f.videoCodec.value === "hevc" ? "hevc" : "h264",
     videoSystemAudio: f.videoSystemAudio.checked,
     videoMic: f.videoMic.checked,
     videoShowCursor: f.videoShowCursor.checked,
+    recBar: f.recBar.value as Settings["recBar"],
   };
 
 /** Size of what will be recorded, for the estimate (windows: assume a 1080p screen). */
@@ -62,10 +72,14 @@ const updateSummary = (): void => {
   const s = current();
   startBtn.disabled = !choice || !s;
   if (!s) return;
+  const original = s.videoQuality === "original";
+  f.videoResolution.disabled = original;
+  $("resolution-row").classList.toggle("is-off", original);
+  $("quality-hint").textContent = qualityAt(Number(f.videoQuality.value)).hint;
   const [sw, sh] = sourceSize();
-  const [w, h] = outputSize(sw, sh, s.videoResolution);
+  const [w, h] = outputSize(sw, sh, effectiveResolution(s));
   const what = choice ? (choice.kind === "monitor" ? `${w}×${h}` : `up to ${w}×${h}`) : "Pick a screen or window";
-  status.textContent = `${what} · about ${formatSize(mbPerHour(s, sw, sh))} per hour`;
+  status.textContent = `${what}, about ${formatSize(mbPerHour(s, sw, sh))} per hour`;
 };
 
 const select = (next: Choice, button: HTMLButtonElement): void => {
@@ -125,6 +139,7 @@ const renderWindows = (): void => {
     }),
   );
   $("no-windows").hidden = list.length > 0;
+  refreshWindowsFade();
 };
 
 const load = async (): Promise<void> => {
@@ -146,7 +161,7 @@ const start = async (): Promise<void> => {
     if (choice.kind === "monitor") await invoke("start_video_monitor", { index: choice.index });
     else await invoke("start_video_window", { id: choice.id });
   } catch (e) {
-    status.textContent = `⚠ ${String(e)}`;
+    status.textContent = String(e);
     startBtn.disabled = false;
   }
 };
@@ -154,7 +169,7 @@ const start = async (): Promise<void> => {
 // ------------------------------------------------------------------ wiring --
 document.title = `${APP_NAME} · Record video`;
 filter.addEventListener("input", renderWindows);
-for (const input of Object.values(f)) input.addEventListener("change", updateSummary);
+for (const input of Object.values(f)) input.addEventListener("input", updateSummary);
 startBtn.addEventListener("click", () => void start());
 $("refresh").addEventListener("click", () => void load());
 document.addEventListener("keydown", (e) => {
@@ -168,11 +183,13 @@ invoke<SettingsPayload>("get_settings")
     const s = p.settings;
     f.videoResolution.value = s.videoResolution;
     f.videoFps.value = String(s.videoFps);
-    f.videoQuality.value = s.videoQuality;
+    f.videoQuality.value = String(Math.max(0, QUALITIES.findIndex((q) => q.value === s.videoQuality)));
+    syncLevel(f.videoQuality);
     f.videoCodec.value = s.videoCodec;
     f.videoSystemAudio.checked = s.videoSystemAudio;
     f.videoMic.checked = s.videoMic;
     f.videoShowCursor.checked = s.videoShowCursor;
+    f.recBar.value = s.recBar;
     updateSummary();
   })
   .catch((e) => (status.textContent = String(e)));

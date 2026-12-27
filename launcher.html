@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Quick access</title>
+  </head>
+  <body>
+    <main class="panel">
+      <header class="panel__head">
+        <img src="/src/assets/app-icon.png" alt="" width="24" height="24" />
+        <h1 id="name"></h1>
+        <button type="button" class="btn btn--ghost icon-btn" id="quit" title="Quit" aria-label="Quit"></button>
+      </header>
+
+      <div class="live" id="live" hidden>
+        <span class="live__dot" aria-hidden="true"></span>
+        <span class="live__text">Recording</span>
+        <button type="button" class="btn" id="live-show">Show toolbar</button>
+        <button type="button" class="btn btn--primary" id="live-stop">Stop</button>
+      </div>
+
+      <div class="tiles" id="tiles"></div>
+
+      <div class="delay" id="delay-row">
+        <span id="delay-label">Capture timer</span>
+        <div class="segments" id="delay" role="radiogroup" aria-labelledby="delay-label"></div>
+      </div>
+
+      <footer id="support"></footer>
+    </main>
+    <script type="module" src="/src/launcher/main.ts"></script>
+  </body>
+</html>

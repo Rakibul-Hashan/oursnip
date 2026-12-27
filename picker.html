@@ -6,59 +6,63 @@
     <title>Record video</title>
   </head>
   <body>
-    <main class="page picker">
-      <header class="page__head">
-        <h1>Record video</h1>
-        <button type="button" class="btn btn--ghost" id="refresh" title="Look for new windows">Refresh</button>
-      </header>
+    <div class="shell">
+      <main class="scroll" id="scroll">
+        <header class="head">
+          <h1>Record video</h1>
+          <button type="button" class="btn btn--ghost" id="refresh" title="Look for new windows">Refresh</button>
+        </header>
+        <div class="stack">
+          <section class="card">
+            <h2>Screen</h2>
+            <div class="sources sources--screens" id="screens" role="listbox" aria-label="Screens"></div>
+          </section>
 
-      <section class="card">
-        <h2>Screen</h2>
-        <div class="sources sources--screens" id="screens" role="listbox" aria-label="Screens"></div>
-      </section>
+          <section class="card">
+            <h2>Or one window</h2>
+            <input class="filter" id="filter" type="search" placeholder="Filter by name or app" aria-label="Filter windows" />
+            <div class="sources sources--windows" id="windows" role="listbox" aria-label="Windows"></div>
+            <p class="note" id="no-windows" hidden>No windows match.</p>
+            <p class="note">
+              A window keeps recording while you work in others. Don’t minimize it: Windows stops drawing minimized
+              windows. Set its size before you start for the sharpest picture.
+            </p>
+          </section>
 
-      <section class="card">
-        <h2>Window</h2>
-        <input class="filter" id="filter" type="search" placeholder="Filter by name or app" aria-label="Filter windows" />
-        <div class="sources" id="windows" role="listbox" aria-label="Windows"></div>
-        <p class="note" id="no-windows" hidden>No windows match.</p>
-        <p class="note">
-          A window keeps recording while you work in other windows. Don’t minimize it: Windows stops
-          drawing minimized windows, so nothing new would be recorded.
-        </p>
-      </section>
-
-      <section class="card">
-        <h2>Output</h2>
-        <label class="row">
-          <span>Resolution</span>
-          <select id="videoResolution"></select>
-        </label>
-        <label class="row">
-          <span>Frames per second</span>
-          <select id="videoFps"></select>
-        </label>
-        <label class="row">
-          <span>Quality</span>
-          <select id="videoQuality"></select>
-        </label>
-        <label class="row">
-          <span>Codec</span>
-          <select id="videoCodec">
-            <option value="h264">H.264 (plays everywhere)</option>
-            <option value="hevc">HEVC (smaller files)</option>
-          </select>
-        </label>
-        <label class="check"><input id="videoSystemAudio" type="checkbox" /> System sound</label>
-        <label class="check"><input id="videoMic" type="checkbox" /> Microphone</label>
-        <label class="check"><input id="videoShowCursor" type="checkbox" /> Mouse pointer</label>
-      </section>
-
-      <footer class="page__foot">
+          <section class="card">
+            <h2>Output</h2>
+            <label class="row">
+              <span>Quality<small id="quality-hint"></small></span>
+              <input id="videoQuality" type="range" min="0" max="4" step="1" />
+            </label>
+            <label class="row" id="resolution-row"><span>Resolution</span><select id="videoResolution"></select></label>
+            <label class="row"><span>Frames per second</span><select id="videoFps"></select></label>
+            <label class="row">
+              <span>Codec</span>
+              <select id="videoCodec">
+                <option value="h264">H.264 (plays everywhere)</option>
+                <option value="hevc">HEVC (smaller files)</option>
+              </select>
+            </label>
+            <label class="switch"><span>System sound</span><input id="videoSystemAudio" type="checkbox" /></label>
+            <label class="switch"><span>Microphone</span><input id="videoMic" type="checkbox" /></label>
+            <label class="switch"><span>Mouse pointer</span><input id="videoShowCursor" type="checkbox" /></label>
+            <label class="row">
+              <span>While recording</span>
+              <select id="recBar">
+                <option value="full">Show the toolbar</option>
+                <option value="mini">Show only the timer</option>
+                <option value="hidden">Hide everything</option>
+              </select>
+            </label>
+          </section>
+        </div>
+      </main>
+      <footer class="foot">
         <span class="status" id="status" role="status"></span>
         <button type="button" class="btn btn--primary" id="start" disabled>Start recording</button>
       </footer>
-    </main>
+    </div>
     <script type="module" src="/src/picker/main.ts"></script>
   </body>
 </html>

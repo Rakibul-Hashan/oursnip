@@ -42,7 +42,8 @@ Press a key, select an area, mark it up, and share it in seconds.
 - **Full-screen save.** <kbd>Shift</kbd>+<kbd>PrtSc</kbd> saves the whole screen straight to your folder, with no editor.
 - **Scrolling capture.** OurSnip scrolls any window that responds to the mouse wheel (File Explorer, browsers, editors, chat apps) and stitches one tall image.
 - **GIF recording.** Record any area to GIF. Pause, resume, stop, or cancel from a small bar.
-- **Video recording (MP4).** Record an area, a whole screen, or one window, with system sound and microphone. Choose the resolution (480p up to 4K), frame rate and quality; H.264 or HEVC through Windows' built-in encoders, so nothing heavy is bundled. A recorded window keeps recording while other windows cover it.
+- **Video recording (MP4).** Record an area, a whole screen, or one window, with system sound and microphone. Choose the resolution (480p up to 4K), frame rate and quality, including **Original**, which keeps every pixel of the screen; H.264 or HEVC through Windows' built-in encoders, so nothing heavy is bundled. A recorded window keeps recording while other windows cover it.
+- **Timers.** Countdown before a recording, delayed screenshots, and automatic stop.
 - **Automatic updates.** New versions arrive from GitHub Releases, are signature-checked, and install from inside the app.
 - **Small and light.** Built with Tauri and Rust, with no bundled browser engine. The installer is about 1.5 MB.
 - **Modular.** Hide features you don't use in Settings, or leave them out of the build entirely.
@@ -51,7 +52,7 @@ Press a key, select an area, mark it up, and share it in seconds.
 
 1. Download the latest installer, **`OurSnip-Setup-x64.exe`**, from [Releases](https://github.com/Rakibul-Hashan/oursnip/releases/latest) or from [oursnip.vercel.app](https://oursnip.vercel.app).
 2. Run it. If Windows SmartScreen shows *"Windows protected your PC"*, click **More info → Run anyway**. This appears because the installer is not code-signed yet. It does not mean the file is harmful.
-3. OurSnip starts in the system tray, next to the clock. Press <kbd>PrtSc</kbd> to take your first screenshot.
+3. OurSnip starts in the system tray, next to the clock (left-click it for all capture modes). Press <kbd>PrtSc</kbd> to take your first screenshot.
 
 **Requirements:** Windows 10 or 11 (64-bit). WebView2 is used, and it is already included in Windows 10 and 11.
 
@@ -99,19 +100,30 @@ After selecting an area, two extra buttons appear on the left of the bottom tool
 
 The red outline sits *outside* the recorded area, so clicks and scrolling reach the app underneath. On Windows 10 version 2004 and later, the outline and the bar never appear in your captures.
 
+### Recording toolbar
+- **Pause / Resume**, **Stop** and **Discard** (asks first; you can switch the question off).
+- **Shrink** leaves only the timer on screen. Click it to get the toolbar back.
+- **Hide** removes everything from the screen while the recording goes on. Stop with your capture hotkey, or left-click the tray icon to stop or bring the toolbar back.
+- Settings → *Recording toolbar* sets the countdown and what is shown when a recording starts.
+
 ### Video recording
 - **An area:** select it in the editor and click the video-camera button.
-- **A whole screen or one window:** right-click the tray icon → **Record video…**, pick a screen or window, then **Start recording**.
+- **A whole screen or one window:** left-click the tray icon → **Window** (or right-click → **Record video…**), pick a screen or window, then **Start recording**.
 - Stop with **Stop** on the bar or by pressing your capture hotkey again. Videos are saved to `Videos\OurSnip` unless you choose another folder.
 - A window keeps recording while you work in other windows, but not while it is minimized (Windows stops drawing minimized windows).
+- For the sharpest picture choose **Original**: the video has exactly the size of what you record. Any resolution below your screen's makes small text softer. Set a window to its final size before you start.
 - File size depends on the quality preset; Settings and the picker show an estimate per hour. With sound, the audio alone is at least 96 kbit/s (about 43 MB per hour), because that is the lowest rate the Windows AAC encoder accepts.
 
 ## Settings
 
-Open Settings from the tray icon (right-click → **Settings**).
+<p align="center">
+  <img src="docs/screenshots/launcher.png" alt="The quick-access panel with nine tiles for capture modes, folders and Settings, a capture timer and support links" width="300">
+</p>
+
+Left-click the tray icon for the quick-access panel: every capture mode, a capture timer, your folders and **Settings**. Right-click it for a plain menu.
 
 <p align="center">
-  <img src="docs/screenshots/settings.png" alt="The OurSnip Settings window with Hotkeys, Saving, Editor, Scrolling capture, GIF recording, Upload, Updates and General sections" width="380">
+  <img src="docs/screenshots/settings.png" alt="The OurSnip Settings window with Hotkeys, Saving, Editor, Scrolling capture, GIF recording, Upload, Updates and General sections" width="820">
 </p>
 
 | Section | What you can change |
@@ -124,7 +136,8 @@ Open Settings from the tray icon (right-click → **Settings**).
 | Video recording | Show/hide the button, resolution, frames per second, quality, codec, system sound, microphone, pointer, videos folder |
 | Upload | Your free [ImgBB API key](https://api.imgbb.com/), which enables Upload and Search similar |
 | Updates | Check now, install updates, automatic checks on or off |
-| General | Start with Windows |
+| Recording toolbar | Countdown, full / timer only / hidden, ask before discarding |
+| About and support | Start with Windows, links to the author |
 
 Settings are stored in `%APPDATA%\app.oursnip.desktop\settings.json`, together with a backup copy. They are kept across updates.
 
@@ -248,7 +261,9 @@ index.html, settings.html       Capture editor and Settings window
 recbar.html, recframe.html      Recording bar and recording outline
 src/overlay/                    Editor: selection, tools, toolbars, shapes, actions
 src/settings/                   Settings UI and hotkey recorder
-src/recbar/                     Recording bar logic
+src/recbar/                     Recording toolbar (dock)
+src/launcher/, src/alert/       Quick-access panel and alert dialog
+src/picker/                     Screen / window picker for video
 src/shared/                     IPC + browser mock, theme, brand
 src-tauri/src/
   lib.rs          App wiring, plugins, window lifecycle
@@ -263,6 +278,7 @@ src-tauri/src/
   stitch.rs       Image stitching (unit-tested)
   updater.rs      GitHub Releases updater    [feature: auto-update]
   tray.rs         Tray icon and menu
+  panels.rs       Quick-access panel and alert windows
   output.rs       PNG/JPG encoding, saving, clipboard
   settings.rs     Settings file with backup and recovery
 website/                        Marketing site (deployed separately on Vercel)
@@ -284,10 +300,10 @@ website/                        Marketing site (deployed separately on Vercel)
 
 See [`docs/LIGHTSHOT_FEATURES.md`](docs/LIGHTSHOT_FEATURES.md) for a feature comparison with Lightshot.
 
----
+## ☕ Support me, if you like
 
-<div align="center">
+OurSnip is free. If it saves you time, you can [buy me a coffee](https://www.buymeacoffee.com/rakibulhashanrabbi) or say hello:
 
-Made by [Rakibul Hashan Rabbi](https://rakibulhashanrabbi.com) · [Report a bug](https://github.com/Rakibul-Hashan/oursnip/issues/new) · [Buy me a coffee](https://buymeacoffee.com/rakibulhashanrabbi)
+[Website](https://rakibulhashanrabbi.com/) | [LinkedIn](https://www.linkedin.com/in/rakibulhashanrabbi/) | [Facebook](https://www.facebook.com/rakibulhashanrabbi/) | [Report a bug](https://github.com/Rakibul-Hashan/oursnip/issues/new)
 
-</div>
+Made by [Rakibul Hashan Rabbi](https://rakibulhashanrabbi.com/).

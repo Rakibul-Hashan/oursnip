@@ -1,49 +1,161 @@
 /*
- * Design tokens. Every color/size in the UI comes from here,
+ * Design tokens. Every colour/size in the UI comes from here,
  * so re-branding later is a one-file change.
+ *
+ * Look: near-black navy panels, 1 px hairlines, one cyan light from above.
+ * The cyan gradient is reserved for the primary action and "on" states.
  */
 :root {
-  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  color-scheme: dark;
+  --font: "Segoe UI Variable Text", "Segoe UI", Inter, system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Segoe UI Variable Display", "Segoe UI", Inter, system-ui, sans-serif;
 
-  /* Overlay / toolbars */
-  --dim: rgba(0, 0, 0, 0.45);
-  --selection-border: #ffffff;
-  --selection-dash: #2b2b2b;
-  --toolbar-bg: #f7f7f8;
-  --toolbar-border: rgba(0, 0, 0, 0.18);
-  --toolbar-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
-  --btn-fg: #2a2b2e;
-  --btn-hover: #e6e7ea;
-  --btn-active-bg: #2a2b2e;
-  --btn-active-fg: #ffffff;
-  --label-bg: rgba(20, 20, 22, 0.82);
-  --label-fg: #ffffff;
-  --accent: #2563eb;
-  --danger: #dc2626;
+  --page-bg: #070d1a;
+  --panel: #0c1526;
+  --raised: #132139;
+  --raised-hover: #1b2d4b;
+  --hairline: rgba(158, 200, 255, 0.11);
+  --hairline-strong: rgba(158, 200, 255, 0.2);
+  --text: #f1f6fc;
+  --muted: #93a5be;
 
-  /* Settings window */
-  --page-bg: #f4f4f5;
-  --card-bg: #ffffff;
-  --card-border: #e4e4e7;
-  --text: #18181b;
-  --muted: #71717a;
-  --input-bg: #ffffff;
-  --input-border: #d4d4d8;
-  --focus-ring: 0 0 0 3px rgba(37, 99, 235, 0.35);
+  --accent: #38bdf8;
+  --accent-grad: linear-gradient(135deg, #0ea5e9, #22d3ee);
+  --on-accent: #04121f;
+  --danger: #ff5a5f;
+  --ok: #34d399;
+  --warn: #fbbf24;
+  --rec: #ff453a;
+  --focus-ring: 0 0 0 2px var(--page-bg), 0 0 0 4px var(--accent);
 
-  --radius-sm: 4px;
-  --radius: 8px;
-  --btn-size: 30px;
+  /* One soft light source at the top of a window. */
+  --top-light: radial-gradient(120% 340px at 50% -120px, rgba(34, 181, 236, 0.26), transparent 72%);
+  /* Brighter run along the top edge of a panel. */
+  --lit-edge: linear-gradient(90deg, transparent, rgba(150, 226, 255, 0.5), transparent);
+
+  /* Overlay */
+  --dim: rgba(3, 8, 18, 0.52);
+  --label-bg: rgba(10, 18, 34, 0.94);
+  --label-fg: #f1f6fc;
+
+  --radius-sm: 7px;
+  --radius: 12px;
+  --radius-lg: 16px;
+  --btn-size: 34px;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --page-bg: #18181b;
-    --card-bg: #232326;
-    --card-border: #34343a;
-    --text: #f4f4f5;
-    --muted: #a1a1aa;
-    --input-bg: #1b1b1e;
-    --input-border: #3f3f46;
+[hidden] {
+  display: none !important;
+}
+
+/* ------------------------------------------------ dock: shelf of icon tiles -- */
+.dock {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px;
+  background: linear-gradient(180deg, #15243f, #0b1425);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(170, 228, 255, 0.18);
+}
+
+.dock__tile {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--btn-size);
+  height: var(--btn-size);
+  padding: 0;
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+  background: linear-gradient(180deg, #1c3052, #14223b);
+  color: #d9e8f8;
+  cursor: pointer;
+  transition: transform 0.14s ease-out, background-color 0.14s ease-out;
+}
+
+.dock__tile:hover:not(:disabled) {
+  background: linear-gradient(180deg, #27426e, #1a2c4c);
+  color: #fff;
+  transform: scale(1.12);
+}
+
+.dock__tile:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.dock__tile:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.dock__tile:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
+.dock__tile.is-active,
+.dock__tile--primary {
+  border-color: transparent;
+  background: var(--accent-grad);
+  color: var(--on-accent);
+}
+
+.dock__tile--primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, #38bdf8, #67e8f9);
+  color: var(--on-accent);
+}
+
+/* Dot under the tile that is "running", like an open app in a dock. */
+.dock__tile.is-active::after {
+  content: "";
+  position: absolute;
+  bottom: -5px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: #a5f3fc;
+}
+
+.dock__tile--danger:hover:not(:disabled) {
+  background: var(--danger);
+  color: #fff;
+}
+
+.dock__sep {
+  flex: none;
+  align-self: stretch;
+  width: 1px;
+  margin: 5px 2px;
+  background: var(--hairline-strong);
+}
+
+/* Red count on a tile's corner. */
+.badge-count {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--rec);
+  color: #fff;
+  font: 600 10.5px/16px var(--font);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dock__tile {
+    transition: none;
+  }
+  .dock__tile:hover:not(:disabled) {
+    transform: none;
   }
 }

@@ -1,0 +1,476 @@
+/* Shared look of the app's own windows (Settings, Record video, launcher, alert). */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--page-bg);
+  color: var(--text);
+  font: 14px/1.5 var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.note {
+  margin-top: 10px;
+  max-width: 68ch;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+.note a,
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.note a:hover,
+.link:hover {
+  text-decoration: underline;
+}
+
+.note code {
+  font-size: 11.5px;
+  word-break: break-all;
+}
+
+/* ------------------------------------------------------------------ panels -- */
+.card {
+  position: relative;
+  padding: 16px 18px;
+  background: var(--panel);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+}
+
+.card h2 {
+  margin-bottom: 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 46px;
+  padding: 7px 0;
+}
+
+.row + .row,
+.row + .switch,
+.switch + .row,
+.switch + .switch {
+  border-top: 1px solid var(--hairline);
+}
+
+.row--stack {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.row small,
+.switch small {
+  display: block;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+
+/* ---------------------------------------------------------------- controls -- */
+input,
+select {
+  font: inherit;
+  color: var(--text);
+}
+
+input:not([type="checkbox"], [type="range"], [type="color"]),
+select {
+  min-height: 34px;
+  padding: 5px 10px;
+  background: var(--raised);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-sm);
+}
+
+input::placeholder {
+  color: var(--muted);
+}
+
+select {
+  max-width: 100%;
+  cursor: pointer;
+}
+
+select option {
+  background: var(--raised);
+}
+
+:is(input, select, button, a, summary):focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+input[type="color"] {
+  width: 52px;
+  height: 32px;
+  padding: 3px;
+  background: var(--raised);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+/* Checkbox drawn as a switch. */
+.switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 46px;
+  padding: 7px 0;
+  cursor: pointer;
+}
+
+.switch input {
+  flex: none;
+  appearance: none;
+  position: relative;
+  width: 38px;
+  height: 22px;
+  margin: 0;
+  border-radius: 11px;
+  background: #2a3b57;
+  cursor: pointer;
+  transition: background-color 0.15s ease-out;
+}
+
+.switch input::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 0.15s ease-out;
+}
+
+.switch input:checked {
+  background: var(--accent-grad);
+}
+
+.switch input:checked::after {
+  transform: translateX(16px);
+}
+
+.btn {
+  min-height: 34px;
+  padding: 5px 14px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-sm);
+  background: var(--raised);
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 0.12s ease-out;
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--raised-hover);
+}
+
+.btn--ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+.btn--ghost:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.btn--primary {
+  border-color: transparent;
+  background: var(--accent-grad);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.btn--primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, #38bdf8, #67e8f9);
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+kbd {
+  display: inline-block;
+  min-width: 22px;
+  padding: 1px 6px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 5px;
+  background: var(--raised);
+  color: var(--text);
+  font: 12px/1.5 var(--font);
+  text-align: center;
+}
+
+/* ------------------------------------------- slider on a segmented level bar -- */
+.level {
+  --n: 12;
+  position: relative;
+  display: grid;
+  align-items: center;
+  width: min(260px, 100%);
+  height: 28px;
+}
+
+.level__bar {
+  grid-area: 1 / 1;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 2px;
+  height: 12px;
+}
+
+.level__bar i {
+  border-radius: 2px;
+  background: #22334f;
+}
+
+.level__bar i[data-on] {
+  background: var(--accent);
+}
+
+.level__bar i[data-on="warn"] {
+  background: var(--warn);
+}
+
+.level__bar i[data-on="crit"] {
+  background: var(--danger);
+}
+
+.level__bar i[data-on="ok"] {
+  background: var(--ok);
+}
+
+.level input[type="range"] {
+  grid-area: 1 / 1;
+  appearance: none;
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  cursor: pointer;
+}
+
+.level input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 10px;
+  height: 24px;
+  border: 0;
+  border-radius: 5px;
+  background: #fff;
+  box-shadow: 0 0 0 3px var(--panel), 0 2px 6px rgba(0, 0, 0, 0.6);
+}
+
+.slider {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  flex: 0 1 350px;
+  min-width: 0;
+}
+
+.slider output {
+  flex: none;
+  min-width: 76px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+/* ----------------------------------------------------- segmented choice row -- */
+.segments {
+  display: flex;
+  padding: 3px;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 9px;
+  background: var(--page-bg);
+}
+
+.segments label {
+  position: relative;
+  cursor: pointer;
+}
+
+.segments input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.segments span {
+  display: block;
+  padding: 3px 12px;
+  border-radius: 6px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.segments input:checked + span {
+  background: var(--raised-hover);
+  color: var(--text);
+}
+
+.segments input:focus-visible + span {
+  box-shadow: var(--focus-ring);
+}
+
+/* -------------------------------------------------------- scroll-edge fade -- */
+.edge-fade {
+  --fade-top: 0px;
+  --fade-bottom: 0px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #2c4164 transparent;
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 var(--fade-top),
+    #000 calc(100% - var(--fade-bottom)),
+    transparent
+  );
+}
+
+/* ------------------------------------------------------------------- alert -- */
+.alert {
+  width: 300px;
+  padding: 20px 18px 18px;
+  color: var(--text);
+  text-align: center;
+}
+
+.alert__icon {
+  position: relative;
+  display: inline-block;
+  width: 60px;
+  height: 60px;
+  margin-bottom: 12px;
+}
+
+.alert__icon img {
+  width: 100%;
+  height: 100%;
+}
+
+.alert__icon svg {
+  position: absolute;
+  right: -7px;
+  bottom: -4px;
+  width: 28px;
+  height: 28px;
+}
+
+.alert__title {
+  font-size: 15px;
+  font-weight: 650;
+  text-wrap: balance;
+}
+
+.alert__text {
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 13px;
+  text-wrap: pretty;
+}
+
+.alert__suppress {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.alert__suppress input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.alert__buttons {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+dialog.alert {
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(180deg, #15243f, #0c1526);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+}
+
+dialog.alert::backdrop {
+  background: rgba(3, 7, 15, 0.66);
+}
+
+/* ----------------------------------------------------------------- support -- */
+.support {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.support button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.support svg {
+  flex: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}

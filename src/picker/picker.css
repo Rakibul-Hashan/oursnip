@@ -1,5 +1,56 @@
-.picker .card h2 {
-  margin-bottom: 8px;
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
+
+.shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--top-light), var(--page-bg);
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 18px 20px 22px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.head h1 {
+  font: 600 22px/1.2 var(--font-display);
+  letter-spacing: -0.015em;
+}
+
+.stack {
+  display: grid;
+  gap: 12px;
+}
+
+.foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px;
+  background: var(--page-bg);
+  border-top: 1px solid var(--hairline);
+}
+
+.status {
+  flex: 1;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.is-off {
+  opacity: 0.5;
 }
 
 .filter {
@@ -11,15 +62,12 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  max-height: 220px;
-  overflow-y: auto;
 }
 
 .sources--screens {
   flex-direction: row;
   flex-wrap: wrap;
   gap: 8px;
-  max-height: none;
 }
 
 .source {
@@ -38,17 +86,21 @@
 }
 
 .source:hover {
-  background: var(--page-bg);
+  background: rgba(158, 200, 255, 0.06);
 }
 
 .source[aria-selected="true"] {
   border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 10%, var(--card-bg));
+  background: rgba(56, 189, 248, 0.13);
 }
 
 .source:focus-visible {
   outline: none;
-  box-shadow: var(--focus-ring);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.sources--windows {
+  max-height: 236px;
 }
 
 .source__text {
@@ -75,7 +127,7 @@
   display: grid;
   place-items: center;
   border-radius: 6px;
-  background: var(--page-bg);
+  background: var(--raised);
   color: var(--muted);
   font-size: 12px;
   font-weight: 600;
@@ -87,7 +139,7 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 6px;
-  border-color: var(--card-border);
+  border-color: var(--hairline-strong);
 }
 
 .screen-shape {

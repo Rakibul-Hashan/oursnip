@@ -52,7 +52,7 @@ pub struct Settings {
     /// "source", "2160", "1440", "1080", "720" or "480" (target height; never upscales).
     pub video_resolution: String,
     pub video_fps: u8,
-    /// "tiny", "small", "balanced" or "high".
+    /// "tiny", "small", "balanced", "high" or "original" (every pixel, very high bit rate).
     pub video_quality: String,
     /// "h264" (plays everywhere) or "hevc" (smaller, needs GPU support).
     pub video_codec: String,
@@ -61,6 +61,16 @@ pub struct Settings {
     pub video_show_cursor: bool,
     /// Empty = <Videos>/OurSnip.
     pub video_dir: String,
+    /// Stop a video by itself after this many minutes (0 = never).
+    pub video_max_minutes: u16,
+
+    // ---- Recording toolbar ----
+    /// Seconds to count down before a GIF or video starts: 0, 3, 5 or 10.
+    pub rec_countdown: u8,
+    /// Toolbar while recording: "full", "mini" or "hidden".
+    pub rec_bar: String,
+    /// Ask before throwing a running recording away.
+    pub confirm_discard: bool,
 }
 
 impl Default for Settings {
@@ -95,6 +105,10 @@ impl Default for Settings {
             video_mic: false,
             video_show_cursor: true,
             video_dir: String::new(),
+            video_max_minutes: 0,
+            rec_countdown: 3,
+            rec_bar: "full".into(),
+            confirm_discard: true,
         }
     }
 }
@@ -118,8 +132,15 @@ impl Settings {
         if ![15, 24, 30, 60].contains(&self.video_fps) {
             self.video_fps = 30;
         }
-        if !["tiny", "small", "balanced", "high"].contains(&self.video_quality.as_str()) {
+        if !["tiny", "small", "balanced", "high", "original"].contains(&self.video_quality.as_str()) {
             self.video_quality = "balanced".into();
+        }
+        self.video_max_minutes = self.video_max_minutes.min(600);
+        if ![0, 3, 5, 10].contains(&self.rec_countdown) {
+            self.rec_countdown = 3;
+        }
+        if !["full", "mini", "hidden"].contains(&self.rec_bar.as_str()) {
+            self.rec_bar = "full".into();
         }
         if self.video_codec != "hevc" {
             self.video_codec = "h264".into();
