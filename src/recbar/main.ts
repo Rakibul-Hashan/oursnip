@@ -2,6 +2,8 @@ import "../shared/theme.css";
 import "./recbar.css";
 import type { InvokeArgs } from "@tauri-apps/api/core";
 import { invoke, isTauri, listen, mockEmit, type RecStatus } from "../shared/api";
+import { DEFAULT_SETTINGS, type Settings, type SettingsPayload } from "../shared/api";
+import { withKey } from "../shared/hotkeys";
 import { ICONS, type IconName } from "../shared/icons";
 
 const bar = document.getElementById("bar")!;
@@ -34,6 +36,13 @@ const tile = (icon: IconName, title: string, onClick: () => void, cls = ""): HTM
   b.addEventListener("click", onClick);
   return b;
 };
+
+/** For the keys in tooltips; refreshed whenever a recording starts. */
+let keys: Settings = DEFAULT_SETTINGS;
+const loadKeys = (): void => {
+  void invoke<SettingsPayload>("get_settings").then((p) => (keys = p.settings));
+};
+loadKeys();
 
 const separator = (): HTMLElement => {
   const s = document.createElement("span");
@@ -85,17 +94,17 @@ const showTime = (s: RecStatus): void => {
 const liveTiles = (paused: boolean): void => {
   actions.replaceChildren(
     paused
-      ? tile("play", "Resume", () => run("toggle_pause"), "is-active")
-      : tile("pause", "Pause (nothing is recorded until you resume)", () => run("toggle_pause")),
-    tile("stop", "Stop and save", () => run("stop_recording"), "tile--rec"),
+      ? tile("play", withKey("Resume", keys.hotkeyPause), () => run("toggle_pause"), "is-active")
+      : tile("pause", withKey("Pause", keys.hotkeyPause), () => run("toggle_pause")),
+    tile("stop", withKey("Stop and save", keys.hotkeyStop), () => run("stop_recording"), "tile--rec"),
     separator(),
     tile("shrink", "Shrink to just the timer", () => setMode("mini")),
     tile(
       "hide",
-      "Hide completely. Recording goes on; press the capture hotkey to stop, or use the tray icon.",
+      withKey("Hide completely. Recording goes on; use the hotkeys or the tray icon", keys.hotkeyToolbar),
       () => setMode("hidden"),
     ),
-    tile("trash", "Discard the recording", () => run("cancel_recording"), "dock__tile--danger"),
+    tile("trash", withKey("Discard the recording", keys.hotkeyDiscard), () => run("cancel_recording")),
   );
 };
 
@@ -110,9 +119,10 @@ const render = (s: RecStatus): void => {
   switch (s.state) {
     case "countdown":
       resetTimer();
+      loadKeys();
       timer.textContent = s.label;
       label.textContent = s.kind === "shot" ? "Screenshot in…" : "Recording starts in…";
-      actions.replaceChildren(tile("close", "Cancel", () => run("cancel_recording"), "dock__tile--danger"));
+      actions.replaceChildren(tile("close", "Cancel", () => run("cancel_recording")));
       break;
     case "recording":
       if (s.kind === "gif" || s.kind === "video") {
@@ -131,7 +141,7 @@ const render = (s: RecStatus): void => {
         label.textContent = s.label ? `Scrolling: ${s.label}` : "Scrolling. Keep the mouse still.";
         actions.replaceChildren(
           tile("stop", "Finish now and save", () => run("stop_recording"), "tile--rec"),
-          tile("trash", "Discard", () => run("cancel_recording"), "dock__tile--danger"),
+          tile("trash", "Discard", () => run("cancel_recording")),
         );
       }
       break;
@@ -158,7 +168,7 @@ const render = (s: RecStatus): void => {
       label.textContent = details ? `${what} saved. ${details}` : `${what} saved`;
       label.title = s.path ?? s.label;
       actions.replaceChildren(
-        tile("open", "Open", () => run("open_result"), "dock__tile--primary"),
+        tile("open", "Open", () => run("open_result"), "is-primary"),
         tile("folder", "Show in folder", () => run("reveal_result")),
         tile("close", "Close", closeNow),
       );

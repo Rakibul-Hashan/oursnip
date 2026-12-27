@@ -162,13 +162,15 @@ pub fn run(job: &Job) -> Result<Option<Outcome>, String> {
         }
 
         let tick = Instant::now();
-        match monitor.capture_region(r.x, r.y, w, h) {
+        // The area can be dragged while recording.
+        let at = job.live_region();
+        match monitor.capture_region(at.x, at.y, w, h) {
             Ok(img) => {
                 let mut px = img.into_raw();
                 if s.gif_show_cursor {
                     if let Ok(c) = job.app.cursor_position() {
-                        let cx = c.x.round() as i32 - origin.x - r.x as i32;
-                        let cy = c.y.round() as i32 - origin.y - r.y as i32;
+                        let cx = c.x.round() as i32 - origin.x - at.x as i32;
+                        let cy = c.y.round() as i32 - origin.y - at.y as i32;
                         draw_cursor(&mut px, w, h, cx, cy, job.geom.scale);
                     }
                 }

@@ -49,9 +49,9 @@ body {
 .size-label {
   display: none;
   padding: 2px 8px;
-  border-radius: var(--radius-sm);
-  background: var(--label-bg);
-  color: var(--label-fg);
+  border-radius: var(--pill);
+  background: var(--shelf-grad);
+  color: var(--text);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   pointer-events: none;
@@ -64,6 +64,10 @@ body {
 
 .toolbar {
   display: none;
+  /* The screenshot is part of this page, so real glass is possible here. */
+  background: radial-gradient(120% 150% at 12% -30%, rgba(140, 226, 255, 0.4), transparent 55%),
+    linear-gradient(165deg, rgba(20, 58, 108, 0.74), rgba(7, 24, 56, 0.8));
+  backdrop-filter: blur(18px) saturate(1.5);
 }
 
 .toolbar--show {
@@ -83,7 +87,7 @@ body {
 /* In the vertical dock the "running" dot sits beside the tile. */
 .toolbar--v .dock__tile.is-active::after {
   bottom: auto;
-  left: -5px;
+  left: -6px;
   top: 50%;
   margin: -2px 0 0;
 }
@@ -99,8 +103,8 @@ body {
 .color-pop {
   display: none;
   padding: 8px;
-  background: #0f1c33;
-  border: 1px solid var(--hairline-strong);
+  background: var(--shelf-grad);
+  border: 1px solid rgba(200, 234, 255, 0.3);
   border-radius: var(--radius);
   box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
 }
@@ -133,8 +137,8 @@ body {
   width: 100%;
   height: 26px;
   padding: 0;
-  border: 1px solid var(--hairline-strong);
-  border-radius: var(--radius-sm);
+  border: 1px solid rgba(200, 234, 255, 0.3);
+  border-radius: var(--pill);
   background: transparent;
   cursor: pointer;
 }
@@ -157,10 +161,10 @@ body {
   top: 24px;
   left: 50%;
   transform: translateX(-50%);
-  padding: 6px 12px;
+  padding: 9px 20px;
   border-radius: 999px;
-  background: var(--label-bg);
-  color: var(--label-fg);
+  background: var(--shelf-grad);
+  color: var(--text);
   font-size: 13px;
   pointer-events: none;
   opacity: 0;
@@ -179,8 +183,8 @@ body {
   max-width: min(560px, 90vw);
   padding: 8px 14px;
   border-radius: var(--radius);
-  background: var(--label-bg);
-  color: var(--label-fg);
+  background: var(--shelf-grad);
+  color: var(--text);
   font-size: 13px;
   opacity: 0;
   pointer-events: none;
@@ -197,7 +201,7 @@ body {
 .link-panel button {
   padding: 3px 10px;
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--pill);
   background: var(--accent-grad);
   color: var(--on-accent);
   font: inherit;
@@ -213,10 +217,10 @@ body {
 .link-panel input {
   width: 100%;
   padding: 4px 6px;
-  border: 1px solid var(--hairline-strong);
-  background: var(--raised);
+  border: 1px solid rgba(200, 234, 255, 0.3);
+  background: var(--well);
   color: var(--text);
-  border-radius: var(--radius-sm);
+  border-radius: var(--pill);
   font: inherit;
   user-select: text;
 }

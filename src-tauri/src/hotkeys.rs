@@ -1,8 +1,57 @@
-//! Global hotkeys (PrintScreen by default, like Lightshot).
+//! Global hotkeys. Every action has one, all can be changed in Settings.
+//! Keys that only make sense while recording are registered only then, so they
+//! never get in the way of other apps.
 
-use crate::{capture, settings::Settings, state::AppState};
-use tauri::{AppHandle, Manager, Runtime};
+use crate::{
+    capture, commands, panels,
+    record::{self, BarMode},
+    settings::Settings,
+    state::AppState,
+    updater,
+};
+use std::sync::atomic::Ordering;
+use tauri::{AppHandle, Manager};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutEvent, ShortcutState};
+
+struct Action {
+    label: &'static str,
+    key: fn(&Settings) -> &str,
+    /// Active only while something is being recorded.
+    recording: bool,
+    run: fn(&AppHandle),
+}
+
+const fn action(label: &'static str, key: fn(&Settings) -> &str, run: fn(&AppHandle)) -> Action {
+    Action { label, key, recording: false, run }
+}
+
+const fn while_recording(label: &'static str, key: fn(&Settings) -> &str, run: fn(&AppHandle)) -> Action {
+    Action { label, key, recording: true, run }
+}
+
+const ACTIONS: &[Action] = &[
+    action("Capture area", |s| &s.hotkey_capture, capture::start_area_capture),
+    action("Save full screen", |s| &s.hotkey_instant_save, capture::instant_save),
+    action("Scrolling capture", |s| &s.hotkey_scroll, |a| capture::start_with_intent(a, Some("scroll".into()))),
+    action("Record video of an area", |s| &s.hotkey_video, |a| {
+        capture::start_with_intent(a, Some("video".into()))
+    }),
+    action("Record a screen or window", |s| &s.hotkey_video_window, commands::show_picker),
+    action("Record GIF", |s| &s.hotkey_gif, |a| capture::start_with_intent(a, Some("gif".into()))),
+    action("Quick-access panel", |s| &s.hotkey_panel, panels::toggle_launcher_from_keyboard),
+    action("Open screenshots folder", |s| &s.hotkey_folder, |a| {
+        let _ = commands::open_save_folder(a.clone());
+    }),
+    while_recording("Pause / resume", |s| &s.hotkey_pause, |a| {
+        record::toggle_pause(a);
+    }),
+    while_recording("Stop and save", |s| &s.hotkey_stop, record::request_stop),
+    while_recording("Show / hide the toolbar", |s| &s.hotkey_toolbar, |a| {
+        let mode = if record::bar_visible(a) { BarMode::Hidden } else { BarMode::Full };
+        record::set_bar_mode(a, mode);
+    }),
+    while_recording("Discard the recording", |s| &s.hotkey_discard, panels::request_discard),
+];
 
 fn parse(accel: &str) -> Option<Shortcut> {
     let accel = accel.trim();
@@ -18,39 +67,63 @@ pub fn handle(app: &AppHandle, shortcut: &Shortcut, event: ShortcutEvent) {
         return;
     }
     let settings = app.state::<AppState>().settings.lock().unwrap().clone();
-    let app = app.clone();
-    if parse(&settings.hotkey_capture).as_ref() == Some(shortcut) {
-        // Capturing takes tens of ms; keep the event loop free.
-        std::thread::spawn(move || capture::start_area_capture(&app));
-    } else if parse(&settings.hotkey_instant_save).as_ref() == Some(shortcut) {
-        std::thread::spawn(move || capture::instant_save(&app));
+    if let Some(a) = ACTIONS.iter().find(|a| parse((a.key)(&settings)).as_ref() == Some(shortcut)) {
+        let app = app.clone();
+        // Capturing takes tens of ms and some actions open windows, which must
+        // not happen on the UI thread.
+        std::thread::spawn(move || (a.run)(&app));
     }
 }
 
 /// (Re)register all hotkeys from settings. Returns readable errors, never panics.
-pub fn apply<R: Runtime>(app: &AppHandle<R>, settings: &Settings) -> Vec<String> {
+pub fn apply(app: &AppHandle, settings: &Settings) -> Vec<String> {
     let gs = app.global_shortcut();
     let _ = gs.unregister_all();
+    let recording = app.state::<AppState>().rec_busy.load(Ordering::SeqCst);
     let mut errors = Vec::new();
+    let mut taken: Vec<(Shortcut, &str)> = Vec::new();
 
-    let wanted = [
-        ("Capture area", settings.hotkey_capture.as_str()),
-        ("Instant full-screen save", settings.hotkey_instant_save.as_str()),
-    ];
-    for (label, accel) in wanted {
+    for a in ACTIONS {
+        let accel = (a.key)(settings);
         if accel.trim().is_empty() {
             continue;
         }
-        match parse(accel) {
-            None => errors.push(format!("{label}: \"{accel}\" is not a valid shortcut")),
-            Some(sc) => {
-                if let Err(e) = gs.register(sc) {
-                    errors.push(format!(
-                        "{label}: could not register \"{accel}\" ({e}). Another app may be using it."
-                    ));
-                }
+        let Some(sc) = parse(accel) else {
+            errors.push(format!("{}: \"{accel}\" is not a valid shortcut", a.label));
+            continue;
+        };
+        if let Some((_, other)) = taken.iter().find(|(t, _)| *t == sc) {
+            errors.push(format!("{}: \"{accel}\" is already used for \"{other}\"", a.label));
+            continue;
+        }
+        taken.push((sc, a.label));
+        match gs.register(sc) {
+            // Registered once to find conflicts early; not needed until recording.
+            Ok(()) if a.recording && !recording => {
+                let _ = gs.unregister(sc);
             }
+            Ok(()) => {}
+            Err(_) => errors.push(format!("{}: another app is using \"{accel}\"", a.label)),
         }
     }
     errors
+}
+
+/// Switch the recording-only keys on or off.
+pub fn set_recording(app: &AppHandle, on: bool) {
+    let settings = app.state::<AppState>().settings.lock().unwrap().clone();
+    let gs = app.global_shortcut();
+    for a in ACTIONS.iter().filter(|a| a.recording) {
+        let Some(sc) = parse((a.key)(&settings)) else { continue };
+        if on == gs.is_registered(sc) {
+            continue;
+        }
+        let result = if on { gs.register(sc) } else { gs.unregister(sc) };
+        if let Err(e) = result {
+            log::warn!("{}: {e}", a.label);
+        }
+    }
+    if !on {
+        updater::refresh_tray(app);
+    }
 }

@@ -78,7 +78,9 @@ pub fn start_with_intent(app: &AppHandle, intent: Option<String>) {
     let state = app.state::<AppState>();
     // While recording, the capture hotkey means "stop recording".
     if state.rec_busy.load(Ordering::SeqCst) {
-        crate::record::request_stop(app);
+        if intent.is_none() {
+            crate::record::request_stop(app);
+        }
         return;
     }
     // Ignore repeated presses while the overlay is already up.

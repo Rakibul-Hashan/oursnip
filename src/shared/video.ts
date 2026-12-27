@@ -46,7 +46,7 @@ export const QUALITIES: { value: Settings["videoQuality"]; label: string; hint: 
   {
     value: "original",
     label: "Original",
-    hint: "Every pixel of the screen, never resized, at a very high bit rate. Large files.",
+    hint: "Every pixel of the screen, never resized, at the best quality the encoder has.",
   },
 ];
 

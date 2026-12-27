@@ -10,12 +10,13 @@
 //!   so a still screen still produces frames and pausing simply stops the clock.
 //! - System sound (WASAPI loopback) and the microphone are mixed to
 //!   48 kHz stereo and sent alongside.
-//! - Encoding uses Windows' own Media Foundation encoders (hardware when the
-//!   GPU has one): H.264, or HEVC for smaller files with fallback to H.264.
+//! - Encoding (crate `oursnip-media`) uses Windows' own Media Foundation encoders
+//!   at constant quality: the graphics card when it has one, else the processor.
+//!   The simpler WinRT transcoder is kept as a last resort.
 
 use crate::{
     output,
-    record::{Job, Outcome},
+    record::{Job, Outcome, Region},
 };
 use fast_image_resize::{
     images::{Image, ImageRef},
@@ -26,7 +27,7 @@ use std::{
     fs,
     path::Path,
     sync::{
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
         Arc, Mutex, OnceLock,
     },
     time::{Duration, Instant},
@@ -46,14 +47,32 @@ use windows_capture::{
     window::Window,
 };
 
-use crate::video_math::{blit_flipped, layout, output_size, plan, resolution_of, Converter, Layout, Plan, AUDIO_RATE};
+use crate::video_math::{
+    blit, flip_rows, layout, output_size, plan, resolution_of, Converter, Layout, Plan, AUDIO_RATE,
+};
+use oursnip_media::{EncoderConfig, Mp4Encoder};
 
 const HNS_PER_SEC: i64 = 10_000_000; // Media Foundation time unit: 100 ns
 
 // ---------------------------------------------------------------- the canvas --
 
-/// Where the capture thread puts the newest picture (bottom-up BGRA, the
-/// layout Media Foundation expects for raw RGB32 samples).
+/// The picture sent to the encoder (top-down BGRA) and what is needed to draw it.
+struct Canvas {
+    px: Vec<u8>,
+    resizer: Resizer,
+    scaled: Vec<u8>,
+    last: Layout,
+}
+
+/// Area recordings keep the last whole screen, so that moving the area gives a
+/// new picture at once, even when nothing on the screen changes.
+#[derive(Default)]
+struct Screen {
+    px: Vec<u8>,
+    w: u32,
+    h: u32,
+}
+
 struct Shared {
     /// Target resolution setting, applied to the size of the first real frame.
     /// (Window APIs report sizes that include invisible borders, so planning
@@ -61,40 +80,108 @@ struct Shared {
     resolution: String,
     /// (source size, canvas size), known once the first frame is in.
     size: OnceLock<((u32, u32), (u32, u32))>,
-    canvas: Mutex<Vec<u8>>,
+    canvas: Mutex<Canvas>,
+    /// Bumped with every new picture; an unchanged one is not converted again.
+    version: AtomicU64,
+    /// Part of the screen to record; None = everything (screen or window).
+    area: Option<Mutex<Region>>,
+    screen: Mutex<Screen>,
     has_frame: AtomicBool,
     closed: AtomicBool,
 }
 
-struct GrabberFlags {
-    shared: Arc<Shared>,
-    /// Part of the monitor to keep (x, y, w, h), or None for the whole item.
-    crop: Option<(u32, u32, u32, u32)>,
+impl Shared {
+    fn new(resolution: &str, area: Option<Region>) -> Self {
+        Self {
+            resolution: resolution.to_string(),
+            size: OnceLock::new(),
+            canvas: Mutex::new(Canvas {
+                px: Vec::new(),
+                resizer: Resizer::new(),
+                scaled: Vec::new(),
+                last: Layout::default(),
+            }),
+            version: AtomicU64::new(0),
+            area: area.map(Mutex::new),
+            screen: Mutex::new(Screen::default()),
+            has_frame: AtomicBool::new(false),
+            closed: AtomicBool::new(false),
+        }
+    }
+
+    /// Draw `src` (`fw`×`fh`, no padding), or just `area` of it, on the canvas.
+    fn compose(&self, src: &[u8], fw: u32, fh: u32, area: Option<Region>) -> Result<(), String> {
+        let (x, y, sw, sh) = match area {
+            Some(r) => {
+                let (x, y) = (r.x.min(fw.saturating_sub(1)), r.y.min(fh.saturating_sub(1)));
+                (x, y, r.w.min(fw - x), r.h.min(fh - y))
+            }
+            None => (0, 0, fw, fh),
+        };
+        if sw == 0 || sh == 0 {
+            return Err("empty frame".into());
+        }
+        let (_, (cw, ch)) = *self.size.get_or_init(|| ((sw, sh), output_size(sw, sh, &self.resolution)));
+        let place = layout(sw, sh, cw, ch);
+
+        let mut guard = self.canvas.lock().unwrap();
+        let c = &mut *guard;
+        if place != c.last {
+            // First frame, or the window changed shape: start from black.
+            c.px.clear();
+            c.px.resize(cw as usize * ch as usize * 4, 0);
+            c.last = place;
+        }
+        if place.scaled {
+            c.scaled.resize(place.w as usize * place.h as usize * 4, 0);
+            let from = ImageRef::new(fw, fh, src, PixelType::U8x4).map_err(|e| e.to_string())?;
+            let mut to =
+                Image::from_slice_u8(place.w, place.h, &mut c.scaled, PixelType::U8x4).map_err(|e| e.to_string())?;
+            // Lanczos keeps small text readable where bilinear smears it.
+            let options = ResizeOptions::new()
+                .resize_alg(ResizeAlg::Convolution(FilterType::Lanczos3))
+                .crop(f64::from(x), f64::from(y), f64::from(sw), f64::from(sh))
+                .use_alpha(false);
+            c.resizer.resize(&from, &mut to, &options).map_err(|e| e.to_string())?;
+            blit(&mut c.px, cw, &c.scaled, place.w, (0, 0), place);
+        } else {
+            blit(&mut c.px, cw, src, fw, (x, y), place);
+        }
+        drop(guard);
+        self.version.fetch_add(1, Ordering::SeqCst);
+        self.has_frame.store(true, Ordering::SeqCst);
+        Ok(())
+    }
+
+    /// Follow the area when the user drags it while recording.
+    fn follow(&self, now: Region) {
+        let Some(area) = &self.area else { return };
+        {
+            let mut r = area.lock().unwrap();
+            if (r.x, r.y) == (now.x, now.y) {
+                return;
+            }
+            (r.x, r.y) = (now.x, now.y);
+        }
+        let screen = self.screen.lock().unwrap();
+        if screen.w > 0 {
+            let _ = self.compose(&screen.px, screen.w, screen.h, Some(now));
+        }
+    }
 }
 
 /// Receives frames from Windows.Graphics.Capture.
 struct Grabber {
     shared: Arc<Shared>,
-    crop: Option<(u32, u32, u32, u32)>,
-    resizer: Resizer,
     unpadded: Vec<u8>,
-    scaled: Vec<u8>,
-    last_layout: Layout,
 }
 
 impl GraphicsCaptureApiHandler for Grabber {
-    type Flags = GrabberFlags;
+    type Flags = Arc<Shared>;
     type Error = String;
 
     fn new(ctx: Context<Self::Flags>) -> Result<Self, Self::Error> {
-        Ok(Self {
-            shared: ctx.flags.shared,
-            crop: ctx.flags.crop,
-            resizer: Resizer::new(),
-            unpadded: Vec::new(),
-            scaled: Vec::new(),
-            last_layout: Layout::default(),
-        })
+        Ok(Self { shared: ctx.flags, unpadded: Vec::new() })
     }
 
     fn on_frame_arrived(&mut self, frame: &mut Frame, _control: InternalCaptureControl) -> Result<(), Self::Error> {
@@ -113,57 +200,22 @@ impl GraphicsCaptureApiHandler for Grabber {
 
 impl Grabber {
     fn take(&mut self, frame: &mut Frame) -> Result<(), String> {
-        let (fw, fh) = (frame.width(), frame.height());
-        let mut buffer = match self.crop {
-            Some((x, y, w, h)) => {
-                let (x1, y1) = ((x + w).min(fw), (y + h).min(fh));
-                frame.buffer_crop(x.min(x1.saturating_sub(1)), y.min(y1.saturating_sub(1)), x1, y1)
-            }
-            None => frame.buffer(),
-        }
-        .map_err(|e| e.to_string())?;
-        let (sw, sh) = (buffer.width(), buffer.height());
-        if sw == 0 || sh == 0 {
-            return Err("empty frame".into());
-        }
+        let mut buffer = frame.buffer().map_err(|e| e.to_string())?;
+        let (w, h) = (buffer.width(), buffer.height());
         let src: &[u8] = if buffer.has_padding() {
             buffer.as_nopadding_buffer(&mut self.unpadded)
         } else {
             buffer.as_raw_buffer()
         };
-
-        let shared = &self.shared;
-        let (_, (cw, ch)) = *shared.size.get_or_init(|| ((sw, sh), output_size(sw, sh, &shared.resolution)));
-        let place = layout(sw, sh, cw, ch);
-        let (rows, stride): (&[u8], u32) = if place.scaled {
-            self.scaled.resize(place.w as usize * place.h as usize * 4, 0);
-            let src_img = ImageRef::new(sw, sh, src, PixelType::U8x4).map_err(|e| e.to_string())?;
-            let mut dst_img =
-                Image::from_slice_u8(place.w, place.h, &mut self.scaled, PixelType::U8x4).map_err(|e| e.to_string())?;
-            // Lanczos keeps small text readable where bilinear smears it.
-            let options = ResizeOptions::new()
-                .resize_alg(ResizeAlg::Convolution(FilterType::Lanczos3))
-                .use_alpha(false);
-            self.resizer.resize(&src_img, &mut dst_img, &options).map_err(|e| e.to_string())?;
-            (&self.scaled, place.w)
-        } else {
-            (src, sw)
+        let Some(area) = &self.shared.area else {
+            return self.shared.compose(src, w, h, None);
         };
-
-        let mut canvas = shared.canvas.lock().unwrap();
-        if place != self.last_layout {
-            // First frame, or the window changed shape: start from black.
-            canvas.clear();
-            canvas.resize(cw as usize * ch as usize * 4, 0);
-            for px in canvas.chunks_exact_mut(4) {
-                px[3] = 255;
-            }
-            self.last_layout = place;
-        }
-        blit_flipped(&mut canvas, cw, ch, rows, stride, place);
-        drop(canvas);
-        shared.has_frame.store(true, Ordering::SeqCst);
-        Ok(())
+        let mut screen = self.shared.screen.lock().unwrap();
+        screen.px.clear();
+        screen.px.extend_from_slice(src);
+        (screen.w, screen.h) = (w, h);
+        let now = *area.lock().unwrap();
+        self.shared.compose(&screen.px, w, h, Some(now))
     }
 }
 
@@ -307,26 +359,101 @@ impl Mixer {
 
 // ------------------------------------------------------------------- encoder --
 
-fn open_encoder(plan: &Plan, hevc: bool, path: &Path) -> Result<VideoEncoder, String> {
-    let video = VideoSettingsBuilder::new(plan.width, plan.height)
-        .sub_type(if hevc { VideoSettingsSubType::HEVC } else { VideoSettingsSubType::H264 })
-        .bitrate(plan.video_bps)
-        .frame_rate(plan.fps);
-    let audio = if plan.audio_bps == 0 {
-        AudioSettingsBuilder::default().disabled(true)
-    } else {
-        AudioSettingsBuilder::default()
-            .bitrate(plan.audio_bps)
-            .sample_rate(AUDIO_RATE)
-            .channel_count(2)
-            .bit_per_sample(16)
-    };
-    VideoEncoder::new(video, audio, ContainerSettingsBuilder::default(), path).map_err(|e| e.to_string())
+enum Encoder {
+    Main(Box<Mp4Encoder>),
+    /// WinRT transcoder: always works, but decides on the quality by itself.
+    Basic(Box<VideoEncoder>, Vec<u8>),
 }
 
-/// The window/monitor to capture, plus the part of it to keep.
+impl Encoder {
+    /// Best first: HEVC (if asked for), H.264, then the basic encoder.
+    /// Also returns whether HEVC had to be given up.
+    fn open(plan: &Plan, path: &Path) -> Result<(Self, bool), String> {
+        let cfg = |hevc| EncoderConfig {
+            width: plan.width,
+            height: plan.height,
+            fps: plan.fps,
+            qp: plan.qp,
+            video_bps: plan.video_bps,
+            audio_bps: plan.audio_bps,
+            hevc,
+        };
+        for hevc in [true, false] {
+            if hevc && !plan.hevc {
+                continue;
+            }
+            match Mp4Encoder::new(path, cfg(hevc)) {
+                Ok(e) => {
+                    log::info!("video encoder: {} (hevc: {hevc})", e.describe());
+                    return Ok((Encoder::Main(Box::new(e)), plan.hevc && !hevc));
+                }
+                Err(e) => log::warn!("encoder (hevc: {hevc}): {e}"),
+            }
+        }
+        Ok((Self::basic(plan, path)?, plan.hevc))
+    }
+
+    fn basic(plan: &Plan, path: &Path) -> Result<Self, String> {
+        let _ = fs::remove_file(path);
+        let video = VideoSettingsBuilder::new(plan.width, plan.height)
+            .sub_type(VideoSettingsSubType::H264)
+            .bitrate(plan.video_bps)
+            .frame_rate(plan.fps);
+        let audio = if plan.audio_bps == 0 {
+            AudioSettingsBuilder::default().disabled(true)
+        } else {
+            AudioSettingsBuilder::default()
+                .bitrate(plan.audio_bps)
+                .sample_rate(AUDIO_RATE)
+                .channel_count(2)
+                .bit_per_sample(16)
+        };
+        VideoEncoder::new(video, audio, ContainerSettingsBuilder::default(), path)
+            .map(|e| Encoder::Basic(Box::new(e), Vec::new()))
+            .map_err(|e| e.to_string())
+    }
+
+    /// Send the canvas as frame number `index`. `changed`: it differs from last time.
+    fn video(&mut self, canvas: &Mutex<Canvas>, changed: bool, index: i64, plan: &Plan) -> Result<(), String> {
+        match self {
+            Encoder::Main(e) => {
+                let guard = changed.then(|| canvas.lock().unwrap());
+                e.video(guard.as_ref().map(|c| c.px.as_slice()), index as u64)
+            }
+            Encoder::Basic(e, flipped) => {
+                if changed {
+                    flip_rows(&canvas.lock().unwrap().px, plan.width, flipped);
+                }
+                e.send_frame_buffer(flipped, index * HNS_PER_SEC / i64::from(plan.fps)).map_err(|e| e.to_string())
+            }
+        }
+    }
+
+    fn audio(&mut self, pcm: &[u8]) -> Result<(), String> {
+        match self {
+            Encoder::Main(e) => e.audio(pcm),
+            Encoder::Basic(e, _) => e.send_audio_buffer(pcm, 0).map_err(|e| e.to_string()),
+        }
+    }
+
+    fn finish(self) -> Result<(), String> {
+        match self {
+            Encoder::Main(e) => e.finish(),
+            Encoder::Basic(e, _) => e.finish().map_err(|e| e.to_string()),
+        }
+    }
+
+    fn label(&self) -> &'static str {
+        match self {
+            Encoder::Main(e) if e.is_hardware() => "GPU",
+            Encoder::Main(_) => "CPU",
+            Encoder::Basic(..) => "basic encoder",
+        }
+    }
+}
+
 enum Target {
-    Monitor(Monitor, Option<(u32, u32, u32, u32)>),
+    Monitor(Monitor),
     Window(Window),
 }
 
@@ -356,10 +483,9 @@ fn start_capture(
     let mut last_error = String::new();
     for (cursor, choose_border) in attempts {
         let border = |preferred| if choose_border { preferred } else { DrawBorderSettings::Default };
-        let flags = |crop| GrabberFlags { shared: shared.clone(), crop };
         let result = match &target {
             // Our own red outline marks the area, so no yellow system border.
-            Target::Monitor(m, crop) => Grabber::start_free_threaded(CaptureSettings::new(
+            Target::Monitor(m) => Grabber::start_free_threaded(CaptureSettings::new(
                 *m,
                 cursor,
                 border(DrawBorderSettings::WithoutBorder),
@@ -367,7 +493,7 @@ fn start_capture(
                 interval,
                 DirtyRegionSettings::Default,
                 ColorFormat::Bgra8,
-                flags(*crop),
+                shared.clone(),
             )),
             // For a window, the system border shows what is being recorded.
             Target::Window(w) => Grabber::start_free_threaded(CaptureSettings::new(
@@ -378,7 +504,7 @@ fn start_capture(
                 interval,
                 DirtyRegionSettings::Default,
                 ColorFormat::Bgra8,
-                flags(None),
+                shared.clone(),
             )),
         };
         match result {
@@ -401,22 +527,21 @@ pub fn run(job: &Job) -> Result<Option<Outcome>, String> {
     }
     let s = &job.settings;
 
-    let (target, title) = match job.window {
+    let (target, title, area) = match job.window {
         Some(hwnd) => {
             let window = Window::from_raw_hwnd(hwnd as *mut std::ffi::c_void);
             if !window.is_valid() {
                 return Err("That window is no longer open".into());
             }
             let title = window.title().unwrap_or_default();
-            (Target::Window(window), Some(title))
+            (Target::Window(window), Some(title), None)
         }
         None => {
             let r = job.region;
             let p = job.geom.position;
             let monitor = monitor_at(p.x + (job.geom.size.width / 2) as i32, p.y + (job.geom.size.height / 2) as i32)?;
             let full = r.x == 0 && r.y == 0 && r.w == job.geom.size.width && r.h == job.geom.size.height;
-            let crop = if full { None } else { Some((r.x, r.y, r.w, r.h)) };
-            (Target::Monitor(monitor, crop), None)
+            (Target::Monitor(monitor), None, (!full).then(|| job.live_region()))
         }
     };
 
@@ -427,13 +552,7 @@ pub fn run(job: &Job) -> Result<Option<Outcome>, String> {
     let final_path = output::unique_path(&dir, &output::prefixed_name("Video", "mp4"));
     let part_path = final_path.with_extension("mp4.part");
 
-    let shared = Arc::new(Shared {
-        resolution: resolution_of(s).to_string(),
-        size: OnceLock::new(),
-        canvas: Mutex::new(Vec::new()),
-        has_frame: AtomicBool::new(false),
-        closed: AtomicBool::new(false),
-    });
+    let shared = Arc::new(Shared::new(resolution_of(s), area));
     let control = start_capture(target, shared.clone(), u32::from(s.video_fps), s.video_show_cursor)?;
 
     // Wait for the first picture so the video does not start with black frames.
@@ -457,19 +576,9 @@ pub fn run(job: &Job) -> Result<Option<Outcome>, String> {
     let plan = plan(s, src_w, src_h, !mixer.is_empty());
     mixer.clear(); // sound from before the first picture
 
-    // HEVC needs an encoder for it (most GPUs have one); otherwise use H.264.
-    let mut hevc = plan.hevc;
-    let mut fell_back = false;
     let mut part_path = part_path;
-    let mut encoder = match open_encoder(&plan, hevc, &part_path) {
-        Ok(e) => e,
-        Err(e) if hevc => {
-            log::warn!("HEVC unavailable ({e}); using H.264");
-            let _ = fs::remove_file(&part_path);
-            hevc = false;
-            fell_back = true;
-            open_encoder(&plan, false, &part_path)?
-        }
+    let (mut encoder, no_hevc) = match Encoder::open(&plan, &part_path) {
+        Ok(opened) => opened,
         Err(e) => {
             let _ = control.stop();
             let _ = fs::remove_file(&part_path);
@@ -487,6 +596,7 @@ pub fn run(job: &Job) -> Result<Option<Outcome>, String> {
     let mut last_index: i64 = -1;
     let mut frames_sent: u64 = 0;
     let mut audio_sent: u64 = 0; // stereo frames
+    let mut last_version = 0u64;
     let mut pcm = Vec::new();
     let mut failure: Option<String> = None;
     let max_len = (s.video_max_minutes > 0).then(|| Duration::from_secs(u64::from(s.video_max_minutes) * 60));
@@ -517,12 +627,12 @@ pub fn run(job: &Job) -> Result<Option<Outcome>, String> {
             continue;
         }
         last_index = index;
-        let ts = index * HNS_PER_SEC / i64::from(plan.fps);
+        shared.follow(job.live_region());
 
-        let sent = {
-            let canvas = shared.canvas.lock().unwrap();
-            encoder.send_frame_buffer(&canvas, ts)
-        };
+        let version = shared.version.load(Ordering::SeqCst);
+        let changed = version != last_version;
+        last_version = version;
+        let sent = encoder.video(&shared.canvas, changed, index, &plan);
         let sent = sent.and_then(|()| {
             if plan.audio_bps == 0 {
                 return Ok(());
@@ -534,24 +644,26 @@ pub fn run(job: &Job) -> Result<Option<Outcome>, String> {
             }
             mixer.take(frames, &mut pcm);
             audio_sent += frames as u64;
-            encoder.send_audio_buffer(&pcm, 0)
+            encoder.audio(&pcm)
         });
 
         match sent {
             Ok(()) => frames_sent += 1,
-            // HEVC needs encoder support (most GPUs have it); start over with H.264.
-            Err(e) if hevc && frames_sent < u64::from(plan.fps) * 3 => {
-                log::warn!("HEVC failed ({e}); switching to H.264");
-                let _ = encoder.finish();
-                let _ = fs::remove_file(&part_path);
+            // An encoder that gives up right away: start over with the basic one.
+            Err(e) if matches!(encoder, Encoder::Main(_)) && frames_sent < u64::from(plan.fps) * 3 => {
+                log::warn!("encoder failed ({e}); using the basic one");
                 // A fresh file, in case the failed encoder still holds the old one.
-                part_path = final_path.with_extension("h264.mp4.part");
-                hevc = false;
-                fell_back = true;
-                encoder = match open_encoder(&plan, false, &part_path) {
-                    Ok(e) => e,
+                let old = std::mem::replace(&mut part_path, final_path.with_extension("2.mp4.part"));
+                encoder = match Encoder::basic(&plan, &part_path) {
+                    Ok(next) => {
+                        let _ = std::mem::replace(&mut encoder, next).finish();
+                        let _ = fs::remove_file(&old);
+                        last_version = 0;
+                        encoder
+                    }
                     Err(e) => {
                         let _ = control.stop();
+                        let _ = fs::remove_file(&old);
                         let _ = fs::remove_file(&part_path);
                         return Err(format!("Video encoder failed: {e}"));
                     }
@@ -564,7 +676,7 @@ pub fn run(job: &Job) -> Result<Option<Outcome>, String> {
                 paused_total = started.elapsed();
             }
             Err(e) => {
-                failure = Some(e.to_string());
+                failure = Some(e);
                 break;
             }
         }
@@ -579,7 +691,8 @@ pub fn run(job: &Job) -> Result<Option<Outcome>, String> {
         return Ok(None);
     }
     job.status("processing", "Saving video…");
-    let finished = encoder.finish().map_err(|e| e.to_string());
+    let label = encoder.label();
+    let finished = encoder.finish();
     if let Some(err) = failure.or(finished.err()) {
         let _ = fs::remove_file(&part_path);
         return Err(format!("Video encoder failed: {err}"));
@@ -591,8 +704,8 @@ pub fn run(job: &Job) -> Result<Option<Outcome>, String> {
     fs::rename(&part_path, &final_path).map_err(|e| e.to_string())?;
 
     let size_mb = fs::metadata(&final_path).map(|m| m.len() as f64 / 1_048_576.0).unwrap_or(0.0);
-    let mut note = format!(" · {}×{} · {size_mb:.1} MB", plan.width, plan.height);
-    if fell_back {
+    let mut note = format!(" · {}×{} · {size_mb:.1} MB · {label}", plan.width, plan.height);
+    if no_hevc {
         note.push_str(" · HEVC not supported here, used H.264");
     }
     if shared.closed.load(Ordering::SeqCst) && job.window.is_some() {

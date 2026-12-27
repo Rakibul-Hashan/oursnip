@@ -8,6 +8,7 @@ import {
   type UpdateStatus,
 } from "../shared/api";
 import { APP_NAME, AUTHOR } from "../shared/brand";
+import { HOTKEY_GROUPS, type HotkeyField } from "../shared/hotkeys";
 import { ICONS, type IconName } from "../shared/icons";
 import { attachEdgeFade, attachLevel, openUrl, renderSupport, showAlert, syncLevel } from "../shared/ui";
 import { attachRecorder } from "./hotkey";
@@ -20,9 +21,58 @@ const $ = <T extends HTMLElement>(id: string): T => {
   return node as T;
 };
 
+// One row per hotkey, built from the shared list.
+const hotkeyInputs = {} as Record<HotkeyField, HTMLInputElement>;
+$("hotkey-groups").append(
+  ...HOTKEY_GROUPS.map((g) => {
+    const card = document.createElement("div");
+    card.className = "card";
+    const title = document.createElement("h2");
+    title.textContent = g.title;
+    card.append(title);
+    for (const k of g.keys) {
+      const row = document.createElement("div");
+      row.className = "row";
+      const name = document.createElement("span");
+      const chip = document.createElement("span");
+      chip.className = "chip";
+      chip.dataset.tone = k.tone;
+      chip.innerHTML = ICONS[k.icon];
+      name.append(chip, k.label);
+      const box = document.createElement("span");
+      box.className = "hotkey";
+      const input = document.createElement("input");
+      input.className = "hotkey__input";
+      input.readOnly = true;
+      input.placeholder = "Off";
+      input.setAttribute("aria-label", `${k.label}: press new keys`);
+      const clear = document.createElement("button");
+      clear.type = "button";
+      clear.className = "btn btn--ghost";
+      clear.textContent = "Clear";
+      clear.setAttribute("aria-label", `Turn off the hotkey for ${k.label}`);
+      clear.addEventListener("click", () => {
+        input.value = "";
+        onHotkeyChange();
+      });
+      attachRecorder(input, () => onHotkeyChange());
+      hotkeyInputs[k.field] = input;
+      box.append(input, clear);
+      row.append(name, box);
+      card.append(row);
+    }
+    if (g.note) {
+      const note = document.createElement("p");
+      note.className = "note";
+      note.textContent = g.note;
+      card.append(note);
+    }
+    return card;
+  }),
+);
+const HOTKEY_FIELDS = Object.keys(hotkeyInputs) as HotkeyField[];
+
 const f = {
-  hotkeyCapture: $<HTMLInputElement>("hotkeyCapture"),
-  hotkeyInstantSave: $<HTMLInputElement>("hotkeyInstantSave"),
   format: $<HTMLSelectElement>("format"),
   jpegQuality: $<HTMLInputElement>("jpegQuality"),
   saveDir: $<HTMLInputElement>("saveDir"),
@@ -133,7 +183,7 @@ const openPane = (id: string): void => {
 };
 
 document.querySelectorAll<HTMLElement>(".pane").forEach((pane) => {
-  const { pane: id = "", title = "", icon = "home" } = pane.dataset;
+  const { pane: id = "", title = "", icon = "home", tint = "cyan" } = pane.dataset;
   const heading = document.createElement("h1");
   heading.className = "pane__title";
   heading.textContent = title;
@@ -141,8 +191,11 @@ document.querySelectorAll<HTMLElement>(".pane").forEach((pane) => {
   const b = document.createElement("button");
   b.type = "button";
   b.className = "nav";
-  b.innerHTML = ICONS[icon as IconName];
-  b.append(title);
+  const chip = document.createElement("span");
+  chip.className = "chip";
+  chip.dataset.tone = tint;
+  chip.innerHTML = ICONS[icon as IconName];
+  b.append(chip, title);
   b.addEventListener("click", () => openPane(id));
   navButtons.set(id, b);
   $("nav").append(b);
@@ -169,8 +222,7 @@ const setStatus = (text: string, kind: "ok" | "error" | "" = ""): void => {
 const markDirty = (): void => setStatus("Unsaved changes");
 
 const fill = (s: Settings): void => {
-  f.hotkeyCapture.value = s.hotkeyCapture;
-  f.hotkeyInstantSave.value = s.hotkeyInstantSave;
+  for (const k of HOTKEY_FIELDS) hotkeyInputs[k].value = s[k];
   f.format.value = s.format;
   f.jpegQuality.value = String(s.jpegQuality);
   f.saveDir.value = s.saveDir;
@@ -214,8 +266,7 @@ const fill = (s: Settings): void => {
 };
 
 const read = (): Settings => ({
-  hotkeyCapture: f.hotkeyCapture.value.trim(),
-  hotkeyInstantSave: f.hotkeyInstantSave.value.trim(),
+  ...(Object.fromEntries(HOTKEY_FIELDS.map((k) => [k, hotkeyInputs[k].value.trim()])) as Record<HotkeyField, string>),
   format: f.format.value === "jpg" ? "jpg" : "png",
   jpegQuality: Number(f.jpegQuality.value) || DEFAULT_SETTINGS.jpegQuality,
   saveDir: f.saveDir.value.trim(),
@@ -272,7 +323,7 @@ const syncQuality = (): void => {
 };
 
 const syncHotkeyTile = (): void => {
-  const keys = f.hotkeyCapture.value.split("+").filter(Boolean);
+  const keys = hotkeyInputs.hotkeyCapture.value.split("+").filter(Boolean);
   $("home-hotkey").replaceChildren(
     ...(keys.length
       ? keys.map((k) => {
@@ -284,6 +335,11 @@ const syncHotkeyTile = (): void => {
   );
 };
 
+function onHotkeyChange(): void {
+  markDirty();
+  syncHotkeyTile();
+}
+
 let warnedAboutHotkeys = false;
 const showPayload = (p: SettingsPayload): void => {
   fill(p.settings);
@@ -294,11 +350,11 @@ const showPayload = (p: SettingsPayload): void => {
   $("version").textContent = `v${p.version}`;
   errorsBox.hidden = p.hotkeyErrors.length === 0;
   setBadge("hotkeys", p.hotkeyErrors.length);
-  if (p.hotkeyErrors.length && !warnedAboutHotkeys) {
+  if (p.hotkeyErrors.some((e) => e.startsWith("Capture area")) && !warnedAboutHotkeys) {
     warnedAboutHotkeys = true;
     void showAlert({
       title: "A hotkey is already taken",
-      text: "Another app, such as Lightshot, is using it. Quit that app or choose other keys here.",
+      text: "Another app, such as Lightshot, is using the capture key. Quit that app or choose other keys here.",
       confirm: "Choose keys",
       cancel: "Later",
     }).then(({ confirmed }) => confirmed && openPane("hotkeys"));
@@ -342,20 +398,6 @@ document.querySelectorAll<HTMLButtonElement>("[data-run]").forEach((b) =>
   }),
 );
 f.recBar.addEventListener("change", syncBarHint);
-
-attachRecorder(f.hotkeyCapture, () => {
-  markDirty();
-  syncHotkeyTile();
-});
-attachRecorder(f.hotkeyInstantSave, markDirty);
-document.querySelectorAll<HTMLButtonElement>("[data-clear]").forEach((btn) =>
-  btn.addEventListener("click", (e) => {
-    e.preventDefault();
-    $<HTMLInputElement>(btn.dataset.clear!).value = "";
-    markDirty();
-    syncHotkeyTile();
-  }),
-);
 
 for (const input of Object.values(f)) {
   input.addEventListener("input", markDirty);

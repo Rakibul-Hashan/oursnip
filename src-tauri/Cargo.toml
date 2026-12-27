@@ -1,6 +1,6 @@
 [package]
 name = "oursnip"
-version = "0.5.0"
+version = "0.6.0"
 description = "Lightweight screenshot tool"
 edition = "2021"
 rust-version = "1.88"
@@ -35,6 +35,7 @@ tauri-plugin-updater = { version = "2", optional = true, default-features = fals
 # Video recording (Windows): Graphics Capture + Media Foundation encoders,
 # WASAPI audio, SIMD scaling. All built into Windows, so nothing is bundled.
 [target.'cfg(windows)'.dependencies]
+oursnip-media = { path = "media", optional = true }
 windows-capture = { version = "2.0", optional = true }
 cpal = { version = "0.18", optional = true }
 fast_image_resize = { version = "6.2", optional = true, default-features = false, features = ["std", "only_u8x4"] }
@@ -45,7 +46,7 @@ default = ["gif-recording", "scrolling-capture", "video-recording", "auto-update
 gif-recording = ["dep:gif"]
 scrolling-capture = ["dep:enigo"]
 auto-update = ["dep:tauri-plugin-updater"]
-video-recording = ["dep:windows-capture", "dep:cpal", "dep:fast_image_resize", "dep:windows"]
+video-recording = ["dep:windows-capture", "dep:cpal", "dep:fast_image_resize", "dep:windows", "dep:oursnip-media"]
 
 # Size-first release profile: target is a ~2 MB installer.
 [profile.release]
@@ -54,3 +55,10 @@ lto = true
 opt-level = "z"
 panic = "abort"
 strip = true
+
+# Per-pixel work must keep up with 60 frames a second.
+[profile.release.package.oursnip-media]
+opt-level = 3
+
+[profile.release.package.fast_image_resize]
+opt-level = 3

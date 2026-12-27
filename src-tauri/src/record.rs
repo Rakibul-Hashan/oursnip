@@ -21,8 +21,13 @@ pub const RECBAR: &str = "recbar";
 const EDGE_PREFIX: &str = "recedge-";
 
 /// Recording-bar size in logical (CSS) pixels — keep in sync with recbar.css.
-const BAR_FULL: (f64, f64) = (444.0, 60.0);
-const BAR_MINI: (f64, f64) = (124.0, 36.0);
+/// Both include a 12 px transparent margin for the shadow.
+const BAR_FULL: (f64, f64) = (480.0, 92.0);
+const BAR_MINI: (f64, f64) = (148.0, 64.0);
+
+/// "Move" grip on top of the outline.
+pub const GRIP: &str = "recgrip";
+const GRIP_SIZE: (f64, f64) = (104.0, 32.0);
 
 /// How much of the toolbar is visible while recording.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -138,6 +143,11 @@ impl Job {
         });
     }
 
+    /// Where the area is now: it can be dragged while recording.
+    pub fn live_region(&self) -> Region {
+        self.app.state::<AppState>().bar_place.lock().unwrap().map_or(self.region, |p| p.region)
+    }
+
     /// The xcap monitor the region belongs to.
     pub fn monitor(&self) -> Result<xcap::Monitor, String> {
         let p = self.geom.position;
@@ -155,6 +165,7 @@ fn emit(app: &AppHandle, mut status: RecStatus) {
     }
     *slot = Some(status.clone());
     drop(slot);
+    let _ = app.emit_to(crate::panels::LAUNCHER, "rec:status", status.clone());
     let _ = app.emit_to(RECBAR, "rec:status", status);
 }
 
@@ -174,19 +185,102 @@ pub fn is_edge(label: &str) -> bool {
     label.starts_with(EDGE_PREFIX)
 }
 
-/// Create the four outline strips around the region (physical px, absolute).
-fn show_edges(app: &AppHandle, geom: MonitorGeom, r: Region) {
+/// The four outline strips around the region (physical px, absolute).
+fn edge_rects(geom: MonitorGeom, r: Region) -> [(i32, i32, i32, i32); 4] {
     let s = geom.scale.max(0.5);
     let t = (2.0 * s).ceil() as i32; // thickness
     let g = (2.0 * s).ceil() as i32; // gap between area and outline
     let (x, y) = (geom.position.x + r.x as i32, geom.position.y + r.y as i32);
     let (w, h) = (r.w as i32, r.h as i32);
-    let rects = [
+    [
         (x - g - t, y - g - t, w + 2 * (g + t), t), // top
         (x - g - t, y + h + g, w + 2 * (g + t), t), // bottom
         (x - g - t, y - g, t, h + 2 * g),           // left
         (x + w + g, y - g, t, h + 2 * g),           // right
-    ];
+    ]
+}
+
+/// The grip sits centred above the area; below it, or inside, when there is no room.
+fn grip_position(geom: MonitorGeom, r: Region) -> PhysicalPosition<i32> {
+    let s = geom.scale.max(0.5);
+    let (w, h) = ((GRIP_SIZE.0 * s) as i32, (GRIP_SIZE.1 * s) as i32);
+    let gap = (7.0 * s) as i32;
+    let (left, top) = (geom.position.x, geom.position.y);
+    let (right, bottom) = (left + geom.size.width as i32, top + geom.size.height as i32);
+    let x = left + r.x as i32 + (r.w as i32 - w) / 2;
+    let (area_top, area_bottom) = (top + r.y as i32, top + (r.y + r.h) as i32);
+    let y = if area_top - gap - h >= top {
+        area_top - gap - h
+    } else if area_bottom + gap + h <= bottom {
+        area_bottom + gap
+    } else {
+        area_top + gap // never recorded, so it may lie on top of the area
+    };
+    PhysicalPosition::new(x.clamp(left, (right - w).max(left)), y)
+}
+
+fn show_grip(app: &AppHandle, geom: MonitorGeom, r: Region) {
+    // Nothing to move when the whole screen is recorded.
+    if r.w >= geom.size.width && r.h >= geom.size.height {
+        return;
+    }
+    let window = app.get_webview_window(GRIP).or_else(|| {
+        WebviewWindowBuilder::new(app, GRIP, WebviewUrl::App("recgrip.html".into()))
+            .title("OurSnip move")
+            .inner_size(GRIP_SIZE.0, GRIP_SIZE.1)
+            .decorations(false)
+            .resizable(false)
+            .shadow(false)
+            .transparent(true)
+            .skip_taskbar(true)
+            .always_on_top(true)
+            .focused(false)
+            .visible(false)
+            .content_protected(true)
+            .build()
+            .map_err(|e| log::warn!("grip window: {e}"))
+            .ok()
+    });
+    if let Some(w) = window {
+        let s = geom.scale.max(0.5);
+        let _ = w.set_position(grip_position(geom, r));
+        let _ = w.set_size(PhysicalSize::new((GRIP_SIZE.0 * s) as u32, (GRIP_SIZE.1 * s) as u32));
+        let _ = w.show();
+    }
+}
+
+/// Drag the recorded area. `start` remembers where it was; later calls give the
+/// distance from there in physical pixels. The area stays on its screen.
+pub fn move_area(app: &AppHandle, start: bool, dx: i32, dy: i32) {
+    let state = app.state::<AppState>();
+    let mut slot = state.bar_place.lock().unwrap();
+    let Some(place) = slot.as_mut().filter(|p| p.outline) else { return };
+    let mut origin = state.drag_origin.lock().unwrap();
+    if start {
+        *origin = Some((place.region.x, place.region.y));
+        return;
+    }
+    let Some((ox, oy)) = *origin else { return };
+    let max_x = place.geom.size.width.saturating_sub(place.region.w) as i32;
+    let max_y = place.geom.size.height.saturating_sub(place.region.h) as i32;
+    place.region.x = (ox as i32 + dx).clamp(0, max_x) as u32;
+    place.region.y = (oy as i32 + dy).clamp(0, max_y) as u32;
+    let place = *place;
+    drop(origin);
+    drop(slot);
+    for (i, (x, y, _, _)) in edge_rects(place.geom, place.region).into_iter().enumerate() {
+        if let Some(w) = app.get_webview_window(&format!("{EDGE_PREFIX}{i}")) {
+            let _ = w.set_position(PhysicalPosition::new(x, y));
+        }
+    }
+    if let Some(w) = app.get_webview_window(GRIP) {
+        let _ = w.set_position(grip_position(place.geom, place.region));
+    }
+}
+
+/// Create the four outline strips around the region.
+fn show_edges(app: &AppHandle, geom: MonitorGeom, r: Region) {
+    let rects = edge_rects(geom, r);
     for (i, (ex, ey, ew, eh)) in rects.into_iter().enumerate() {
         let label = format!("{EDGE_PREFIX}{i}");
         let window = match app.get_webview_window(&label) {
@@ -218,35 +312,30 @@ fn show_edges(app: &AppHandle, geom: MonitorGeom, r: Region) {
     }
 }
 
-/// Place the bar below the area (or above it, or inside it for full-screen areas).
-fn show_bar(app: &AppHandle, geom: MonitorGeom, r: Region) {
+/// Place the toolbar at the bottom centre of the screen, above the taskbar.
+fn show_bar(app: &AppHandle, geom: MonitorGeom) {
     let s = geom.scale.max(0.5);
-    let (ox, oy) = (geom.position.x, geom.position.y);
-    let (mw, mh) = (geom.size.width as i32, geom.size.height as i32);
-    let (rx, ry, rw, rh) = (r.x as i32, r.y as i32, r.w as i32, r.h as i32);
-    let m = (4.0 * s).ceil() as i32;
-
-    let bw = (BAR_FULL.0 * s).round() as i32;
-    let bh = (BAR_FULL.1 * s).round() as i32;
-    let gap = (8.0 * s).round() as i32;
-    let bx = (ox + rx + (rw - bw) / 2).clamp(ox, (ox + mw - bw).max(ox));
-    let below = oy + ry + rh + m + gap;
-    let above = oy + ry - m - gap - bh;
-    let by = if below + bh <= oy + mh {
-        below
-    } else if above >= oy {
-        above
-    } else {
-        // Full-screen area: sit inside it (the bar is excluded from capture).
-        oy + ry + rh - bh - gap
-    };
+    let (w, h) = ((BAR_FULL.0 * s).round() as i32, (BAR_FULL.1 * s).round() as i32);
+    // Usable part of the screen (without the taskbar).
+    let bottom = app
+        .available_monitors()
+        .unwrap_or_default()
+        .iter()
+        .find(|m| *m.position() == geom.position)
+        .map(|m| m.work_area().position.y + m.work_area().size.height as i32)
+        .unwrap_or(geom.position.y + geom.size.height as i32);
+    let x = geom.position.x + (geom.size.width as i32 - w) / 2;
     if let Some(bar) = app.get_webview_window(RECBAR) {
         let _ = bar.emit_to(RECBAR, "rec:mode", BarMode::Full.as_str());
-        let _ = bar.set_size(PhysicalSize::new(bw as u32, bh as u32));
-        let _ = bar.set_position(PhysicalPosition::new(bx, by));
+        let _ = bar.set_size(PhysicalSize::new(w as u32, h as u32));
+        let _ = bar.set_position(PhysicalPosition::new(x, bottom - h));
         let _ = bar.set_always_on_top(true);
         let _ = bar.show();
     }
+}
+
+pub fn bar_visible(app: &AppHandle) -> bool {
+    app.get_webview_window(RECBAR).is_some_and(|w| w.is_visible().unwrap_or(false))
 }
 
 /// Shrink, hide or bring back the toolbar. The recording is not affected.
@@ -279,6 +368,7 @@ pub fn set_bar_mode(app: &AppHandle, mode: BarMode) {
     let _ = bar.show();
     if busy && place.outline {
         show_edges(app, place.geom, place.region);
+        show_grip(app, place.geom, place.region);
     }
 }
 
@@ -320,7 +410,7 @@ pub fn countdown_for_shot(app: &AppHandle, seconds: u8) -> bool {
         let geom = MonitorGeom { position: *m.position(), size: *m.size(), scale: m.scale_factor() };
         let region = Region { x: 0, y: 0, w: geom.size.width, h: geom.size.height };
         *state.bar_place.lock().unwrap() = Some(BarPlace { geom, region, outline: false });
-        show_bar(app, geom, region);
+        show_bar(app, geom);
     }
     let go = count_down(app, "shot", seconds);
     hide_all(app);
@@ -338,6 +428,9 @@ pub fn hide_frame(app: &AppHandle) {
         if let Some(w) = app.get_webview_window(&format!("{EDGE_PREFIX}{i}")) {
             let _ = w.hide();
         }
+    }
+    if let Some(w) = app.get_webview_window(GRIP) {
+        let _ = w.hide();
     }
 }
 
@@ -431,12 +524,17 @@ fn launch(app: &AppHandle, kind: Kind, geom: MonitorGeom, region: Region, window
     if countdown == 0 {
         emit(app, recording.clone());
     }
-    show_bar(app, geom, region);
+    show_bar(app, geom);
     // A window recording follows the window, so there is no fixed area to outline.
     if place.outline {
         show_edges(app, geom, region);
+        // Scrolling capture must stay where it is.
+        if kind != Kind::Scroll {
+            show_grip(app, geom, region);
+        }
     }
     crate::tray::set_recording(app, true);
+    crate::hotkeys::set_recording(app, true);
     let bar_mode = if kind == Kind::Scroll { BarMode::Full } else { BarMode::parse(&settings.rec_bar) };
 
     let job = Job { app: app.clone(), geom, region, settings, window };
@@ -462,6 +560,7 @@ fn launch(app: &AppHandle, kind: Kind, geom: MonitorGeom, region: Region, window
         };
         app.state::<AppState>().rec_busy.store(false, Ordering::SeqCst);
         crate::tray::set_recording(&app, false);
+        crate::hotkeys::set_recording(&app, false);
         hide_frame(&app);
         if !matches!(result, Ok(None)) {
             // Saved or failed: the full bar comes back to say so.

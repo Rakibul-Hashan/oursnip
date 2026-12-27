@@ -9,6 +9,16 @@ import { listen as tauriListen } from "@tauri-apps/api/event";
 export type Settings = {
   hotkeyCapture: string;
   hotkeyInstantSave: string;
+  hotkeyScroll: string;
+  hotkeyVideo: string;
+  hotkeyVideoWindow: string;
+  hotkeyGif: string;
+  hotkeyPanel: string;
+  hotkeyFolder: string;
+  hotkeyPause: string;
+  hotkeyStop: string;
+  hotkeyToolbar: string;
+  hotkeyDiscard: string;
   format: "png" | "jpg";
   jpegQuality: number;
   saveDir: string;
@@ -86,6 +96,16 @@ export const isTauri = (): boolean => "__TAURI_INTERNALS__" in window;
 export const DEFAULT_SETTINGS: Settings = {
   hotkeyCapture: "PrintScreen",
   hotkeyInstantSave: "Shift+PrintScreen",
+  hotkeyScroll: "Ctrl+Alt+S",
+  hotkeyVideo: "Ctrl+Alt+V",
+  hotkeyVideoWindow: "Ctrl+Alt+W",
+  hotkeyGif: "Ctrl+Alt+G",
+  hotkeyPanel: "Ctrl+Alt+O",
+  hotkeyFolder: "Ctrl+Alt+F",
+  hotkeyPause: "Ctrl+Alt+P",
+  hotkeyStop: "Ctrl+Alt+X",
+  hotkeyToolbar: "Ctrl+Alt+H",
+  hotkeyDiscard: "Ctrl+Alt+D",
   format: "png",
   jpegQuality: 92,
   saveDir: "",
@@ -170,7 +190,7 @@ const mockInvoke = async (cmd: string, args?: unknown): Promise<unknown> => {
         resolvedVideoDir: "C:\\Users\\you\\Videos\\OurSnip",
         settingsFile: "C:\\Users\\you\\AppData\\Roaming\\app.oursnip.desktop\\settings.json",
         hotkeyErrors: [],
-        version: "0.5.0",
+        version: "0.6.0",
       } satisfies SettingsPayload;
     case "save_settings":
       mockState.settings = (args as { settings: Settings }).settings;
@@ -196,8 +216,8 @@ const mockInvoke = async (cmd: string, args?: unknown): Promise<unknown> => {
     case "check_update":
       return {
         state: "available",
-        current: "0.5.0",
-        version: "0.5.1",
+        current: "0.6.0",
+        version: "0.6.1",
         notes: "Faster scrolling capture\nBug fixes",
         progress: null,
         message: null,

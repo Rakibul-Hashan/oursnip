@@ -38,25 +38,32 @@ pub struct UpdateState {
 /// Tray icon with a red dot, shown while an update is waiting.
 const BADGE_ICON: &[u8] = include_bytes!("../icons/tray-update.png");
 
+/// Normal tray icon and tooltip, with a dot while an update is waiting.
+/// (During a recording the tray shows that instead, see tray.rs.)
+pub fn refresh_tray(app: &AppHandle) {
+    let Some(tray) = app.tray_by_id("main") else { return };
+    let status = current(app);
+    let available = status.state == "available";
+    let icon = if available {
+        tauri::image::Image::from_bytes(BADGE_ICON).ok()
+    } else {
+        app.default_window_icon().cloned()
+    };
+    let _ = tray.set_icon(icon);
+    let tip = match (&status.version, available) {
+        (Some(v), true) => format!("{}: update v{v} available", crate::APP_NAME),
+        _ => crate::APP_NAME.to_string(),
+    };
+    let _ = tray.set_tooltip(Some(tip));
+}
+
 fn publish(app: &AppHandle, mut status: UpdateStatus) -> UpdateStatus {
     status.current = app.package_info().version.to_string();
     let st = app.state::<UpdateState>();
     *st.status.lock().unwrap() = status.clone();
 
-    // Tray: badge + label while an update is available.
-    if let Some(tray) = app.tray_by_id("main") {
-        let available = status.state == "available";
-        let icon = if available {
-            tauri::image::Image::from_bytes(BADGE_ICON).ok()
-        } else {
-            app.default_window_icon().cloned()
-        };
-        let _ = tray.set_icon(icon);
-        let tip = match (&status.version, available) {
-            (Some(v), true) => format!("{} — update v{v} available", crate::APP_NAME),
-            _ => crate::APP_NAME.to_string(),
-        };
-        let _ = tray.set_tooltip(Some(tip));
+    if !app.state::<AppState>().rec_busy.load(std::sync::atomic::Ordering::SeqCst) {
+        refresh_tray(app);
     }
     if let Some(item) = st.tray_item.lock().unwrap().as_ref() {
         let text = match (&status.version, status.state) {

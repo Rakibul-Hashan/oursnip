@@ -43,6 +43,24 @@ jobs:
       - name: Install JS dependencies
         run: npm ci
 
+      # Encodes a short clip with Windows' real encoder. Never blocks a release:
+      # the app falls back to another encoder if this one is unavailable.
+      - name: Video encoder self-test
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          cargo run --release --manifest-path src-tauri/media/Cargo.toml --example selftest -- selftest-sharp.mp4 16
+          cargo run --release --manifest-path src-tauri/media/Cargo.toml --example selftest -- selftest-small.mp4 35
+
+      - name: Upload the self-test clips
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: encoder-selftest
+          path: selftest-*.mp4
+          if-no-files-found: ignore
+
       - name: Release checks and signed-build config
         if: env.IS_RELEASE == 'true'
         shell: pwsh

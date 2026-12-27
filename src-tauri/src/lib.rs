@@ -88,11 +88,13 @@ pub fn run() {
             }
 
             // Show settings on first run (so users know the app is alive)
-            // or whenever a hotkey could not be registered.
+            // or when the main hotkey could not be registered.
             if first_run {
                 let _ = settings::persist(handle, &loaded);
             }
-            if first_run || !errors.is_empty() {
+            // (Other hotkey conflicts just get a badge there.)
+            let main_key_failed = errors.iter().any(|e| e.starts_with("Capture area"));
+            if first_run || main_key_failed {
                 commands::show_settings(handle);
             }
             Ok(())
@@ -113,7 +115,7 @@ pub fn run() {
                 api.prevent_close();
                 if window.label() == OVERLAY {
                     let _ = window.emit("capture:cancel", ());
-                } else if window.label() == record::RECBAR || record::is_edge(window.label()) {
+                } else if window.label() == record::RECBAR || window.label() == record::GRIP || record::is_edge(window.label()) {
                     // Alt+F4 on the bar = ✕ (off the UI thread: it may open the alert).
                     let app = window.app_handle().clone();
                     std::thread::spawn(move || panels::request_discard(&app));
@@ -148,6 +150,7 @@ pub fn run() {
             commands::toggle_pause,
             commands::cancel_recording,
             commands::set_bar_mode,
+            commands::move_area,
             panels::launcher_run,
             panels::close_launcher,
             panels::alert_kind,

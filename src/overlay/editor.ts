@@ -16,7 +16,7 @@ import {
   type Point,
   type Rect,
 } from "./geometry";
-import { ICONS, type IconName } from "../shared/icons";
+import { ICONS, type IconName, type Tone } from "../shared/icons";
 import { drawShape, FONT_STACK, TEXT_LINE_HEIGHT, type Shape } from "./shapes";
 
 export type Tool = "select" | "pen" | "line" | "arrow" | "rect" | "ellipse" | "marker" | "text" | "pixelate";
@@ -42,16 +42,17 @@ const TOOLS: ReadonlyArray<{ tool: Exclude<Tool, "select">; icon: IconName; titl
   { tool: "pixelate", icon: "pixelate", title: "Pixelate (hide private info)", key: "B" },
 ];
 
-const ACTIONS: ReadonlyArray<{ action: Action; icon: IconName; title: string }> = [
-  { action: "scroll", icon: "scroll", title: "Scrolling capture — scrolls the area and stitches one tall image" },
-  { action: "gif", icon: "gif", title: "Record this area as a GIF" },
-  { action: "video", icon: "video", title: "Record this area as a video (MP4)" },
-  { action: "upload", icon: "upload", title: "Upload & copy link (Ctrl+D)" },
-  { action: "search", icon: "search", title: "Search similar images" },
-  { action: "print", icon: "print", title: "Print (Ctrl+P)" },
-  { action: "copy", icon: "copy", title: "Copy (Ctrl+C)" },
-  { action: "save", icon: "save", title: "Save (Ctrl+S)" },
-  { action: "close", icon: "close", title: "Close (Esc)" },
+/** `key` works in the editor without Ctrl; the others are in the title. */
+const ACTIONS: ReadonlyArray<{ action: Action; icon: IconName; title: string; tone: Tone; key?: string }> = [
+  { action: "scroll", icon: "scroll", tone: "violet", key: "S", title: "Scrolling capture: one tall image (S)" },
+  { action: "gif", icon: "gif", tone: "orange", key: "G", title: "Record this area as a GIF (G)" },
+  { action: "video", icon: "video", tone: "red", key: "V", title: "Record this area as a video (V)" },
+  { action: "upload", icon: "upload", tone: "blue", title: "Upload and copy the link (Ctrl+D)" },
+  { action: "search", icon: "search", tone: "green", title: "Search similar images (Ctrl+F)" },
+  { action: "print", icon: "print", tone: "slate", title: "Print (Ctrl+P)" },
+  { action: "copy", icon: "copy", tone: "cyan", title: "Copy (Ctrl+C)" },
+  { action: "save", icon: "save", tone: "amber", title: "Save (Ctrl+S)" },
+  { action: "close", icon: "close", tone: "slate", title: "Close (Esc)" },
 ];
 
 export const PALETTE = [
@@ -98,8 +99,8 @@ export class Editor {
   private active = false;
 
   // DOM
-  private readonly vbar = el("div", "toolbar toolbar--v dock");
-  private readonly hbar = el("div", "toolbar toolbar--h dock");
+  private readonly vbar = el("div", "toolbar toolbar--v dock rim");
+  private readonly hbar = el("div", "toolbar toolbar--h dock rim");
   private readonly sizeLabel = el("div", "size-label");
   private readonly hint = el("div", "hint");
   private readonly colorBtn = el("button", "dock__tile color-btn");
@@ -274,7 +275,7 @@ export class Editor {
     }
 
     this.colorBtn.type = "button";
-    this.colorBtn.title = "Color";
+    this.colorBtn.title = "Color (C)";
     this.colorBtn.setAttribute("aria-label", "Color");
     this.colorBtn.innerHTML = '<span class="swatch"></span>';
     this.colorBtn.addEventListener("click", () => this.toggleColorPop());
@@ -292,7 +293,8 @@ export class Editor {
     this.vbar.append(this.undoBtn, this.redoBtn);
 
     for (const a of ACTIONS) {
-      const b = el("button", `dock__tile${a.action === "close" ? " dock__tile--danger" : a.action === "copy" ? " dock__tile--primary" : ""}`);
+      const b = el("button", "dock__tile");
+      b.dataset.tone = a.tone;
       b.type = "button";
       b.innerHTML = ICONS[a.icon];
       b.title = a.title;
@@ -378,7 +380,7 @@ export class Editor {
     this.positionOverlays();
   }
 
-  /** Place toolbars like Lightshot: vertical on the right, horizontal below, flipping inward near edges. */
+  /** Tools beside the selection; the action dock always at the bottom centre of the screen. */
   private positionOverlays(): void {
     const sel = this.selection;
     if (!sel) return;
@@ -398,15 +400,18 @@ export class Editor {
     const vH = this.vbar.offsetHeight;
     let vx = r.right + GAP;
     if (vx + vW > vw) vx = r.left - GAP - vW >= 0 ? r.left - GAP - vW : r.right - vW - GAP;
-    const vy = clamp(r.bottom - vH, 4, vh - vH - 4);
-    this.vbar.style.transform = `translate(${Math.max(4, vx)}px, ${vy}px)`;
+    vx = Math.max(4, vx);
+    let vy = clamp(r.bottom - vH, 4, vh - vH - 4);
 
     const hW = this.hbar.offsetWidth;
     const hH = this.hbar.offsetHeight;
-    let hy = r.bottom + GAP;
-    if (hy + hH > vh) hy = r.top - GAP - hH >= 0 ? r.top - GAP - hH : r.bottom - hH - GAP;
-    const hx = clamp(r.right - hW, 4, vw - hW - 4);
-    this.hbar.style.transform = `translate(${hx}px, ${Math.max(4, hy)}px)`;
+    const hx = Math.max(4, (vw - hW) / 2);
+    const hy = vh - hH - 18;
+    this.hbar.style.transform = `translate(${hx}px, ${hy}px)`;
+
+    // Keep the tools clear of the dock.
+    if (vx < hx + hW + GAP && vx + vW > hx - GAP && vy + vH > hy - GAP) vy = Math.max(4, hy - GAP - vH);
+    this.vbar.style.transform = `translate(${vx}px, ${vy}px)`;
   }
 
   // --------------------------------------------------------------- events --
@@ -643,6 +648,7 @@ export class Editor {
         p: () => this.onAction("print"),
         z: () => (e.shiftKey ? this.redo() : this.undo()),
         y: () => this.redo(),
+        f: () => this.onAction("search"),
         a: () => this.selectAll(),
       };
       const fn = map[key];
@@ -671,6 +677,18 @@ export class Editor {
     if (t && !e.altKey) {
       e.preventDefault();
       this.setTool(t.tool);
+      return;
+    }
+    if (e.altKey || !this.selection) return;
+    if (key === "c") {
+      e.preventDefault();
+      this.toggleColorPop();
+      return;
+    }
+    const a = ACTIONS.find((x) => x.key?.toLowerCase() === key);
+    if (a && !this.actionButtons.get(a.action)!.hidden) {
+      e.preventDefault();
+      this.onAction(a.action);
     }
   }
 

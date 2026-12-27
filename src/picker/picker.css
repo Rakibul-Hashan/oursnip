@@ -8,7 +8,6 @@ body {
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: var(--top-light), var(--page-bg);
 }
 
 .scroll {
@@ -39,7 +38,6 @@ body {
   align-items: center;
   gap: 12px;
   padding: 12px 20px;
-  background: var(--page-bg);
   border-top: 1px solid var(--hairline);
 }
 
@@ -77,7 +75,7 @@ body {
   width: 100%;
   padding: 7px 10px;
   border: 1px solid transparent;
-  border-radius: var(--radius-sm);
+  border-radius: 20px;
   background: transparent;
   color: var(--text);
   font: inherit;
@@ -91,7 +89,7 @@ body {
 
 .source[aria-selected="true"] {
   border-color: var(--accent);
-  background: rgba(56, 189, 248, 0.13);
+  background: linear-gradient(120deg, rgba(92, 214, 255, 0.36), rgba(92, 214, 255, 0.1));
 }
 
 .source:focus-visible {
@@ -126,8 +124,8 @@ body {
   height: 28px;
   display: grid;
   place-items: center;
-  border-radius: 6px;
-  background: var(--raised);
+  border-radius: 50%;
+  background: var(--glass-hover);
   color: var(--muted);
   font-size: 12px;
   font-weight: 600;
@@ -139,7 +137,7 @@ body {
   flex-direction: column;
   align-items: flex-start;
   gap: 6px;
-  border-color: var(--hairline-strong);
+  border-color: rgba(200, 234, 255, 0.24);
 }
 
 .screen-shape {

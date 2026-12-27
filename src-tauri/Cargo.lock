@@ -3376,7 +3376,7 @@ dependencies = [
 
 [[package]]
 name = "oursnip"
-version = "0.5.0"
+version = "0.6.0"
 dependencies = [
  "arboard",
  "chrono",
@@ -3386,6 +3386,7 @@ dependencies = [
  "gif",
  "image",
  "log",
+ "oursnip-media",
  "serde",
  "serde_json",
  "tauri",
@@ -3399,6 +3400,13 @@ dependencies = [
  "windows 0.62.2",
  "windows-capture",
  "xcap",
+]
+
+[[package]]
+name = "oursnip-media"
+version = "0.1.0"
+dependencies = [
+ "windows 0.62.2",
 ]
 
 [[package]]

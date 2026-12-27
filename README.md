@@ -65,10 +65,23 @@ Press a key, select an area, mark it up, and share it in seconds.
 |---|---|
 | <kbd>PrtSc</kbd> | Capture an area (can be changed in Settings) |
 | <kbd>Shift</kbd>+<kbd>PrtSc</kbd> | Save the full screen to your folder instantly |
+| <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>S</kbd> | Scrolling capture |
+| <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>V</kbd> / <kbd>W</kbd> / <kbd>G</kbd> | Record a video of an area / of a screen or window / a GIF |
+| <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>O</kbd> / <kbd>F</kbd> | Quick-access panel / screenshots folder |
+| <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>P</kbd> / <kbd>X</kbd> | While recording: pause or resume / stop and save |
+| <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>H</kbd> / <kbd>D</kbd> | While recording: show or hide the toolbar / discard |
+
+All of the above can be changed or switched off in Settings → Hotkeys. The keys below work inside the editor:
+
+| Shortcut | Action |
+|---|---|
 | <kbd>Ctrl</kbd>+<kbd>C</kbd> or <kbd>Enter</kbd> | Copy to clipboard and close |
 | <kbd>Ctrl</kbd>+<kbd>S</kbd> | Save to a file |
 | <kbd>Ctrl</kbd>+<kbd>D</kbd> | Upload and copy the link (needs an ImgBB key) |
+| <kbd>Ctrl</kbd>+<kbd>F</kbd> | Search similar images |
 | <kbd>Ctrl</kbd>+<kbd>P</kbd> | Print |
+| <kbd>S</kbd> <kbd>G</kbd> <kbd>V</kbd> | Scrolling capture, GIF, video of the selected area |
+| <kbd>C</kbd> | Colours |
 | <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> | Undo / redo |
 | <kbd>Ctrl</kbd>+<kbd>A</kbd> | Select the whole screen |
 | <kbd>P</kbd> <kbd>L</kbd> <kbd>A</kbd> <kbd>R</kbd> <kbd>E</kbd> <kbd>M</kbd> <kbd>T</kbd> <kbd>B</kbd> | Pen, Line, Arrow, Rectangle, Ellipse, Marker, Text, Pixelate |
@@ -80,7 +93,7 @@ Press a key, select an area, mark it up, and share it in seconds.
 
 ## Scrolling capture and GIF recording
 
-After selecting an area, two extra buttons appear on the left of the bottom toolbar.
+After selecting an area, three extra buttons appear on the left of the dock at the bottom.
 
 <p align="center">
   <img src="docs/screenshots/recording.png" alt="A GIF recording in progress: a thin red outline around the recorded area and a recording bar with Pause, Stop and Cancel buttons" width="820">
@@ -101,6 +114,9 @@ After selecting an area, two extra buttons appear on the left of the bottom tool
 The red outline sits *outside* the recorded area, so clicks and scrolling reach the app underneath. On Windows 10 version 2004 and later, the outline and the bar never appear in your captures.
 
 ### Recording toolbar
+- It opens at the bottom centre of the screen; drag it anywhere.
+- While an area is recorded, drag the red **Move** grip (or use its arrow keys) to move the area without stopping.
+- The tray icon turns into a pulsing red dot while recording and an amber pause sign while paused.
 - **Pause / Resume**, **Stop** and **Discard** (asks first; you can switch the question off).
 - **Shrink** leaves only the timer on screen. Click it to get the toolbar back.
 - **Hide** removes everything from the screen while the recording goes on. Stop with your capture hotkey, or left-click the tray icon to stop or bring the toolbar back.
@@ -112,6 +128,7 @@ The red outline sits *outside* the recorded area, so clicks and scrolling reach 
 - Stop with **Stop** on the bar or by pressing your capture hotkey again. Videos are saved to `Videos\OurSnip` unless you choose another folder.
 - A window keeps recording while you work in other windows, but not while it is minimized (Windows stops drawing minimized windows).
 - For the sharpest picture choose **Original**: the video has exactly the size of what you record. Any resolution below your screen's makes small text softer. Set a window to its final size before you start.
+- Videos are encoded at constant quality, on the graphics card when it has an encoder and on the processor otherwise. The toolbar says which (GPU or CPU) when a video is saved.
 - File size depends on the quality preset; Settings and the picker show an estimate per hour. With sound, the audio alone is at least 96 kbit/s (about 43 MB per hour), because that is the lowest rate the Windows AAC encoder accepts.
 
 ## Settings
@@ -263,6 +280,7 @@ src/overlay/                    Editor: selection, tools, toolbars, shapes, acti
 src/settings/                   Settings UI and hotkey recorder
 src/recbar/                     Recording toolbar (dock)
 src/launcher/, src/alert/       Quick-access panel and alert dialog
+src/recgrip/                    "Move" grip of a recorded area
 src/picker/                     Screen / window picker for video
 src/shared/                     IPC + browser mock, theme, brand
 src-tauri/src/
@@ -272,6 +290,7 @@ src-tauri/src/
   hotkeys.rs      Global hotkeys
   record.rs       Recording bar, outline and job control
   gif_rec.rs      GIF recorder               [feature: gif-recording]
+  media/          MP4 encoder (Media Foundation), a crate of its own
   video_rec.rs    MP4 recorder (Windows)     [feature: video-recording]
   video_math.rs   Output size, bit rates, audio resampling (unit-tested)
   scroll_cap.rs   Auto-scroll and capture    [feature: scrolling-capture]
@@ -299,6 +318,8 @@ website/                        Marketing site (deployed separately on Vercel)
 - Content that changes while scrolling (animations, lazy loading) can produce imperfect scrolling captures.
 
 See [`docs/LIGHTSHOT_FEATURES.md`](docs/LIGHTSHOT_FEATURES.md) for a feature comparison with Lightshot.
+
+**Icons:** [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) by Microsoft (MIT).
 
 ## ☕ Support me, if you like
 

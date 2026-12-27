@@ -13,6 +13,28 @@ pub struct Settings {
     pub hotkey_capture: String,
     /// Captures the whole screen under the cursor and saves it straight to disk.
     pub hotkey_instant_save: String,
+    // ---- More hotkeys (empty = off) ----
+    /// Scrolling capture.
+    pub hotkey_scroll: String,
+    /// Video of an area.
+    pub hotkey_video: String,
+    /// Video of a screen or window.
+    pub hotkey_video_window: String,
+    /// GIF.
+    pub hotkey_gif: String,
+    /// Quick-access panel.
+    pub hotkey_panel: String,
+    /// Screenshots folder.
+    pub hotkey_folder: String,
+    /// Recording: pause / resume.
+    pub hotkey_pause: String,
+    /// Recording: stop and save.
+    pub hotkey_stop: String,
+    /// Recording: show / hide the toolbar.
+    pub hotkey_toolbar: String,
+    /// Recording: discard (asks first).
+    pub hotkey_discard: String,
+
     /// "png" or "jpg".
     pub format: String,
     /// 1-100, used only for JPG.
@@ -78,6 +100,16 @@ impl Default for Settings {
         Self {
             hotkey_capture: "PrintScreen".into(),
             hotkey_instant_save: "Shift+PrintScreen".into(),
+            hotkey_scroll: "Ctrl+Alt+S".into(),
+            hotkey_video: "Ctrl+Alt+V".into(),
+            hotkey_video_window: "Ctrl+Alt+W".into(),
+            hotkey_gif: "Ctrl+Alt+G".into(),
+            hotkey_panel: "Ctrl+Alt+O".into(),
+            hotkey_folder: "Ctrl+Alt+F".into(),
+            hotkey_pause: "Ctrl+Alt+P".into(),
+            hotkey_stop: "Ctrl+Alt+X".into(),
+            hotkey_toolbar: "Ctrl+Alt+H".into(),
+            hotkey_discard: "Ctrl+Alt+D".into(),
             format: "png".into(),
             jpeg_quality: 92,
             save_dir: String::new(),

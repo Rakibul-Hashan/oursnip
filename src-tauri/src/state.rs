@@ -39,6 +39,8 @@ pub struct AppState {
     pub rec_status: Mutex<Option<RecStatus>>,
     /// Where the running recording's toolbar and outline belong.
     pub bar_place: Mutex<Option<BarPlace>>,
+    /// Area position when the user started dragging it.
+    pub drag_origin: Mutex<Option<(u32, u32)>>,
     /// Action to run right after the next area selection ("gif", "video", "scroll").
     pub intent: Mutex<Option<String>>,
     /// Human-readable hotkey registration problems (shown in Settings).

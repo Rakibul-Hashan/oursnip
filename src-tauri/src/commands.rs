@@ -394,6 +394,12 @@ pub async fn cancel_recording(app: AppHandle) {
     crate::panels::request_discard(&app);
 }
 
+/// Drag the recorded area (the "Move" grip). Runs on the UI thread, in order.
+#[tauri::command]
+pub fn move_area(app: AppHandle, start: bool, dx: i32, dy: i32) {
+    record::move_area(&app, start, dx, dy);
+}
+
 /// "full", "mini" or "hidden". Recording goes on either way.
 #[tauri::command]
 pub async fn set_bar_mode(app: AppHandle, mode: String) {

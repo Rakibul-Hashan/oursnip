@@ -1,32 +1,27 @@
-/* Window is 344×476 logical px (LAUNCHER_SIZE in src-tauri/src/panels.rs). */
+/* Window is 400×560 logical px, transparent with a 14 px margin
+   (LAUNCHER_SIZE in src-tauri/src/panels.rs). */
 html,
 body {
   height: 100%;
   overflow: hidden;
+  background: transparent;
   user-select: none;
   -webkit-user-select: none;
 }
 
 body {
-  background: var(--top-light), var(--panel);
-  box-shadow: inset 0 0 0 1px var(--hairline-strong);
+  padding: 14px;
 }
 
 .panel {
-  position: relative;
   display: flex;
   flex-direction: column;
   gap: 12px;
   height: 100%;
-  padding: 14px;
-}
-
-.panel::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto;
-  height: 1px;
-  background: var(--lit-edge);
+  padding: 18px;
+  border-radius: 38px;
+  background: var(--shelf-grad);
+  box-shadow: 0 6px 14px rgba(1, 8, 24, 0.55), inset 0 1px 22px rgba(180, 234, 255, 0.13);
 }
 
 .panel__head {
@@ -63,47 +58,44 @@ body {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 7px;
+  gap: 6px;
   padding: 6px 4px;
-  border: 1px solid transparent;
-  border-radius: var(--radius);
+  border: 0;
+  border-radius: 28px;
   background: transparent;
   color: var(--text);
   font: inherit;
-  font-size: 12.5px;
+  font-size: 13px;
   line-height: 1.2;
   cursor: pointer;
 }
 
-.app:hover {
-  border-color: var(--hairline);
-  background: rgba(158, 200, 255, 0.07);
+.app:hover:not(:disabled) {
+  background: var(--glass);
+}
+
+.app small {
+  min-height: 14px;
+  line-height: 14px;
+  color: var(--muted);
+  font-size: 11px;
 }
 
 .app__icon {
   position: relative;
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
-  border: 1px solid var(--hairline-strong);
-  border-radius: 13px;
-  background: linear-gradient(180deg, #1c3052, #14223b);
+  width: 50px;
+  height: 50px;
+  border-radius: 19px;
+  background: var(--tone);
+  box-shadow: 0 5px 12px rgba(1, 10, 30, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.55);
+  color: #fff;
 }
 
 .app__icon svg {
-  width: 21px;
-  height: 21px;
-}
-
-.app--primary .app__icon {
-  border-color: transparent;
-  background: var(--accent-grad);
-  color: var(--on-accent);
-}
-
-.app--rec .app__icon svg {
-  color: #ff8a84;
+  width: 25px;
+  height: 25px;
 }
 
 .app:disabled {
@@ -145,18 +137,35 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 8px 8px 12px;
-  border: 1px solid rgba(255, 69, 58, 0.45);
-  border-radius: var(--radius);
+  padding: 6px 6px 6px 18px;
+  border-radius: var(--pill);
+  background: linear-gradient(120deg, rgba(255, 90, 80, 0.42), rgba(255, 90, 80, 0.12));
 }
 
 .live__dot {
-  width: 9px;
-  height: 9px;
+  width: 11px;
+  height: 11px;
   border-radius: 50%;
-  background: var(--rec);
+  background: #ff6257;
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+.live.is-paused {
+  background: linear-gradient(120deg, rgba(255, 200, 70, 0.42), rgba(255, 200, 70, 0.1));
+}
+
+.live.is-paused .live__dot {
+  background: var(--warn);
+  animation: none;
 }
 
 .live__text {
   flex: 1;
+  font-weight: 600;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
 }

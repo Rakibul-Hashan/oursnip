@@ -13,6 +13,9 @@ pub struct Plan {
     pub width: u32,
     pub height: u32,
     pub fps: u32,
+    /// Constant quality for the encoder: 16 (best) … 51.
+    pub qp: u32,
+    /// For encoders without constant quality, and for the size estimate.
     pub video_bps: u32,
     pub audio_bps: u32,
     pub hevc: bool,
@@ -58,6 +61,17 @@ pub fn output_size(src_w: u32, src_h: u32, resolution: &str) -> (u32, u32) {
     (even(w), even(h))
 }
 
+/// Lower = sharper. 17 cannot be told from the screen, 36 is clearly soft.
+fn qp_of(quality: &str) -> u32 {
+    match quality {
+        "tiny" => 35,
+        "small" => 30,
+        "high" => 20,
+        "original" => 16,
+        _ => 25, // balanced
+    }
+}
+
 /// "Original" quality always keeps every pixel, whatever the resolution setting.
 pub fn resolution_of(settings: &Settings) -> &str {
     if settings.video_quality == "original" { "source" } else { &settings.video_resolution }
@@ -80,7 +94,7 @@ pub fn plan(settings: &Settings, src_w: u32, src_h: u32, with_audio: bool) -> Pl
         (true, "high" | "original") => 192_000,
         _ => 128_000,
     };
-    Plan { width, height, fps, video_bps, audio_bps, hevc }
+    Plan { width, height, fps, qp: qp_of(&settings.video_quality), video_bps, audio_bps, hevc }
 }
 
 /// Where a source picture goes on the canvas.
@@ -108,15 +122,23 @@ pub fn layout(sw: u32, sh: u32, ow: u32, oh: u32) -> Layout {
     Layout { w, h, x: (ow - w) / 2, y: (oh - h) / 2, scaled: true }
 }
 
-/// Copy the top-left `l.w`×`l.h` of `rows` (top-down, `stride` px per row)
-/// into the bottom-up canvas.
-pub fn blit_flipped(canvas: &mut [u8], cw: u32, ch: u32, rows: &[u8], stride: u32, l: Layout) {
+/// Copy `l.w`×`l.h` pixels of `src` (`stride` px per row, starting at `from`)
+/// to their place on the canvas. Both are top-down.
+pub fn blit(canvas: &mut [u8], cw: u32, src: &[u8], stride: u32, from: (u32, u32), l: Layout) {
     let (cw, w, stride) = (cw as usize, l.w as usize, stride as usize);
     for r in 0..l.h as usize {
-        let dst_row = ch as usize - 1 - (l.y as usize + r);
-        let dst = (dst_row * cw + l.x as usize) * 4;
-        let src = r * stride * 4;
-        canvas[dst..dst + w * 4].copy_from_slice(&rows[src..src + w * 4]);
+        let dst = ((l.y as usize + r) * cw + l.x as usize) * 4;
+        let at = ((from.1 as usize + r) * stride + from.0 as usize) * 4;
+        canvas[dst..dst + w * 4].copy_from_slice(&src[at..at + w * 4]);
+    }
+}
+
+/// Bottom-up copy, the layout the fallback encoder expects.
+pub fn flip_rows(px: &[u8], w: u32, out: &mut Vec<u8>) {
+    out.clear();
+    out.reserve(px.len());
+    for row in px.chunks_exact(w as usize * 4).rev() {
+        out.extend_from_slice(row);
     }
 }
 
@@ -189,14 +211,16 @@ mod tests {
     }
 
     #[test]
-    fn flips_rows_and_skips_the_cut_column() {
+    fn copies_a_moved_area_and_skips_the_cut_column() {
+        // 4×2 screen; keep the 2×2 part that starts at x=1.
+        let screen: Vec<u8> = [9u8, 1, 2, 9, 9, 3, 4, 9].iter().flat_map(|v| [*v; 4]).collect();
         let mut canvas = vec![0u8; 2 * 2 * 4];
-        // 3 px per row, only 2 are kept.
-        let rows: Vec<u8> = [1u8, 1, 9, 2, 2, 9].iter().flat_map(|v| [*v; 4]).collect();
-        blit_flipped(&mut canvas, 2, 2, &rows, 3, layout(3, 2, 2, 2));
-        assert_eq!(canvas[0], 2, "row 0 of the canvas is the bottom row");
-        assert_eq!(canvas[8], 1);
-        assert!(!canvas.contains(&9));
+        blit(&mut canvas, 2, &screen, 4, (1, 0), layout(3, 2, 2, 2));
+        let got: Vec<u8> = canvas.chunks_exact(4).map(|p| p[0]).collect();
+        assert_eq!(got, [1, 2, 3, 4]);
+        let mut flipped = Vec::new();
+        flip_rows(&canvas, 2, &mut flipped);
+        assert_eq!(flipped[0], 3);
     }
 
     #[test]

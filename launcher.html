@@ -6,7 +6,7 @@
     <title>Quick access</title>
   </head>
   <body>
-    <main class="panel">
+    <main class="panel rim">
       <header class="panel__head">
         <img src="/src/assets/app-icon.png" alt="" width="24" height="24" />
         <h1 id="name"></h1>
@@ -15,9 +15,10 @@
 
       <div class="live" id="live" hidden>
         <span class="live__dot" aria-hidden="true"></span>
-        <span class="live__text">Recording</span>
-        <button type="button" class="btn" id="live-show">Show toolbar</button>
-        <button type="button" class="btn btn--primary" id="live-stop">Stop</button>
+        <span class="live__text" id="live-text">Recording</span>
+        <button type="button" class="dock__tile" id="live-pause"></button>
+        <button type="button" class="dock__tile" id="live-show" title="Show the toolbar" aria-label="Show the toolbar"></button>
+        <button type="button" class="dock__tile" id="live-stop" data-tone="red"></button>
       </div>
 
       <div class="tiles" id="tiles"></div>

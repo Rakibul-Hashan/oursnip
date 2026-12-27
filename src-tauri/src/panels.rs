@@ -14,9 +14,9 @@ use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, WebviewUrl, WebviewWi
 pub const LAUNCHER: &str = "launcher";
 pub const ALERT: &str = "alert";
 
-const LAUNCHER_SIZE: (f64, f64) = (344.0, 476.0);
-const ALERT_SIZE: (f64, f64) = (300.0, 292.0);
-const BG: tauri::window::Color = tauri::window::Color(10, 18, 34, 255);
+/// Sizes include a 14 px transparent margin for the shadow.
+const LAUNCHER_SIZE: (f64, f64) = (400.0, 560.0);
+const ALERT_SIZE: (f64, f64) = (340.0, 330.0);
 
 #[derive(Default)]
 pub struct PanelState {
@@ -35,19 +35,38 @@ fn panel(app: &AppHandle, label: &str, page: &str, title: &str, size: (f64, f64)
         .inner_size(size.0, size.1)
         .decorations(false)
         .resizable(false)
-        .shadow(true)
+        .shadow(false)
+        .transparent(true)
         .skip_taskbar(true)
         .always_on_top(true)
         .visible(false)
         // Never part of a screenshot or recording.
         .content_protected(true)
-        .background_color(BG)
         .build()
         .map_err(|e| log::warn!("{label} window: {e}"))
         .ok()
 }
 
 // ---------------------------------------------------------------- launcher --
+
+/// Hotkey: same panel, in the bottom right corner of the current screen.
+pub fn toggle_launcher_from_keyboard(app: &AppHandle) {
+    if app.get_webview_window(LAUNCHER).is_some_and(|w| w.is_visible().unwrap_or(false)) {
+        return hide_launcher(app);
+    }
+    let monitor = app
+        .cursor_position()
+        .ok()
+        .and_then(|c| app.monitor_from_point(c.x, c.y).ok().flatten())
+        .or_else(|| app.primary_monitor().ok().flatten());
+    if let Some(m) = monitor {
+        let (p, s) = (m.position(), m.size());
+        toggle_launcher(app, PhysicalPosition::new(
+            f64::from(p.x + s.width as i32 - 1),
+            f64::from(p.y + s.height as i32 - 1),
+        ));
+    }
+}
 
 /// Open next to the tray icon, or close it when it is already open.
 pub fn toggle_launcher(app: &AppHandle, at: PhysicalPosition<f64>) {
@@ -66,7 +85,7 @@ pub fn toggle_launcher(app: &AppHandle, at: PhysicalPosition<f64>) {
         let s = m.scale_factor();
         let (pw, ph) = ((LAUNCHER_SIZE.0 * s) as i32, (LAUNCHER_SIZE.1 * s) as i32);
         let area = m.work_area();
-        let gap = (10.0 * s) as i32;
+        let gap = 0; // the window has its own margin
         let (left, top) = (area.position.x + gap, area.position.y + gap);
         let right = area.position.x + area.size.width as i32 - pw - gap;
         let bottom = area.position.y + area.size.height as i32 - ph - gap;

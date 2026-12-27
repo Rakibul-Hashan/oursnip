@@ -7,7 +7,7 @@
 
 body {
   margin: 0;
-  background: var(--page-bg);
+  background: var(--page-grad) fixed;
   color: var(--text);
   font: 14px/1.5 var(--font);
   -webkit-font-smoothing: antialiased;
@@ -55,10 +55,23 @@ p {
 /* ------------------------------------------------------------------ panels -- */
 .card {
   position: relative;
-  padding: 16px 18px;
-  background: var(--panel);
-  border: 1px solid var(--hairline);
+  padding: 18px 22px;
   border-radius: var(--radius);
+  background: var(--glass);
+  box-shadow: 0 10px 30px rgba(1, 9, 28, 0.2), inset 0 1px 14px rgba(190, 236, 255, 0.07);
+}
+
+.card::before,
+.btn::before,
+dialog.alert::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background: var(--rim);
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
 }
 
 .card h2 {
@@ -105,11 +118,11 @@ select {
 
 input:not([type="checkbox"], [type="range"], [type="color"]),
 select {
-  min-height: 34px;
-  padding: 5px 10px;
-  background: var(--raised);
-  border: 1px solid var(--hairline-strong);
-  border-radius: var(--radius-sm);
+  min-height: 36px;
+  padding: 5px 15px;
+  background: var(--well);
+  border: 1px solid rgba(190, 228, 255, 0.24);
+  border-radius: var(--pill);
 }
 
 input::placeholder {
@@ -122,22 +135,31 @@ select {
 }
 
 select option {
-  background: var(--raised);
+  background: #0c2850;
 }
 
 :is(input, select, button, a, summary):focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
+  outline: 2px solid #fff;
+  outline-offset: 2px;
 }
 
 input[type="color"] {
-  width: 52px;
-  height: 32px;
-  padding: 3px;
-  background: var(--raised);
-  border: 1px solid var(--hairline-strong);
-  border-radius: var(--radius-sm);
+  width: 58px;
+  height: 34px;
+  padding: 4px;
+  background: var(--well);
+  border: 1px solid rgba(190, 228, 255, 0.24);
+  border-radius: var(--pill);
   cursor: pointer;
+}
+
+input[type="color"]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+input[type="color"]::-webkit-color-swatch {
+  border: 0;
+  border-radius: var(--pill);
 }
 
 /* Checkbox drawn as a switch. */
@@ -155,11 +177,12 @@ input[type="color"] {
   flex: none;
   appearance: none;
   position: relative;
-  width: 38px;
-  height: 22px;
+  width: 44px;
+  height: 26px;
   margin: 0;
-  border-radius: 11px;
-  background: #2a3b57;
+  border-radius: var(--pill);
+  background: linear-gradient(180deg, rgba(2, 10, 28, 0.6), rgba(120, 180, 240, 0.28));
+  box-shadow: inset 0 0 0 1px rgba(200, 234, 255, 0.24);
   cursor: pointer;
   transition: background-color 0.15s ease-out;
 }
@@ -169,10 +192,11 @@ input[type="color"] {
   position: absolute;
   top: 3px;
   left: 3px;
-  width: 16px;
-  height: 16px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
-  background: #fff;
+  background: linear-gradient(180deg, #fff, #d3e8fb);
+  box-shadow: 0 2px 5px rgba(0, 10, 30, 0.45);
   transition: transform 0.15s ease-out;
 }
 
@@ -181,31 +205,34 @@ input[type="color"] {
 }
 
 .switch input:checked::after {
-  transform: translateX(16px);
+  transform: translateX(18px);
 }
 
 .btn {
-  min-height: 34px;
-  padding: 5px 14px;
-  border: 1px solid var(--hairline-strong);
-  border-radius: var(--radius-sm);
-  background: var(--raised);
+  position: relative;
+  min-height: 36px;
+  padding: 5px 18px;
+  border: 0;
+  border-radius: var(--pill);
+  background: var(--glass);
   color: var(--text);
   font: inherit;
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
-  transition: background-color 0.12s ease-out;
 }
 
 .btn:hover:not(:disabled) {
-  background: var(--raised-hover);
+  background: var(--glass-hover);
 }
 
 .btn--ghost {
-  border-color: transparent;
   background: transparent;
   color: var(--muted);
+}
+
+.btn--ghost::before {
+  content: none;
 }
 
 .btn--ghost:hover:not(:disabled) {
@@ -213,14 +240,14 @@ input[type="color"] {
 }
 
 .btn--primary {
-  border-color: transparent;
   background: var(--accent-grad);
+  box-shadow: 0 6px 18px rgba(24, 160, 255, 0.32), inset 0 1px 1px rgba(255, 255, 255, 0.6);
   color: var(--on-accent);
   font-weight: 600;
 }
 
 .btn--primary:hover:not(:disabled) {
-  background: linear-gradient(135deg, #38bdf8, #67e8f9);
+  background: linear-gradient(135deg, #46b0ff, #5ce4fb 60%, #b3f8ff);
 }
 
 .btn:disabled {
@@ -230,11 +257,11 @@ input[type="color"] {
 
 kbd {
   display: inline-block;
-  min-width: 22px;
-  padding: 1px 6px;
-  border: 1px solid var(--hairline-strong);
-  border-radius: 5px;
-  background: var(--raised);
+  min-width: 24px;
+  padding: 1px 9px;
+  border-radius: var(--pill);
+  background: var(--glass);
+  box-shadow: inset 0 0 0 1px rgba(210, 238, 255, 0.26);
   color: var(--text);
   font: 12px/1.5 var(--font);
   text-align: center;
@@ -256,28 +283,28 @@ kbd {
   grid-auto-flow: column;
   grid-auto-columns: 1fr;
   gap: 2px;
-  height: 12px;
+  height: 13px;
 }
 
 .level__bar i {
-  border-radius: 2px;
-  background: #22334f;
+  border-radius: var(--pill);
+  background: rgba(2, 12, 32, 0.45);
 }
 
 .level__bar i[data-on] {
-  background: var(--accent);
+  background: linear-gradient(180deg, #b8f3ff, #22b8f4);
 }
 
 .level__bar i[data-on="warn"] {
-  background: var(--warn);
+  background: linear-gradient(180deg, #ffe7a3, #f5b21c);
 }
 
 .level__bar i[data-on="crit"] {
-  background: var(--danger);
+  background: linear-gradient(180deg, #ffb0a8, #f0424a);
 }
 
 .level__bar i[data-on="ok"] {
-  background: var(--ok);
+  background: linear-gradient(180deg, #a9f7cd, #1fc27e);
 }
 
 .level input[type="range"] {
@@ -286,19 +313,19 @@ kbd {
   width: 100%;
   height: 28px;
   margin: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--pill);
   background: transparent;
   cursor: pointer;
 }
 
 .level input[type="range"]::-webkit-slider-thumb {
   appearance: none;
-  width: 10px;
-  height: 24px;
+  width: 14px;
+  height: 26px;
   border: 0;
-  border-radius: 5px;
-  background: #fff;
-  box-shadow: 0 0 0 3px var(--panel), 0 2px 6px rgba(0, 0, 0, 0.6);
+  border-radius: var(--pill);
+  background: linear-gradient(180deg, #fff, #cfe6fa);
+  box-shadow: 0 3px 9px rgba(0, 10, 30, 0.6);
 }
 
 .slider {
@@ -321,9 +348,9 @@ kbd {
 .segments {
   display: flex;
   padding: 3px;
-  border: 1px solid var(--hairline-strong);
-  border-radius: 9px;
-  background: var(--page-bg);
+  border-radius: var(--pill);
+  background: var(--well);
+  box-shadow: inset 0 0 0 1px rgba(190, 228, 255, 0.18);
 }
 
 .segments label {
@@ -342,18 +369,20 @@ kbd {
 .segments span {
   display: block;
   padding: 3px 12px;
-  border-radius: 6px;
+  border-radius: var(--pill);
   color: var(--muted);
   white-space: nowrap;
 }
 
 .segments input:checked + span {
-  background: var(--raised-hover);
-  color: var(--text);
+  background: var(--accent-grad);
+  color: var(--on-accent);
+  font-weight: 600;
 }
 
 .segments input:focus-visible + span {
-  box-shadow: var(--focus-ring);
+  outline: 2px solid #fff;
+  outline-offset: 1px;
 }
 
 /* -------------------------------------------------------- scroll-edge fade -- */
@@ -362,7 +391,7 @@ kbd {
   --fade-bottom: 0px;
   overflow-y: auto;
   scrollbar-width: thin;
-  scrollbar-color: #2c4164 transparent;
+  scrollbar-color: rgba(180, 226, 255, 0.35) transparent;
   mask-image: linear-gradient(
     to bottom,
     transparent,
@@ -439,14 +468,14 @@ kbd {
 }
 
 dialog.alert {
-  border: 1px solid var(--hairline-strong);
-  border-radius: var(--radius-lg);
-  background: linear-gradient(180deg, #15243f, #0c1526);
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
+  border: 0;
+  border-radius: 34px;
+  background: var(--shelf-grad);
+  box-shadow: 0 30px 80px rgba(0, 6, 20, 0.6);
 }
 
 dialog.alert::backdrop {
-  background: rgba(3, 7, 15, 0.66);
+  background: rgba(3, 12, 32, 0.6);
 }
 
 /* ----------------------------------------------------------------- support -- */

@@ -4,14 +4,14 @@
   box-sizing: border-box;
 }
 
-/* The window itself is the dock's shelf: sizes match BAR_FULL / BAR_MINI in
-   src-tauri/src/record.rs (444×60 and 124×36 logical px). */
+/* The window is transparent with a 12 px margin for the shadow; sizes match
+   BAR_FULL / BAR_MINI in src-tauri/src/record.rs (480×92 and 148×64). */
 html,
 body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: linear-gradient(180deg, #15243f, #0a1222);
+  background: transparent;
   color: var(--text);
   font: 13px/1.25 var(--font);
   user-select: none;
@@ -19,7 +19,7 @@ body {
 }
 
 body {
-  box-shadow: inset 0 1px 0 rgba(170, 228, 255, 0.22), inset 0 0 0 1px var(--hairline-strong);
+  padding: 12px;
 }
 
 .bar {
@@ -28,7 +28,10 @@ body {
   align-items: center;
   gap: 12px;
   height: 100%;
-  padding: 0 12px 0 16px;
+  padding: 0 15px 0 24px;
+  border-radius: var(--pill);
+  background: var(--shelf-grad);
+  box-shadow: 0 5px 12px rgba(1, 8, 24, 0.5), inset 0 1px 14px rgba(180, 234, 255, 0.16);
 }
 
 .info {
@@ -104,13 +107,11 @@ body {
 }
 
 .tile--rec {
-  border-color: transparent;
-  background: var(--rec);
-  color: #fff;
+  background: linear-gradient(145deg, #ff8d80, #e32338);
 }
 
 .tile--rec:hover:not(:disabled) {
-  background: #ff6961;
+  background: linear-gradient(145deg, #ffa79c, #f0394c);
 }
 
 [data-state="countdown"] .indicator {
@@ -157,7 +158,7 @@ body {
 }
 
 [data-mode="mini"].bar {
-  padding: 0 14px;
+  padding: 0 20px;
 }
 
 [data-mode="mini"] .tiles,
@@ -178,6 +179,7 @@ body {
   inset: 0;
   display: block;
   border: 0;
+  border-radius: var(--pill);
   background: transparent;
   cursor: pointer;
 }

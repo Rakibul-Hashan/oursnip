@@ -8,7 +8,8 @@
     "recbar",
     "picker",
     "launcher",
-    "alert"
+    "alert",
+    "recgrip"
   ],
   "permissions": [
     "core:default",

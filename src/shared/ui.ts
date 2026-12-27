@@ -89,7 +89,7 @@ export type AlertOptions = {
 };
 
 const CAUTION =
-  '<svg viewBox="0 0 28 28" aria-hidden="true"><path d="M12.3 4.200a2 2 0 013.4 0l9 16.300A2 2 0 0123 23.500H5a2 2 0 01-1.7-3z" fill="#fbbf24" stroke="#0c1526" stroke-width="1.5"/><path d="M14 10.500v6" stroke="#231a02" stroke-width="2.4" stroke-linecap="round"/><circle cx="14" cy="19.8" r="1.4" fill="#231a02"/></svg>';
+  '<svg viewBox="0 0 28 28" aria-hidden="true"><path d="M12.3 4.200a2 2 0 013.4 0l9 16.300A2 2 0 0123 23.500H5a2 2 0 01-1.7-3z" fill="#fbbf24" stroke="#0f2f5c" stroke-width="1.5"/><path d="M14 10.500v6" stroke="#231a02" stroke-width="2.4" stroke-linecap="round"/><circle cx="14" cy="19.8" r="1.4" fill="#231a02"/></svg>';
 
 /** Fill `box` with an alert: badged app icon, bold question, consequence, buttons. */
 export const renderAlert = (

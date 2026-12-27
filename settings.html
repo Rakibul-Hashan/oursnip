@@ -17,7 +17,7 @@
 
       <main class="content" id="content">
         <!-- ------------------------------------------------------- overview -->
-        <section class="pane" data-pane="home" data-title="Overview" data-icon="home">
+        <section class="pane" data-pane="home" data-tint="cyan" data-title="Overview" data-icon="home">
           <div class="bento">
             <article class="card tile tile--capture">
               <h2>Take a screenshot</h2>
@@ -52,33 +52,19 @@
         </section>
 
         <!-- ------------------------------------------------------- hotkeys -->
-        <section class="pane" data-pane="hotkeys" data-title="Hotkeys" data-icon="keyboard">
+        <section class="pane" data-pane="hotkeys" data-tint="slate" data-title="Hotkeys" data-icon="keyboard">
           <div class="problems" id="hotkey-errors" hidden></div>
-          <div class="card">
-            <label class="row">
-              <span>Capture area</span>
-              <span class="hotkey">
-                <input id="hotkeyCapture" class="hotkey__input" readonly />
-                <button type="button" class="btn btn--ghost" data-clear="hotkeyCapture">Clear</button>
-              </span>
-            </label>
-            <label class="row">
-              <span>Save full screen instantly</span>
-              <span class="hotkey">
-                <input id="hotkeyInstantSave" class="hotkey__input" readonly />
-                <button type="button" class="btn btn--ghost" data-clear="hotkeyInstantSave">Clear</button>
-              </span>
-            </label>
-          </div>
+          <div id="hotkey-groups" class="keys"></div>
           <p class="note">
-            Click a box and press the new keys. While recording, the capture hotkey stops the recording. If Print
+            Click a box and press the new keys. Esc keeps the old keys. While recording, the capture hotkey also stops
+            the recording. If Print
             Screen opens the Snipping Tool on Windows 11, turn off <em>Settings → Accessibility → Keyboard → “Use the
             Print screen key to open screen capture”</em> and restart this app.
           </p>
         </section>
 
         <!-- ---------------------------------------------------- screenshots -->
-        <section class="pane" data-pane="saving" data-title="Screenshots" data-icon="save">
+        <section class="pane" data-pane="saving" data-tint="blue" data-title="Screenshots" data-icon="images">
           <div class="card">
             <h2>Saving</h2>
             <label class="row">
@@ -114,7 +100,7 @@
         </section>
 
         <!-- ------------------------------------------------------ scrolling -->
-        <section class="pane" data-pane="scroll" data-title="Scrolling" data-icon="scroll" id="card-scroll">
+        <section class="pane" data-pane="scroll" data-tint="violet" data-title="Scrolling" data-icon="scroll" id="card-scroll">
           <p class="note feature-missing" hidden>This build was made without scrolling capture.</p>
           <div class="card">
             <label class="switch"><span>Show the scrolling capture button</span><input id="enableScrolling" type="checkbox" /></label>
@@ -135,7 +121,7 @@
         </section>
 
         <!-- ---------------------------------------------------------- video -->
-        <section class="pane" data-pane="video" data-title="Video" data-icon="video" id="card-video">
+        <section class="pane" data-pane="video" data-tint="red" data-title="Video" data-icon="video" id="card-video">
           <p class="note feature-missing" hidden>This build was made without video recording.</p>
           <div class="card">
             <h2>Picture</h2>
@@ -155,7 +141,7 @@
                 <option value="hevc">HEVC (about a third smaller)</option>
               </select>
             </label>
-            <p class="estimate"><strong id="video-estimate"></strong> <span class="muted">per hour, at most, on a 1920×1080 screen</span></p>
+            <p class="estimate"><strong id="video-estimate"></strong> <span class="muted">per hour with constant movement on a 1920×1080 screen. A mostly still screen takes far less.</span></p>
           </div>
           <div class="card">
             <h2>Sound and pointer</h2>
@@ -181,7 +167,7 @@
         </section>
 
         <!-- ------------------------------------------------------------ gif -->
-        <section class="pane" data-pane="gif" data-title="GIF" data-icon="gif" id="card-gif">
+        <section class="pane" data-pane="gif" data-tint="orange" data-title="GIF" data-icon="gif" id="card-gif">
           <p class="note feature-missing" hidden>This build was made without GIF recording.</p>
           <div class="card">
             <label class="switch"><span>Show the record GIF button</span><input id="enableGif" type="checkbox" /></label>
@@ -195,7 +181,7 @@
         </section>
 
         <!-- -------------------------------------------------------- toolbar -->
-        <section class="pane" data-pane="toolbar" data-title="Recording toolbar" data-icon="pause">
+        <section class="pane" data-pane="toolbar" data-tint="amber" data-title="Recording toolbar" data-icon="toolbar">
           <div class="card">
             <label class="row">
               <span>Countdown before recording<small>For GIF and video</small></span>
@@ -223,7 +209,7 @@
         </section>
 
         <!-- --------------------------------------------------------- upload -->
-        <section class="pane" data-pane="upload" data-title="Upload" data-icon="upload">
+        <section class="pane" data-pane="upload" data-tint="green" data-title="Upload" data-icon="upload">
           <div class="card">
             <label class="row row--stack">
               <span>ImgBB API key<small>Optional. Turns on Upload and Search similar.</small></span>
@@ -240,7 +226,7 @@
         </section>
 
         <!-- -------------------------------------------------------- updates -->
-        <section class="pane" data-pane="updates" data-title="Updates" data-icon="update" id="card-update">
+        <section class="pane" data-pane="updates" data-tint="cyan" data-title="Updates" data-icon="update" id="card-update">
           <p class="note feature-missing" hidden>This build was made without auto-update.</p>
           <div class="card">
             <div class="row">
@@ -258,7 +244,7 @@
         </section>
 
         <!-- ---------------------------------------------------------- about -->
-        <section class="pane" data-pane="about" data-title="About and support" data-icon="heart">
+        <section class="pane" data-pane="about" data-tint="pink" data-title="About and support" data-icon="heart">
           <div class="card about">
             <img src="/src/assets/app-icon.png" alt="" width="72" height="72" />
             <div>

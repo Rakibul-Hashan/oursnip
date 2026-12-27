@@ -1,0 +1,36 @@
+/* Window is 104×32 logical px (GRIP_SIZE in src-tauri/src/record.rs). */
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.grip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--pill);
+  background: linear-gradient(145deg, #ff7c70, #d81f36);
+  color: #fff;
+  font: 600 13px/1 var(--font);
+  cursor: grab;
+  touch-action: none;
+}
+
+.grip:active {
+  cursor: grabbing;
+}
+
+.grip:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -4px;
+}

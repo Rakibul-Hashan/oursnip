@@ -1,8 +1,11 @@
 //! System tray icon. Left-click opens the quick-access launcher, right-click a
 //! plain menu (which also works when a WebView cannot be shown).
 
-use crate::{capture, commands, panels, record, updater::UpdateState, APP_NAME};
-use std::sync::Mutex;
+use crate::{capture, commands, panels, record, state::AppState, updater::UpdateState, APP_NAME};
+use std::{
+    sync::{atomic::Ordering, Mutex},
+    time::Duration,
+};
 use tauri::{
     Emitter,
     menu::{Menu, MenuItem, PredefinedMenuItem},
@@ -16,15 +19,56 @@ pub struct TrayState {
     recording_items: Mutex<Vec<MenuItem<Wry>>>,
 }
 
-/// Enable "Stop recording" / "Show toolbar" and mark the tooltip.
+/// Red dot that breathes, one full cycle.
+const REC_FRAMES: [&[u8]; 6] = [
+    include_bytes!("../icons/tray-rec-0.png"),
+    include_bytes!("../icons/tray-rec-1.png"),
+    include_bytes!("../icons/tray-rec-2.png"),
+    include_bytes!("../icons/tray-rec-3.png"),
+    include_bytes!("../icons/tray-rec-4.png"),
+    include_bytes!("../icons/tray-rec-5.png"),
+];
+const PAUSED_ICON: &[u8] = include_bytes!("../icons/tray-paused.png");
+
+/// Enable the recording items and show the state in the icon itself.
 pub fn set_recording(app: &AppHandle, on: bool) {
     for item in app.state::<TrayState>().recording_items.lock().unwrap().iter() {
         let _ = item.set_enabled(on);
     }
-    if let Some(tray) = app.tray_by_id("main") {
-        let tip = if on { format!("{APP_NAME} is recording") } else { APP_NAME.to_string() };
-        let _ = tray.set_tooltip(Some(tip));
+    if on {
+        let app = app.clone();
+        std::thread::spawn(move || animate(&app));
     }
+}
+
+/// Runs until the recording ends; `hotkeys::set_recording(false)` restores the icon.
+fn animate(app: &AppHandle) {
+    let Some(tray) = app.tray_by_id("main") else { return };
+    let load = |b: &[u8]| tauri::image::Image::from_bytes(b).ok();
+    let frames: Vec<_> = REC_FRAMES.iter().filter_map(|b| load(b)).collect();
+    let paused_icon = load(PAUSED_ICON);
+    if frames.is_empty() {
+        return;
+    }
+    let mut was_paused = None;
+    let mut n = 0usize;
+    while app.state::<AppState>().rec_busy.load(Ordering::SeqCst) {
+        let paused = record::last_status(app).is_some_and(|s| s.state == "paused");
+        if was_paused != Some(paused) {
+            let what = if paused { "recording paused" } else { "recording" };
+            let _ = tray.set_tooltip(Some(format!("{APP_NAME}: {what}")));
+        }
+        if !paused {
+            let _ = tray.set_icon(Some(frames[n % frames.len()].clone()));
+            n += 1;
+        } else if was_paused != Some(true) {
+            let _ = tray.set_icon(paused_icon.clone());
+        }
+        was_paused = Some(paused);
+        std::thread::sleep(Duration::from_millis(220));
+    }
+    // A frame may have been set just after the icon was restored.
+    crate::updater::refresh_tray(app);
 }
 
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
@@ -32,8 +76,9 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let instant_item = MenuItem::with_id(app, "instant", "Save full screen", true, None::<&str>)?;
     let video_item = MenuItem::with_id(app, "video", "Record video…", true, None::<&str>)?;
     let stop_item = MenuItem::with_id(app, "rec-stop", "Stop recording", false, None::<&str>)?;
+    let pause_item = MenuItem::with_id(app, "rec-pause", "Pause / resume recording", false, None::<&str>)?;
     let bar_item = MenuItem::with_id(app, "rec-bar", "Show recording toolbar", false, None::<&str>)?;
-    *app.state::<TrayState>().recording_items.lock().unwrap() = vec![stop_item.clone(), bar_item.clone()];
+    *app.state::<TrayState>().recording_items.lock().unwrap() = vec![stop_item.clone(), pause_item.clone(), bar_item.clone()];
     let support_item = MenuItem::with_id(app, "support", "☕ Support me", true, None::<&str>)?;
     let sep0 = PredefinedMenuItem::separator(app)?;
     let folder_item = MenuItem::with_id(app, "folder", "Open screenshots folder", true, None::<&str>)?;
@@ -51,6 +96,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
             &video_item,
             &sep0,
             &stop_item,
+            &pause_item,
             &bar_item,
             &sep1,
             &folder_item,
@@ -87,6 +133,9 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
                     std::thread::spawn(move || commands::show_picker(&app));
                 }
                 "rec-stop" => record::request_stop(&app),
+                "rec-pause" => {
+                    record::toggle_pause(&app);
+                }
                 "rec-bar" => {
                     std::thread::spawn(move || record::set_bar_mode(&app, record::BarMode::Full));
                 }
