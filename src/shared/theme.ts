@@ -3,6 +3,7 @@
  * windows when it changes; localStorage only avoids a flash on the first paint.
  */
 import "./theme.css";
+import "./select.css";
 import { invoke, isTauri, listen } from "./api";
 
 export type Theme = "dark" | "light";

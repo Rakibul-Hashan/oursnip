@@ -1,13 +1,52 @@
-/** "What's new" for the running version, and what is planned. Edit with every release. */
+/** Version history and plans, shown in the app. Edit with every release, together with CHANGELOG.md. */
 import type { IconName, Tone } from "./icons";
 
-export const WHATS_NEW: string[] = [
-  "Set up a recording before it starts: area, screen, sound, microphone and timer in one bar.",
-  "A big 3-2-1 in the middle of the area you record.",
-  "The dashed outline stays while recording. Drag any side of it to move the area.",
-  "Recent: your screenshots, GIFs and videos in one place.",
-  "Simple by default. Switch to Advanced at the bottom left for every option.",
-  "Double-click the tray icon to open the app.",
+export type Release = { version: string; date: string; changes: string[] };
+
+/** Newest first; the first one is the running version. */
+export const RELEASES: Release[] = [
+  {
+    version: "0.9.0",
+    date: "28 Dec 2026",
+    changes: [
+      "Highlight the mouse and show every click in videos and GIFs.",
+      "Show the keys you press: shortcuts only, or everything you type.",
+      "Zoom that follows the mouse, when you click or all the time.",
+      "Mouse click sound in videos.",
+      "Updates are noticed much sooner, so the badge appears by itself.",
+      "Dropdowns in the look of the app, and a better collapse handle on the recording toolbar.",
+    ],
+  },
+  {
+    version: "0.8.0",
+    date: "28 Dec 2026",
+    changes: [
+      "Set up a recording before it starts: area, screen, sound, microphone and timer in one bar.",
+      "A big 3-2-1 in the middle of the area, and a dashed outline you can drag.",
+      "Recent files, Simple and Advanced settings, a new app window.",
+      "Double-click the tray icon to open the app.",
+    ],
+  },
+  {
+    version: "0.7.0",
+    date: "28 Dec 2026",
+    changes: ["Light and dark mode.", "Collapse the recording toolbar to a circle you can put anywhere."],
+  },
+  {
+    version: "0.6.0",
+    date: "28 Dec 2026",
+    changes: ["New video encoder with much sharper text.", "Hotkeys for every action.", "Move the area while recording."],
+  },
+  {
+    version: "0.5.0",
+    date: "27 Dec 2026",
+    changes: ["Original quality.", "Countdown, delayed screenshots and automatic stop.", "Hide the recording toolbar."],
+  },
+  {
+    version: "0.4.0",
+    date: "27 Dec 2026",
+    changes: ["Video recording of an area, a screen or one window, with sound."],
+  },
 ];
 
 export type Plan = { icon: IconName; tone: Tone; title: string; text: string };
@@ -15,6 +54,5 @@ export type Plan = { icon: IconName; tone: Tone; title: string; text: string };
 export const ROADMAP: Plan[] = [
   { icon: "camera", tone: "pink", title: "Webcam in your video", text: "Your face in a corner while you record the screen." },
   { icon: "windows", tone: "blue", title: "Several sources at once", text: "Two windows, a screen and a webcam in one recording." },
-  { icon: "cursor", tone: "violet", title: "Zoom that follows the mouse", text: "Moves in on what you are doing, for tutorials." },
   { icon: "screen", tone: "slate", title: "OurSnip for Mac", text: "The same app on macOS." },
 ];

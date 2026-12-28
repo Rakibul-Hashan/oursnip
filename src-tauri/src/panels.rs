@@ -113,6 +113,7 @@ pub fn toggle_launcher(app: &AppHandle, at: PhysicalPosition<f64>) {
     let _ = w.show();
     let _ = w.set_focus();
     let _ = w.emit_to(LAUNCHER, "launcher:open", ());
+    crate::updater::check_soon(app);
 }
 
 pub fn hide_launcher(app: &AppHandle) {

@@ -32,6 +32,7 @@ Press a key, select an area, and capture it the way you need.
 - [Building from source](#building-from-source)
 - [Releasing a new version](#releasing-a-new-version)
 - [Project structure](#project-structure)
+- [Changelog](#changelog)
 - [Known limitations](#known-limitations)
 
 ## Features
@@ -44,6 +45,7 @@ Press a key, select an area, and capture it the way you need.
 - **GIF recording.** Record any area to GIF. Pause, resume, stop, or cancel from a small bar.
 - **Video recording (MP4).** Record an area, a whole screen, or one window, with system sound and microphone. Choose the resolution (480p up to 4K), frame rate and quality, including **Original**, which keeps every pixel of the screen; H.264 or HEVC through Windows' built-in encoders, so nothing heavy is bundled. A recorded window keeps recording while other windows cover it.
 - **Set up before you start.** A bar with the area, screen or window, sound, microphone, pointer, quality and timer appears before every recording.
+- **Mouse and keys on screen.** Highlight the pointer and every click, show the keys you press, zoom in and follow the mouse, and add a click sound. Made for tutorials.
 - **Recent.** Everything you captured in one window: open, copy, show in folder, delete.
 - **Simple or Advanced.** The app starts with the options most people need. One switch shows the rest.
 - **Timers.** Countdown before a recording, delayed screenshots, and automatic stop.
@@ -121,12 +123,25 @@ The dashed outline sits *outside* the recorded area, so clicks and scrolling rea
 - Set the options in the bar at the bottom: area, full screen, another screen or one window; computer sound; which microphone; pointer; quality; timer. They are remembered.
 - **Start** counts 3-2-1 in the middle of the area. To skip the bar, turn it off in Settings → *Recording* (Advanced).
 
+### Mouse and keys
+Turn these on in Settings → *Mouse and keys*, or with the wand button in the bar before a recording.
+
+| Effect | Video | GIF |
+|---|---|---|
+| Highlight the mouse, with a ring for every click | Yes | Yes |
+| Show pressed keys: shortcuts only, or everything you type | Yes | Yes |
+| Zoom and follow the mouse: when you click, or all the time (1.25× to 3×) | Yes | No |
+| Mouse click sound | Yes | No |
+
+> [!CAUTION]
+> With **Everything I type**, passwords you type while recording are visible too. **Shortcuts only** never shows typed text. The keyboard is only watched while you record with this option on, and nothing is stored.
+
 ### Recording toolbar
 - It opens at the bottom centre of the screen; drag it anywhere.
 - While an area is recorded, drag any side of the outline, or the **Move** pill (its arrow keys work too), to move the area without stopping. The size stays the same: a video cannot change its size halfway.
 - The tray icon turns into a pulsing red dot while recording and an amber pause sign while paused.
 - **Pause / Resume**, **Stop** and **Discard** (asks first; you can switch the question off).
-- The **arrow** at the right end collapses everything into a circle with the time. Drag it anywhere, even onto the taskbar or another screen; it stays there for the next recording until you quit the app. Click it to get the toolbar back.
+- The **half-moon arrow** at the right end collapses everything into a circle with the time. Drag it anywhere, even onto the taskbar or another screen; it stays there for the next recording until you quit the app. Click it to get the toolbar back.
 - **Hide** removes everything from the screen while the recording goes on. Stop with your capture hotkey, or left-click the tray icon to stop or bring the toolbar back.
 - Settings → *Recording* sets the countdown and what is shown when a recording starts.
 
@@ -163,8 +178,9 @@ Options marked *Advanced* appear after you switch to **Advanced** at the bottom 
 | Scrolling capture | Show/hide the button, scroll step, wait time, maximum shots |
 | GIF recording | Show/hide the button, frames per second, maximum length, show the pointer |
 | Video recording | Show/hide the button, resolution, frames per second, quality, codec, system sound, microphone, pointer, videos folder |
+| Mouse and keys | Highlight, pressed keys, zoom, click sound. *Advanced:* how close the zoom goes |
 | Upload | Your free [ImgBB API key](https://api.imgbb.com/), which enables Upload and Search similar |
-| Updates | Check now, install updates, automatic checks on or off |
+| Updates | Check now, install updates, automatic checks on or off, version history, what is planned |
 | Recording | Countdown, toolbar / small circle / hidden, ask before discarding. *Advanced:* options bar, big countdown, dashed line, pulse, Move pill |
 | Theme | Light or dark. The switch is at the bottom of the Settings sidebar and in the quick-access panel |
 | About and support | Start with Windows, links to the author |
@@ -180,7 +196,7 @@ When a new version is published:
 - The tray icon shows a **green dot**, and the tray menu shows **Update to vX.Y.Z**.
 - **Settings → Updates** shows what's new. Click **Update now** to download, verify and install. OurSnip restarts by itself and opens its window with the changes. The same page lists what is planned next.
 
-OurSnip checks 20 seconds after it starts, then every 6 hours. You can turn this off in Settings. Updates come straight from this repository's [GitHub Releases](https://github.com/Rakibul-Hashan/oursnip/releases). There is no other server, and every update is signature-verified before it installs.
+OurSnip checks shortly after it starts, every half hour, and when you open the app or the quick-access panel. You can turn this off in Settings. Updates come straight from this repository's [GitHub Releases](https://github.com/Rakibul-Hashan/oursnip/releases). There is no other server, and every update is signature-verified before it installs.
 
 > [!NOTE]
 > Versions older than v0.3.0 have no updater. Install a newer version once by hand, and every update after that happens inside the app.
@@ -304,6 +320,8 @@ src-tauri/src/
   history.rs      Recent files: list, previews, copy, delete
   hotkeys.rs      Global hotkeys
   record.rs       Recording bar, outline and job control
+  effects.rs      Mouse and key effects: camera, drawing, click sound (unit-tested)
+  input.rs        Mouse and keyboard watcher while recording (Windows hooks)
   gif_rec.rs      GIF recorder               [feature: gif-recording]
   media/          MP4 encoder (Media Foundation), a crate of its own
   video_rec.rs    MP4 recorder (Windows)     [feature: video-recording]
@@ -325,6 +343,10 @@ website/                        Marketing site (deployed separately on Vercel)
 - Pixels travel as raw RGBA bytes rather than base64.
 - The window only appears after the frame is painted.
 - Frame memory is freed as soon as the editor closes.
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md).
 
 ## Known limitations
 

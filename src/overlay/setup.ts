@@ -4,6 +4,7 @@
  */
 import { invoke, type Settings, type VideoSources } from "../shared/api";
 import { ICONS, type IconName } from "../shared/icons";
+import { activeEffects, EffectsForm } from "../shared/effects-form";
 import { fillMic, readMic } from "../shared/mic";
 import { FPS_CHOICES, QUALITIES } from "../shared/video";
 
@@ -81,6 +82,7 @@ export class SetupBar {
       }
     }
     parts.push(
+      this.effectsButton(settings),
       this.field("timer", "Timer", TIMERS.map((t) => [String(t), t ? `${t} s` : "No timer"]), String(settings.recCountdown), (v) => ({
         recCountdown: Number(v),
       })),
@@ -191,6 +193,35 @@ export class SetupBar {
     sync();
     this.readers.push(() => read(value));
     return b;
+  }
+
+  /** Opens a small panel above the bar. */
+  private effectsButton(settings: Settings): HTMLElement {
+    const panel = make("div", "setup__panel");
+    panel.popover = "auto";
+    const title = document.createElement("h2");
+    title.textContent = "Mouse and keys";
+    const b = make("button", "dock__tile setup__effects");
+    b.type = "button";
+    b.innerHTML = ICONS.effects;
+    b.title = "Mouse and keys: highlight, zoom, pressed keys, click sound";
+    b.setAttribute("aria-label", "Mouse and keys");
+    b.popoverTargetElement = panel;
+    const badge = make("span", "badge-count");
+    const sync = (): void => {
+      const n = activeEffects(form.read());
+      badge.textContent = String(n);
+      badge.hidden = n === 0;
+    };
+    const form = new EffectsForm(sync, this.kind === "gif");
+    form.fill(settings);
+    sync();
+    b.append(badge);
+    panel.append(title, form.element);
+    this.readers.push(() => form.read());
+    const box = make("span", "setup__effects-box");
+    box.append(b, panel);
+    return box;
   }
 
   private startButton(): HTMLElement {

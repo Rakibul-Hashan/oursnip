@@ -5,6 +5,10 @@ mod capture;
 mod commands;
 #[cfg(feature = "gif-recording")]
 mod gif_rec;
+#[cfg(any(feature = "gif-recording", feature = "video-recording"))]
+mod effects;
+#[cfg(any(feature = "gif-recording", feature = "video-recording"))]
+mod input;
 mod history;
 mod hotkeys;
 mod output;

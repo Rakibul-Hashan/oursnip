@@ -10,7 +10,10 @@
 
 use crate::{state::AppState, SETTINGS};
 use serde::Serialize;
-use std::sync::Mutex;
+use std::{
+    sync::Mutex,
+    time::{Duration, Instant},
+};
 use tauri::{menu::MenuItem, AppHandle, Emitter, Manager, Wry};
 
 /// Shown in Settings. `state`: idle | checking | none | available | downloading | error | unavailable
@@ -29,6 +32,7 @@ pub struct UpdateStatus {
 #[derive(Default)]
 pub struct UpdateState {
     status: Mutex<UpdateStatus>,
+    last_check: Mutex<Option<Instant>>,
     #[cfg(feature = "auto-update")]
     pending: Mutex<Option<tauri_plugin_updater::Update>>,
     /// Tray menu entry, re-labelled when an update is found.
@@ -107,6 +111,7 @@ pub async fn check(app: &AppHandle, manual: bool) -> UpdateStatus {
         if current(app).state == "downloading" {
             return current(app);
         }
+        *app.state::<UpdateState>().last_check.lock().unwrap() = Some(Instant::now());
         if manual {
             publish(app, UpdateStatus { state: "checking", ..Default::default() });
         }
@@ -128,6 +133,8 @@ pub async fn check(app: &AppHandle, manual: bool) -> UpdateStatus {
             Ok(None) => publish(app, UpdateStatus { state: "none", ..Default::default() }),
             Err(e) => {
                 log::warn!("update check failed: {e}");
+                // Offline: the next occasion may try again at once.
+                *app.state::<UpdateState>().last_check.lock().unwrap() = None;
                 if manual {
                     publish(app, UpdateStatus {
                         state: "error",
@@ -225,18 +232,36 @@ pub async fn install(app: &AppHandle) -> Result<(), String> {
     }
 }
 
-/// Background checks: shortly after start, then every 6 hours.
+const FIRST_CHECK: Duration = Duration::from_secs(8);
+const CHECK_EVERY: Duration = Duration::from_secs(30 * 60);
+/// Opening the app or the quick-access panel checks again after this long.
+const FRESH_FOR: Duration = Duration::from_secs(3 * 60);
+
+/// Background checks: shortly after start, then every half hour.
 pub fn start_background_checks(app: &AppHandle) {
     if !cfg!(feature = "auto-update") {
         return;
     }
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
-        tokio_sleep(std::time::Duration::from_secs(20)).await;
+        tokio_sleep(FIRST_CHECK).await;
         loop {
             check(&app, false).await;
-            tokio_sleep(std::time::Duration::from_secs(6 * 60 * 60)).await;
+            tokio_sleep(CHECK_EVERY).await;
         }
+    });
+}
+
+/// The user is looking at the app: make sure the badge is up to date.
+pub fn check_soon(app: &AppHandle) {
+    let fresh = app.state::<UpdateState>().last_check.lock().unwrap().is_some_and(|t| t.elapsed() < FRESH_FOR);
+    // A known update stays known.
+    if fresh || current(app).state == "available" {
+        return;
+    }
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        check(&app, false).await;
     });
 }
 

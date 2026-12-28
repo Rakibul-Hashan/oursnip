@@ -1,0 +1,118 @@
+/*
+ * Dropdowns in the app's own look. Chromium (so WebView2) lets a page style the
+ * native <select>, which keeps the keyboard, search-by-typing and screen reader
+ * support. Where that is missing, the plain system list opens instead.
+ */
+@supports (appearance: base-select) {
+  select,
+  ::picker(select) {
+    appearance: base-select;
+  }
+
+  select {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 9px;
+    white-space: nowrap;
+  }
+
+  select:hover:not(:disabled) {
+    background: var(--glass-hover);
+  }
+
+  select::picker-icon {
+    content: "";
+    flex: none;
+    width: 7px;
+    height: 7px;
+    margin: -3px 3px 0 0;
+    border: solid currentColor;
+    border-width: 0 1.8px 1.8px 0;
+    rotate: 45deg;
+    opacity: 0.75;
+    transition: rotate 0.18s ease-out, translate 0.18s ease-out;
+  }
+
+  select:open::picker-icon {
+    rotate: 225deg;
+    translate: 0 4px;
+  }
+
+  ::picker(select) {
+    min-width: anchor-size(width);
+    max-width: 340px;
+    max-height: min(330px, 60vh);
+    margin-block: 8px;
+    padding: 6px;
+    border: 1px solid var(--line);
+    border-radius: 22px;
+    background: var(--shelf-grad);
+    box-shadow: var(--shadow-pop);
+    color: var(--text);
+    font: 13.5px/1.4 var(--font);
+    scrollbar-width: thin;
+    scrollbar-color: var(--line) transparent;
+    opacity: 0;
+    scale: 0.96;
+    transition: opacity 0.14s ease-out, scale 0.14s ease-out, overlay 0.14s allow-discrete, display 0.14s allow-discrete;
+  }
+
+  ::picker(select):popover-open {
+    opacity: 1;
+    scale: 1;
+  }
+
+  @starting-style {
+    ::picker(select):popover-open {
+      opacity: 0;
+      scale: 0.96;
+    }
+  }
+
+  select option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 36px;
+    padding: 6px 16px 6px 12px;
+    border-radius: 16px;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  select option + option {
+    margin-top: 2px;
+  }
+
+  select option:is(:hover, :focus-visible) {
+    background: var(--glass-hover);
+    outline: none;
+  }
+
+  select option:checked {
+    background: var(--accent-grad);
+    color: var(--on-accent);
+    font-weight: 600;
+  }
+
+  /* A tick in front of the chosen one; the space stays for the others. */
+  select option::checkmark {
+    content: "";
+    flex: none;
+    order: -1;
+    width: 5px;
+    height: 9px;
+    margin: -3px 3px 0 2px;
+    border: solid currentColor;
+    border-width: 0 2px 2px 0;
+    rotate: 45deg;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::picker(select),
+  select::picker-icon {
+    transition: none;
+  }
+}

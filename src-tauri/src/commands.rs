@@ -298,6 +298,7 @@ pub fn show_settings(app: &AppHandle) {
         let _ = w.unminimize();
         let _ = w.set_focus();
     }
+    updater::check_soon(app);
 }
 
 #[derive(Serialize)]

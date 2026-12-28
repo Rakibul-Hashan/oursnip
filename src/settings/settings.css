@@ -80,24 +80,6 @@ body {
   margin-top: 2px;
 }
 
-/* Coloured icon chip, also used in the hotkey list. */
-.chip {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: var(--tone);
-  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.5);
-  color: #fff;
-}
-
-.chip svg {
-  width: 16px;
-  height: 16px;
-}
-
 .nav:hover {
   color: var(--text);
 }
@@ -265,6 +247,28 @@ body {
 .news li + li,
 .bullets li + li {
   margin-top: 5px;
+}
+
+.release + .release {
+  border-top: 1px solid var(--hairline);
+}
+
+.release summary {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 10px 2px;
+  border-radius: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.release summary small {
+  font-weight: 400;
+}
+
+.release .bullets {
+  margin-bottom: 12px;
 }
 
 .plan {

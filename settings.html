@@ -184,6 +184,25 @@
           </div>
         </section>
 
+        <!-- -------------------------------------------------------- effects -->
+        <section class="pane" data-pane="effects" data-tint="violet" data-title="Mouse and keys" data-icon="effects">
+          <div class="card" id="effects">
+            <h2>Show in recordings</h2>
+          </div>
+          <div class="card" data-adv>
+            <h2>Zoom</h2>
+            <label class="row">
+              <span>How close<small>Text stays sharpest at a low zoom</small></span>
+              <input id="fxZoomLevel" type="range" min="125" max="300" step="25" />
+            </label>
+          </div>
+          <p class="note">
+            You can also change these in the bar that appears before a recording. GIFs show the mouse and keys; zoom and
+            click sound are for videos. Keys are only watched while you record with “Show pressed keys” on, and never
+            stored.
+          </p>
+        </section>
+
         <!-- -------------------------------------------------------- toolbar -->
         <section class="pane" data-pane="toolbar" data-tint="amber" data-title="Recording" data-icon="toolbar">
           <div class="card">
@@ -257,8 +276,8 @@
             <label class="switch"><span>Open the app after an update<small>To show what is new</small></span><input id="openAfterUpdate" type="checkbox" /></label>
           </div>
           <div class="card">
-            <h2>What’s new in this version</h2>
-            <ul class="bullets" data-news></ul>
+            <h2>Version history</h2>
+            <div id="releases"></div>
           </div>
           <div class="card">
             <h2>Coming next</h2>

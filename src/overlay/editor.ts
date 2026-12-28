@@ -706,6 +706,8 @@ export class Editor {
     const key = e.key.toLowerCase();
     // While setting up a recording only Esc, Enter and the arrow keys do something.
     if (this.setup) {
+      // Esc first closes an open list or panel.
+      if (e.key === "Escape" && this.setupBar.element.querySelector("select:open, :popover-open")) return;
       const inBar = this.setupBar.element.contains(document.activeElement);
       if (e.key === "Enter" && !inBar) {
         e.preventDefault();

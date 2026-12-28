@@ -1,4 +1,5 @@
 import "../shared/theme";
+import "../shared/ui.css"; // before overlay.css, which clears the background
 import "./overlay.css";
 import { DEFAULT_SETTINGS, invoke, isTauri, listen, type OverlayConfig, type Settings } from "../shared/api";
 import { Actions } from "./actions";

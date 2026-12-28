@@ -184,8 +184,11 @@ select {
   cursor: pointer;
 }
 
-select option {
-  background: var(--option);
+/* Styled lists are in select.css; this is for the plain system list. */
+@supports not (appearance: base-select) {
+  select option {
+    background: var(--option);
+  }
 }
 
 :is(input, select, button, a, summary):focus-visible {
@@ -315,6 +318,46 @@ kbd {
   color: var(--text);
   font: 12px/1.5 var(--font);
   text-align: center;
+}
+
+/* Mouse and key effects: icon, name, control. */
+.effects__name {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.effects small {
+  max-width: 34ch;
+  line-height: 1.35;
+}
+
+.effects .is-warning {
+  color: var(--warn);
+}
+
+.effects > .row + .row,
+.effects > .switch + .row,
+.effects > .row + .switch {
+  border-top: 1px solid var(--hairline);
+}
+
+/* Coloured icon chip. */
+.chip {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--tone);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.5);
+  color: #fff;
+}
+
+.chip svg {
+  width: 16px;
+  height: 16px;
 }
 
 /* ------------------------------------------- slider on a segmented level bar -- */

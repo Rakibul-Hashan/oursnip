@@ -107,6 +107,18 @@ pub struct Settings {
     /// "Move" pill next to the area. The outline can be dragged either way.
     pub rec_grip: bool,
 
+    // ---- Mouse and keys in GIFs and videos ----
+    /// Highlight around the pointer and a ring for every click.
+    pub fx_mouse: bool,
+    /// Click sound in videos.
+    pub fx_click_sound: bool,
+    /// "off", "shortcuts" (combinations and special keys) or "all".
+    pub fx_keys: String,
+    /// Video only: "off", "clicks" (zoom in when clicking) or "always".
+    pub fx_zoom: String,
+    /// Percent, 125-300.
+    pub fx_zoom_level: u16,
+
     /// Open the app window after an update to show what changed.
     pub open_after_update: bool,
     // The rest has its own switches: `save_settings` leaves it alone.
@@ -170,6 +182,11 @@ impl Default for Settings {
             rec_dashed: true,
             rec_pulse: true,
             rec_grip: true,
+            fx_mouse: false,
+            fx_click_sound: false,
+            fx_keys: "off".into(),
+            fx_zoom: "off".into(),
+            fx_zoom_level: 175,
             open_after_update: true,
             advanced: false,
             last_version: String::new(),
@@ -208,6 +225,13 @@ impl Settings {
         if self.rec_bar == "mini" {
             self.rec_bar = "dot".into();
         }
+        if !["off", "shortcuts", "all"].contains(&self.fx_keys.as_str()) {
+            self.fx_keys = "off".into();
+        }
+        if !["off", "clicks", "always"].contains(&self.fx_zoom.as_str()) {
+            self.fx_zoom = "off".into();
+        }
+        self.fx_zoom_level = self.fx_zoom_level.clamp(125, 300);
         if self.theme != "light" {
             self.theme = "dark".into();
         }

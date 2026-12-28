@@ -57,6 +57,12 @@ export type Settings = {
   recDashed: boolean;
   recPulse: boolean;
   recGrip: boolean;
+  fxMouse: boolean;
+  fxClickSound: boolean;
+  fxKeys: "off" | "shortcuts" | "all";
+  fxZoom: "off" | "clicks" | "always";
+  /** Percent. */
+  fxZoomLevel: number;
   openAfterUpdate: boolean;
   // `save_settings` ignores the rest: they have their own commands.
   advanced: boolean;
@@ -159,6 +165,11 @@ export const DEFAULT_SETTINGS: Settings = {
   recDashed: true,
   recPulse: true,
   recGrip: true,
+  fxMouse: false,
+  fxClickSound: false,
+  fxKeys: "off",
+  fxZoom: "off",
+  fxZoomLevel: 175,
   openAfterUpdate: true,
   advanced: false,
   lastVersion: "",
@@ -247,7 +258,7 @@ const mockInvoke = async (cmd: string, args?: unknown): Promise<unknown> => {
         resolvedVideoDir: "C:\\Users\\you\\Videos\\OurSnip",
         settingsFile: "C:\\Users\\you\\AppData\\Roaming\\app.oursnip.desktop\\settings.json",
         hotkeyErrors: [],
-        version: "0.8.0",
+        version: "0.9.0",
         justUpdated: new URLSearchParams(location.search).has("updated"),
       } satisfies SettingsPayload;
     case "save_settings":
@@ -280,8 +291,8 @@ const mockInvoke = async (cmd: string, args?: unknown): Promise<unknown> => {
     case "check_update":
       return {
         state: "available",
-        current: "0.8.0",
-        version: "0.8.1",
+        current: "0.9.0",
+        version: "0.9.1",
         notes: "Faster scrolling capture\nBug fixes",
         progress: null,
         message: null,

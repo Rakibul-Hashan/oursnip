@@ -1,6 +1,7 @@
 import "../shared/theme";
 import { invoke, listen, type Settings, type SettingsPayload, type VideoSources } from "../shared/api";
 import { APP_NAME } from "../shared/brand";
+import { EffectsForm } from "../shared/effects-form";
 import { fillMic, readMic } from "../shared/mic";
 import { mountTitlebar } from "../shared/titlebar";
 import { attachEdgeFade, attachLevel, syncLevel } from "../shared/ui";
@@ -33,6 +34,9 @@ const f = {
   recBar: $<HTMLSelectElement>("recBar"),
 };
 
+const effects = new EffectsForm(() => undefined);
+$("effects").append(effects.element);
+
 let settings: Settings | null = null;
 let sources: VideoSources = { monitors: [], windows: [] };
 let choice: Choice | null = null;
@@ -60,6 +64,7 @@ const current = (): Settings | null =>
     videoCodec: f.videoCodec.value === "hevc" ? "hevc" : "h264",
     videoSystemAudio: f.videoSystemAudio.checked,
     ...readMic(f.videoMic),
+    ...effects.read(),
     recCountdown: Number(f.recCountdown.value),
     videoShowCursor: f.videoShowCursor.checked,
     recBar: f.recBar.value as Settings["recBar"],
@@ -193,6 +198,7 @@ invoke<SettingsPayload>("get_settings")
     f.videoCodec.value = s.videoCodec;
     f.videoSystemAudio.checked = s.videoSystemAudio;
     fillMic(f.videoMic, s);
+    effects.fill(s);
     f.recCountdown.value = String(s.recCountdown);
     document.documentElement.dataset.level = s.advanced ? "advanced" : "simple";
     f.videoShowCursor.checked = s.videoShowCursor;

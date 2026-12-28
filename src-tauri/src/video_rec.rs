@@ -15,6 +15,8 @@
 //!   The simpler WinRT transcoder is kept as a last resort.
 
 use crate::{
+    effects::{click_sound, Effects, Look, Pixels, Snapshot, View},
+    input::Watcher,
     output,
     record::{Job, Outcome, Region},
 };
@@ -88,10 +90,15 @@ struct Shared {
     screen: Mutex<Screen>,
     has_frame: AtomicBool,
     closed: AtomicBool,
+    /// With effects the canvas is drawn by the clock thread (`render`) from the
+    /// last screen, because it changes without the screen changing.
+    effects: bool,
+    /// Counts screens, for `effects`.
+    screens: AtomicU64,
 }
 
 impl Shared {
-    fn new(resolution: &str, area: Option<Region>) -> Self {
+    fn new(resolution: &str, area: Option<Region>, effects: bool) -> Self {
         Self {
             resolution: resolution.to_string(),
             size: OnceLock::new(),
@@ -106,11 +113,14 @@ impl Shared {
             screen: Mutex::new(Screen::default()),
             has_frame: AtomicBool::new(false),
             closed: AtomicBool::new(false),
+            effects,
+            screens: AtomicU64::new(0),
         }
     }
 
     /// Draw `src` (`fw`×`fh`, no padding), or just `area` of it, on the canvas.
-    fn compose(&self, src: &[u8], fw: u32, fh: u32, area: Option<Region>) -> Result<(), String> {
+    /// `view` enlarges a part of that area to fill it. Returns the picture's place.
+    fn compose(&self, src: &[u8], fw: u32, fh: u32, area: Option<Region>, view: Option<View>) -> Result<Layout, String> {
         let (x, y, sw, sh) = match area {
             Some(r) => {
                 let (x, y) = (r.x.min(fw.saturating_sub(1)), r.y.min(fh.saturating_sub(1)));
@@ -123,6 +133,9 @@ impl Shared {
         }
         let (_, (cw, ch)) = *self.size.get_or_init(|| ((sw, sh), output_size(sw, sh, &self.resolution)));
         let place = layout(sw, sh, cw, ch);
+        let (vx, vy, vw, vh) = view.unwrap_or((0.0, 0.0, f64::from(sw), f64::from(sh)));
+        // Rounding must never reach outside the picture.
+        let (vw, vh) = (vw.min(f64::from(sw) - vx), vh.min(f64::from(sh) - vy));
 
         let mut guard = self.canvas.lock().unwrap();
         let c = &mut *guard;
@@ -132,15 +145,19 @@ impl Shared {
             c.px.resize(cw as usize * ch as usize * 4, 0);
             c.last = place;
         }
-        if place.scaled {
+        if place.scaled || view.is_some() {
             c.scaled.resize(place.w as usize * place.h as usize * 4, 0);
             let from = ImageRef::new(fw, fh, src, PixelType::U8x4).map_err(|e| e.to_string())?;
             let mut to =
                 Image::from_slice_u8(place.w, place.h, &mut c.scaled, PixelType::U8x4).map_err(|e| e.to_string())?;
             // Lanczos keeps small text readable where bilinear smears it.
             let options = ResizeOptions::new()
-                .resize_alg(ResizeAlg::Convolution(FilterType::Lanczos3))
-                .crop(f64::from(x), f64::from(y), f64::from(sw), f64::from(sh))
+                .resize_alg(ResizeAlg::Convolution(if view.is_some() {
+                    FilterType::CatmullRom // moving picture: speed matters
+                } else {
+                    FilterType::Lanczos3
+                }))
+                .crop(f64::from(x) + vx, f64::from(y) + vy, vw, vh)
                 .use_alpha(false);
             c.resizer.resize(&from, &mut to, &options).map_err(|e| e.to_string())?;
             blit(&mut c.px, cw, &c.scaled, place.w, (0, 0), place);
@@ -150,6 +167,35 @@ impl Shared {
         drop(guard);
         self.version.fetch_add(1, Ordering::SeqCst);
         self.has_frame.store(true, Ordering::SeqCst);
+        Ok(place)
+    }
+
+    /// Size of the recorded part in screen pixels.
+    fn picture_size(&self) -> (f64, f64) {
+        let screen = self.screen.lock().unwrap();
+        match &self.area {
+            Some(a) => {
+                let r = a.lock().unwrap();
+                (f64::from(r.w), f64::from(r.h))
+            }
+            None => (f64::from(screen.w), f64::from(screen.h)),
+        }
+    }
+
+    /// Draw the last screen with zoom and effects.
+    fn render(&self, fx: &Effects, input: &Snapshot, now: Instant) -> Result<(), String> {
+        let size = self.picture_size();
+        let view = fx.view(size);
+        let place = {
+            let screen = self.screen.lock().unwrap();
+            let area = self.area.as_ref().map(|a| *a.lock().unwrap());
+            self.compose(&screen.px, screen.w, screen.h, area, view)?
+        };
+        let (_, (w, h)) = *self.size.get().ok_or("no size")?;
+        let mut canvas = self.canvas.lock().unwrap();
+        let to = (f64::from(place.x), f64::from(place.y), f64::from(place.w), f64::from(place.h));
+        let shown = view.unwrap_or((0.0, 0.0, size.0, size.1));
+        fx.paint(&mut Pixels { px: &mut canvas.px, w, h, bgra: true }, input, shown, to, now);
         Ok(())
     }
 
@@ -163,9 +209,13 @@ impl Shared {
             }
             (r.x, r.y) = (now.x, now.y);
         }
+        if self.effects {
+            self.screens.fetch_add(1, Ordering::SeqCst);
+            return;
+        }
         let screen = self.screen.lock().unwrap();
         if screen.w > 0 {
-            let _ = self.compose(&screen.px, screen.w, screen.h, Some(now));
+            let _ = self.compose(&screen.px, screen.w, screen.h, Some(now), None);
         }
     }
 }
@@ -207,15 +257,20 @@ impl Grabber {
         } else {
             buffer.as_raw_buffer()
         };
-        let Some(area) = &self.shared.area else {
-            return self.shared.compose(src, w, h, None);
-        };
+        if self.shared.area.is_none() && !self.shared.effects {
+            return self.shared.compose(src, w, h, None, None).map(drop);
+        }
         let mut screen = self.shared.screen.lock().unwrap();
         screen.px.clear();
         screen.px.extend_from_slice(src);
         (screen.w, screen.h) = (w, h);
-        let now = *area.lock().unwrap();
-        self.shared.compose(&screen.px, w, h, Some(now))
+        self.shared.screens.fetch_add(1, Ordering::SeqCst);
+        // With effects only the first picture is drawn here: it sets the size.
+        if self.shared.effects && self.shared.has_frame.load(Ordering::SeqCst) {
+            return Ok(());
+        }
+        let area = self.shared.area.as_ref().map(|a| *a.lock().unwrap());
+        self.shared.compose(&screen.px, w, h, area, None).map(drop)
     }
 }
 
@@ -352,6 +407,13 @@ impl Mixer {
             }
         }
         mixer
+    }
+
+    /// A source filled by the app itself.
+    fn add_track(&mut self) -> Arc<Track> {
+        let track = Arc::new(Track::default());
+        self.tracks.push(track.clone());
+        track
     }
 
     fn is_empty(&self) -> bool {
@@ -548,6 +610,41 @@ fn start_capture(
     Err(format!("Could not start screen capture: {last_error}"))
 }
 
+/// Mouse position in physical screen pixels.
+fn cursor_position() -> Option<(f64, f64)> {
+    let mut p = windows::Win32::Foundation::POINT::default();
+    // SAFETY: writes one POINT.
+    unsafe { windows::Win32::UI::WindowsAndMessaging::GetCursorPos(&raw mut p) }.ok()?;
+    Some((f64::from(p.x), f64::from(p.y)))
+}
+
+/// Turns screen coordinates into coordinates of the recorded picture.
+fn picture_map(job: &Job, shared: &Shared) -> impl Fn(f64, f64) -> (f64, f64) {
+    let (mut left, mut top, mut scale) = (0.0, 0.0, 1.0);
+    if let Some(hwnd) = job.window {
+        // The visible frame, without the invisible resize borders.
+        let mut r = windows::Win32::Foundation::RECT::default();
+        // SAFETY: writes one RECT; a closed window only makes it fail.
+        let ok = unsafe {
+            windows::Win32::Graphics::Dwm::DwmGetWindowAttribute(
+                windows::Win32::Foundation::HWND(hwnd as *mut std::ffi::c_void),
+                windows::Win32::Graphics::Dwm::DWMWA_EXTENDED_FRAME_BOUNDS,
+                (&raw mut r).cast(),
+                size_of::<windows::Win32::Foundation::RECT>() as u32,
+            )
+        };
+        if ok.is_ok() && r.right > r.left {
+            (left, top) = (f64::from(r.left), f64::from(r.top));
+            scale = shared.picture_size().0 / f64::from(r.right - r.left);
+        }
+    } else {
+        let p = job.geom.position;
+        let r = job.live_region();
+        (left, top) = (f64::from(p.x) + f64::from(r.x), f64::from(p.y) + f64::from(r.y));
+    }
+    move |x, y| ((x - left) * scale, (y - top) * scale)
+}
+
 // ----------------------------------------------------------------------- run --
 
 pub fn run(job: &Job) -> Result<Option<Outcome>, String> {
@@ -575,14 +672,15 @@ pub fn run(job: &Job) -> Result<Option<Outcome>, String> {
         }
     };
 
-    let mixer = Mixer::open(s.video_system_audio, s.video_mic, &s.video_mic_device);
+    let mut mixer = Mixer::open(s.video_system_audio, s.video_mic, &s.video_mic_device);
 
     let dir = s.resolved_video_dir(&job.app);
     fs::create_dir_all(&dir).map_err(|e| format!("Cannot create {}: {e}", dir.display()))?;
     let final_path = output::unique_path(&dir, &output::prefixed_name("Video", "mp4"));
     let part_path = final_path.with_extension("mp4.part");
 
-    let shared = Arc::new(Shared::new(resolution_of(s), area));
+    let look = Look::from_settings(s);
+    let shared = Arc::new(Shared::new(resolution_of(s), area, look.visible()));
     let control = start_capture(target, shared.clone(), u32::from(s.video_fps), s.video_show_cursor)?;
 
     // Wait for the first picture so the video does not start with black frames.
@@ -601,6 +699,12 @@ pub fn run(job: &Job) -> Result<Option<Outcome>, String> {
         }
         std::thread::sleep(Duration::from_millis(15));
     }
+
+    let watcher = Watcher::start(look);
+    let mut effects = look.visible().then(|| Effects::new(look));
+    let mut last_screen = 0u64;
+    // Clicks are mixed in as one more sound source.
+    let clicks = look.click_sound.then(|| (mixer.add_track(), click_sound()));
 
     let ((src_w, src_h), _) = *shared.size.get().ok_or("No picture size")?;
     let plan = plan(s, src_w, src_h, !mixer.is_empty());
@@ -643,6 +747,9 @@ pub fn run(job: &Job) -> Result<Option<Outcome>, String> {
         if let Some(since) = paused_since.take() {
             paused_total += since.elapsed();
             mixer.clear(); // drop sound captured while paused
+            if let Some(w) = &watcher {
+                w.take_clicks();
+            }
             job.status("recording", title.clone().unwrap_or_default());
         }
 
@@ -658,6 +765,24 @@ pub fn run(job: &Job) -> Result<Option<Outcome>, String> {
         }
         last_index = index;
         shared.follow(job.live_region());
+
+        if let (Some(watcher), Some((track, sound))) = (&watcher, &clicks) {
+            for _ in 0..watcher.take_clicks() {
+                track.push(sound);
+            }
+        }
+        if let (Some(fx), Some(watcher)) = (&mut effects, &watcher) {
+            let input = watcher.snapshot(cursor_position(), picture_map(job, &shared));
+            let now = Instant::now();
+            let screen = shared.screens.load(Ordering::SeqCst);
+            let moved = fx.advance(&input, shared.picture_size(), now);
+            if moved || screen != last_screen {
+                last_screen = screen;
+                if let Err(e) = shared.render(fx, &input, now) {
+                    log::debug!("effects: {e}");
+                }
+            }
+        }
 
         let version = shared.version.load(Ordering::SeqCst);
         let changed = version != last_version;

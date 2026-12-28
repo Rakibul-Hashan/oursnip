@@ -10,8 +10,9 @@ import {
 import { APP_NAME, AUTHOR } from "../shared/brand";
 import { HOTKEY_GROUPS, shortKey, type HotkeyField } from "../shared/hotkeys";
 import { ICONS, type IconName, type Tone } from "../shared/icons";
+import { EffectsForm } from "../shared/effects-form";
 import { fillMic, readMic } from "../shared/mic";
-import { ROADMAP, WHATS_NEW } from "../shared/news";
+import { RELEASES, ROADMAP } from "../shared/news";
 import { mountTitlebar } from "../shared/titlebar";
 import { attachEdgeFade, attachLevel, openUrl, renderSupport, showAlert, syncLevel } from "../shared/ui";
 import { mountFiles } from "./files";
@@ -118,6 +119,7 @@ const f = {
   recPulse: $<HTMLInputElement>("recPulse"),
   recGrip: $<HTMLInputElement>("recGrip"),
   openAfterUpdate: $<HTMLInputElement>("openAfterUpdate"),
+  fxZoomLevel: $<HTMLInputElement>("fxZoomLevel"),
 };
 
 const addOptions = (select: HTMLSelectElement, items: { value: string; label: string }[]): void => {
@@ -146,6 +148,7 @@ attachLevel(f.videoQuality, {
   format: (v) => qualityAt(v).label,
   thresholds: { warn: 2, crit: 3.2 },
 });
+attachLevel(f.fxZoomLevel, { segments: 8, format: (v) => `${v / 100}×` });
 const SLIDERS = document.querySelectorAll<HTMLInputElement>('.level input[type="range"]');
 
 /** Size estimate and hints, updated as options change. */
@@ -288,6 +291,9 @@ openPane("home");
 
 const markDirty = (): void => setStatus("Unsaved changes");
 
+const effects = new EffectsForm(markDirty);
+$("effects").append(effects.element);
+
 const fill = (s: Settings): void => {
   for (const k of HOTKEY_FIELDS) hotkeyInputs[k].value = s[k];
   f.format.value = s.format;
@@ -331,6 +337,8 @@ const fill = (s: Settings): void => {
   f.recPulse.checked = s.recPulse;
   f.recGrip.checked = s.recGrip;
   f.openAfterUpdate.checked = s.openAfterUpdate;
+  f.fxZoomLevel.value = String(s.fxZoomLevel);
+  effects.fill(s);
   SLIDERS.forEach(syncLevel);
   syncBarHint();
   syncHotkeyTile();
@@ -377,6 +385,8 @@ const read = (): Settings => ({
   recPulse: f.recPulse.checked,
   recGrip: f.recGrip.checked,
   openAfterUpdate: f.openAfterUpdate.checked,
+  ...effects.read(),
+  fxZoomLevel: num(f.fxZoomLevel, 125, 300, DEFAULT_SETTINGS.fxZoomLevel),
   advanced,
   lastVersion: "",
   theme: currentTheme(),
@@ -511,14 +521,32 @@ const refreshFiles = mountFiles($("files"), $("home-files"), $("files-filter"), 
 });
 // Files may have been moved or deleted in Explorer meanwhile.
 window.addEventListener("focus", refreshFiles);
-document.querySelectorAll<HTMLElement>("[data-news]").forEach((list) =>
+const bullets = (list: HTMLElement, changes: string[]): void =>
   list.append(
-    ...WHATS_NEW.map((text) => {
+    ...changes.map((text) => {
       const li = document.createElement("li");
       li.textContent = text;
       return li;
     }),
-  ),
+  );
+bullets(document.querySelector<HTMLElement>("[data-news]")!, RELEASES[0]!.changes);
+$("releases").append(
+  ...RELEASES.map((r, i) => {
+    const box = document.createElement("details");
+    box.className = "release";
+    box.name = "release"; // one open at a time
+    box.open = i === 0;
+    const title = document.createElement("summary");
+    const date = document.createElement("small");
+    date.className = "muted";
+    date.textContent = r.date;
+    title.append(`Version ${r.version}`, date);
+    const list = document.createElement("ul");
+    list.className = "bullets";
+    bullets(list, r.changes);
+    box.append(title, list);
+    return box;
+  }),
 );
 $("news-close").addEventListener("click", () => {
   $("news").hidden = true;

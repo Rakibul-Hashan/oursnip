@@ -6,6 +6,8 @@
 //! frame, which keeps GIFs of mostly-static screens small.
 
 use crate::{
+    effects::{Effects, Look, Pixels, Zoom},
+    input::Watcher,
     output,
     record::{Job, Outcome},
 };
@@ -141,6 +143,10 @@ pub fn run(job: &Job) -> Result<Option<Outcome>, String> {
     let max = Duration::from_secs(u64::from(s.gif_max_seconds));
     let started = Instant::now();
     let origin = job.geom.position;
+    // (A GIF never zooms: it would change every pixel and make the file huge.)
+    let look = Look { zoom: Zoom::Off, ..Look::from_settings(s) };
+    let watcher = look.visible().then(|| Watcher::start(look)).flatten();
+    let effects = Effects::new(look);
 
     // Pausing must not show up as a frozen stretch in the GIF, so frame times
     // are shifted back by the total time spent paused.
@@ -173,6 +179,13 @@ pub fn run(job: &Job) -> Result<Option<Outcome>, String> {
                         let cy = c.y.round() as i32 - origin.y - at.y as i32;
                         draw_cursor(&mut px, w, h, cx, cy, job.geom.scale);
                     }
+                }
+                if let Some(watcher) = &watcher {
+                    let (ox, oy) = (f64::from(origin.x) + f64::from(at.x), f64::from(origin.y) + f64::from(at.y));
+                    let cursor = job.app.cursor_position().ok().map(|c| (c.x, c.y));
+                    let input = watcher.snapshot(cursor, |x, y| (x - ox, y - oy));
+                    let all = (0.0, 0.0, f64::from(w), f64::from(h));
+                    effects.paint(&mut Pixels { px: &mut px, w, h, bgra: false }, &input, all, all, Instant::now());
                 }
                 if tx.send(Msg::Frame(px, tick - paused_total)).is_err() {
                     break; // encoder died; its error is reported below
