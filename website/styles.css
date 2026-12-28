@@ -1038,6 +1038,39 @@ svg {
   color: var(--ink-2);
 }
 
+.cta__help {
+  position: relative;
+  max-width: 520px;
+  margin: 18px auto 0;
+  color: var(--ink-2);
+  font-size: var(--fs-small);
+  text-align: left;
+}
+
+.cta__help summary {
+  cursor: pointer;
+  text-align: center;
+  font-weight: 600;
+  color: var(--sea);
+}
+
+.cta__help p,
+.cta__help ol {
+  margin: 12px 0 0;
+}
+
+.cta__help ol {
+  padding-left: 1.2em;
+}
+
+.cta__help li + li {
+  margin-top: 8px;
+}
+
+.cta__help a {
+  color: var(--sea);
+}
+
 /* --------------------------------------------------------------- footer */
 .footer {
   padding: 70px 0 26px;

@@ -52,6 +52,10 @@ export const RELEASES: Release[] = [
 export type Plan = { icon: IconName; tone: Tone; title: string; text: string };
 
 export const ROADMAP: Plan[] = [
+  { icon: "pixelate", tone: "violet", title: "Hide things while recording", text: "Blur or pixelate a part of the screen, such as an account number. Only the video is hidden; you still see everything. Keep it on one window or on the whole screen." },
+  { icon: "toolbar", tone: "orange", title: "Mini tools bar", text: "A small bar you can open during a recording for hiding, drawing and adding text." },
+  { icon: "images", tone: "green", title: "Logo and text on your capture", text: "Put your logo or a text line in a corner of every video, GIF and screenshot, so you do not have to edit later." },
+  { icon: "text", tone: "amber", title: "Edit text again", text: "Double-click text in the editor to change it, instead of undoing." },
   { icon: "camera", tone: "pink", title: "Webcam in your video", text: "Your face in a corner while you record the screen." },
   { icon: "windows", tone: "blue", title: "Several sources at once", text: "Two windows, a screen and a webcam in one recording." },
   { icon: "screen", tone: "slate", title: "OurSnip for Mac", text: "The same app on macOS." },

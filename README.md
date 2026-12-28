@@ -13,6 +13,7 @@ Press a key, select an area, and capture it the way you need.
 [![Latest release](https://img.shields.io/github/v/release/Rakibul-Hashan/oursnip?label=latest&color=5b55f0)](https://github.com/Rakibul-Hashan/oursnip/releases/latest)
 [![Build](https://github.com/Rakibul-Hashan/oursnip/actions/workflows/build-windows.yml/badge.svg)](https://github.com/Rakibul-Hashan/oursnip/actions/workflows/build-windows.yml)
 [![Downloads](https://img.shields.io/github/downloads/Rakibul-Hashan/oursnip/total?color=ff3d7f)](https://github.com/Rakibul-Hashan/oursnip/releases)
+[![License: GPL v3](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
 </div>
 
@@ -34,6 +35,8 @@ Press a key, select an area, and capture it the way you need.
 - [Project structure](#project-structure)
 - [Changelog](#changelog)
 - [Known limitations](#known-limitations)
+- [Contributing](#contributing)
+- [License](#license)
 
 ## Features
 
@@ -357,6 +360,16 @@ See [CHANGELOG.md](CHANGELOG.md).
 See [`docs/LIGHTSHOT_FEATURES.md`](docs/LIGHTSHOT_FEATURES.md) for a feature comparison with Lightshot.
 
 **Icons:** [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) by Microsoft (MIT).
+
+## Contributing
+
+OurSnip is open source and welcomes help: bug reports, ideas, translations and code. Read [CONTRIBUTING.md](CONTRIBUTING.md) to get started. Issues labelled **good first issue** are a friendly place to begin.
+
+## License
+
+OurSnip is free software under the [GNU General Public License v3.0](LICENSE) (or, at your option, any later version). You may use, study, change and share it, and if you share a changed version you must share its source under the same license.
+
+Third-party parts keep their own licenses, for example the [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) (MIT).
 
 ## ☕ Support me, if you like
 
