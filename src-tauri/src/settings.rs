@@ -81,6 +81,8 @@ pub struct Settings {
     pub video_system_audio: bool,
     pub video_mic: bool,
     pub video_show_cursor: bool,
+    /// Name of the microphone; empty = the one Windows uses by default.
+    pub video_mic_device: String,
     /// Empty = <Videos>/OurSnip.
     pub video_dir: String,
     /// Stop a video by itself after this many minutes (0 = never).
@@ -94,6 +96,24 @@ pub struct Settings {
     /// Ask before throwing a running recording away.
     pub confirm_discard: bool,
 
+    /// Show the options bar (area, sound, microphone…) before a recording starts.
+    pub rec_setup: bool,
+    /// Count 3-2-1 in the middle of the recorded area.
+    pub rec_big_countdown: bool,
+    /// Dashed outline (as in the editor) instead of a solid one.
+    pub rec_dashed: bool,
+    /// The outline pulses softly while recording.
+    pub rec_pulse: bool,
+    /// "Move" pill next to the area. The outline can be dragged either way.
+    pub rec_grip: bool,
+
+    /// Open the app window after an update to show what changed.
+    pub open_after_update: bool,
+    // The rest has its own switches: `save_settings` leaves it alone.
+    /// Show the detailed options.
+    pub advanced: bool,
+    /// Version that ran last, to notice updates.
+    pub last_version: String,
     /// "dark" or "light". Changed with the `set_theme` command only.
     pub theme: String,
 }
@@ -139,11 +159,20 @@ impl Default for Settings {
             video_system_audio: true,
             video_mic: false,
             video_show_cursor: true,
+            video_mic_device: String::new(),
             video_dir: String::new(),
             video_max_minutes: 0,
             rec_countdown: 3,
             rec_bar: "full".into(),
             confirm_discard: true,
+            rec_setup: true,
+            rec_big_countdown: true,
+            rec_dashed: true,
+            rec_pulse: true,
+            rec_grip: true,
+            open_after_update: true,
+            advanced: false,
+            last_version: String::new(),
             theme: "dark".into(),
         }
     }
@@ -214,6 +243,13 @@ impl Settings {
 }
 
 impl Settings {
+    /// Take over what has its own switch, so a form opened earlier cannot undo it.
+    pub fn keep_switches(&mut self, current: &Settings) {
+        self.theme.clone_from(&current.theme);
+        self.last_version.clone_from(&current.last_version);
+        self.advanced = current.advanced;
+    }
+
     #[cfg_attr(not(windows), allow(dead_code))]
     pub fn resolved_video_dir(&self, app: &AppHandle) -> PathBuf {
         if !self.video_dir.trim().is_empty() {

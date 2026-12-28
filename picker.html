@@ -7,6 +7,7 @@
   </head>
   <body>
     <div class="shell">
+      <header id="titlebar"></header>
       <main class="scroll" id="scroll">
         <header class="head">
           <h1>Record video</h1>
@@ -35,18 +36,27 @@
               <span>Quality<small id="quality-hint"></small></span>
               <input id="videoQuality" type="range" min="0" max="4" step="1" />
             </label>
-            <label class="row" id="resolution-row"><span>Resolution</span><select id="videoResolution"></select></label>
-            <label class="row"><span>Frames per second</span><select id="videoFps"></select></label>
-            <label class="row">
+            <label class="row" id="resolution-row" data-adv><span>Resolution</span><select id="videoResolution"></select></label>
+            <label class="row" data-adv><span>Frames per second</span><select id="videoFps"></select></label>
+            <label class="row" data-adv>
               <span>Codec</span>
               <select id="videoCodec">
                 <option value="h264">H.264 (plays everywhere)</option>
                 <option value="hevc">HEVC (smaller files)</option>
               </select>
             </label>
-            <label class="switch"><span>System sound</span><input id="videoSystemAudio" type="checkbox" /></label>
-            <label class="switch"><span>Microphone</span><input id="videoMic" type="checkbox" /></label>
+            <label class="switch"><span>Computer sound</span><input id="videoSystemAudio" type="checkbox" /></label>
+            <label class="row"><span>Microphone</span><select id="videoMic"></select></label>
             <label class="switch"><span>Mouse pointer</span><input id="videoShowCursor" type="checkbox" /></label>
+            <label class="row">
+              <span>Timer</span>
+              <select id="recCountdown">
+                <option value="0">Off</option>
+                <option value="3">3 seconds</option>
+                <option value="5">5 seconds</option>
+                <option value="10">10 seconds</option>
+              </select>
+            </label>
             <label class="row">
               <span>While recording</span>
               <select id="recBar">

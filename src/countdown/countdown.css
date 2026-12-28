@@ -1,0 +1,39 @@
+/* The window is square: at most 240 px, smaller for small areas. */
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+}
+
+#number {
+  position: absolute;
+  inset: 5vmin;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(20, 22, 26, 0.78);
+  box-shadow: inset 0 0 0 1.5vmin rgba(255, 255, 255, 0.92);
+  color: #fff;
+  font: 700 56vmin/1 "Segoe UI Variable Display", "Segoe UI", Inter, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  animation: pop 0.3s ease-out;
+}
+
+#number:empty {
+  visibility: hidden;
+}
+
+@keyframes pop {
+  from {
+    opacity: 0.3;
+    transform: scale(1.12);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #number {
+    animation: none !important;
+  }
+}

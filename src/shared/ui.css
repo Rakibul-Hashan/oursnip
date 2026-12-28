@@ -52,6 +52,56 @@ p {
   word-break: break-all;
 }
 
+/* --------------------------------------------------------------- title bar -- */
+.titlebar {
+  display: flex;
+  align-items: center;
+  height: 42px;
+  padding-left: 16px;
+  border-bottom: 1px solid var(--hairline);
+  background: var(--side);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.titlebar__name {
+  flex: 1;
+  padding-left: 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.titlebar__btn {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: default;
+}
+
+.titlebar__btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+.titlebar__btn:hover {
+  background: var(--glass-hover);
+  color: var(--text);
+}
+
+.titlebar__btn--close:hover {
+  background: #d9283a;
+  color: #fff;
+}
+
+.titlebar__btn:focus-visible {
+  outline-offset: -3px !important;
+}
+
 /* ------------------------------------------------------------------ panels -- */
 .card {
   position: relative;

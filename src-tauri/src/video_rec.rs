@@ -287,6 +287,30 @@ fn open_track(device: &cpal::Device, loopback: bool, track: Arc<Track>) -> Resul
     Ok(stream)
 }
 
+fn device_name(device: &cpal::Device) -> Option<String> {
+    use cpal::traits::DeviceTrait;
+    device.description().ok().map(|d| d.name().trim().to_string())
+}
+
+fn find_microphone(host: &cpal::Host, name: &str) -> Option<cpal::Device> {
+    use cpal::traits::HostTrait;
+    if name.is_empty() {
+        return None;
+    }
+    host.input_devices().ok()?.find(|d| device_name(d).as_deref() == Some(name))
+}
+
+pub fn microphones() -> Vec<String> {
+    use cpal::traits::HostTrait;
+    let mut names: Vec<String> = cpal::default_host()
+        .input_devices()
+        .map(|list| list.filter_map(|d| device_name(&d)).filter(|n| !n.is_empty()).collect())
+        .unwrap_or_default();
+    names.sort();
+    names.dedup();
+    names
+}
+
 /// Mixes the open tracks into 16-bit stereo PCM for the encoder.
 struct Mixer {
     tracks: Vec<Arc<Track>>,
@@ -296,7 +320,8 @@ struct Mixer {
 }
 
 impl Mixer {
-    fn open(system: bool, mic: bool) -> Self {
+    /// `mic_name`: empty = the default microphone.
+    fn open(system: bool, mic: bool, mic_name: &str) -> Self {
         use cpal::traits::HostTrait;
         let host = cpal::default_host();
         let mut mixer = Mixer { tracks: Vec::new(), _streams: Vec::new(), notes: Vec::new() };
@@ -319,7 +344,12 @@ impl Mixer {
             add(host.default_output_device(), true, "system sound");
         }
         if mic {
-            add(host.default_input_device(), false, "microphone");
+            let chosen = find_microphone(&host, mic_name);
+            let missing = chosen.is_none() && !mic_name.is_empty();
+            add(chosen.or_else(|| host.default_input_device()), false, "microphone");
+            if missing {
+                mixer.notes.push(format!("“{mic_name}” is not connected, so the default microphone was used"));
+            }
         }
         mixer
     }
@@ -545,7 +575,7 @@ pub fn run(job: &Job) -> Result<Option<Outcome>, String> {
         }
     };
 
-    let mixer = Mixer::open(s.video_system_audio, s.video_mic);
+    let mixer = Mixer::open(s.video_system_audio, s.video_mic, &s.video_mic_device);
 
     let dir = s.resolved_video_dir(&job.app);
     fs::create_dir_all(&dir).map_err(|e| format!("Cannot create {}: {e}", dir.display()))?;

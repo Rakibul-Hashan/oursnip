@@ -8,9 +8,13 @@ import {
   type UpdateStatus,
 } from "../shared/api";
 import { APP_NAME, AUTHOR } from "../shared/brand";
-import { HOTKEY_GROUPS, type HotkeyField } from "../shared/hotkeys";
-import { ICONS, type IconName } from "../shared/icons";
+import { HOTKEY_GROUPS, shortKey, type HotkeyField } from "../shared/hotkeys";
+import { ICONS, type IconName, type Tone } from "../shared/icons";
+import { fillMic, readMic } from "../shared/mic";
+import { ROADMAP, WHATS_NEW } from "../shared/news";
+import { mountTitlebar } from "../shared/titlebar";
 import { attachEdgeFade, attachLevel, openUrl, renderSupport, showAlert, syncLevel } from "../shared/ui";
+import { mountFiles } from "./files";
 import { attachRecorder } from "./hotkey";
 import { FPS_CHOICES, formatSize, mbPerHour, QUALITIES, RESOLUTIONS } from "../shared/video";
 import "./settings.css";
@@ -27,12 +31,14 @@ $("hotkey-groups").append(
   ...HOTKEY_GROUPS.map((g) => {
     const card = document.createElement("div");
     card.className = "card";
+    card.toggleAttribute("data-adv", g.keys.every((k) => k.advanced));
     const title = document.createElement("h2");
     title.textContent = g.title;
     card.append(title);
     for (const k of g.keys) {
       const row = document.createElement("div");
       row.className = "row";
+      row.toggleAttribute("data-adv", !!k.advanced);
       const name = document.createElement("span");
       const chip = document.createElement("span");
       chip.className = "chip";
@@ -70,6 +76,7 @@ $("hotkey-groups").append(
     return card;
   }),
 );
+let toastTimer = 0;
 const HOTKEY_FIELDS = Object.keys(hotkeyInputs) as HotkeyField[];
 
 const f = {
@@ -98,13 +105,19 @@ const f = {
   videoQuality: $<HTMLInputElement>("videoQuality"),
   videoCodec: $<HTMLSelectElement>("videoCodec"),
   videoSystemAudio: $<HTMLInputElement>("videoSystemAudio"),
-  videoMic: $<HTMLInputElement>("videoMic"),
+  videoMic: $<HTMLSelectElement>("videoMic"),
   videoShowCursor: $<HTMLInputElement>("videoShowCursor"),
   videoDir: $<HTMLInputElement>("videoDir"),
   videoMaxMinutes: $<HTMLSelectElement>("videoMaxMinutes"),
   recCountdown: $<HTMLSelectElement>("recCountdown"),
   recBar: $<HTMLSelectElement>("recBar"),
   confirmDiscard: $<HTMLInputElement>("confirmDiscard"),
+  recSetup: $<HTMLInputElement>("recSetup"),
+  recBigCountdown: $<HTMLInputElement>("recBigCountdown"),
+  recDashed: $<HTMLInputElement>("recDashed"),
+  recPulse: $<HTMLInputElement>("recPulse"),
+  recGrip: $<HTMLInputElement>("recGrip"),
+  openAfterUpdate: $<HTMLInputElement>("openAfterUpdate"),
 };
 
 const addOptions = (select: HTMLSelectElement, items: { value: string; label: string }[]): void => {
@@ -146,8 +159,6 @@ const syncVideoEstimate = (): void => {
     : "Smaller than your screen means softer text";
   $("resolution-row").classList.toggle("is-off", original);
   f.videoResolution.disabled = original;
-  const quality = qualityAt(Number(f.videoQuality.value)).label;
-  $("home-video-text").textContent = `${quality} quality, ${s.videoFps} fps. A window keeps recording while others cover it.`;
 };
 
 const BAR_HINTS: Record<Settings["recBar"], string> = {
@@ -174,8 +185,13 @@ const content = $("content");
 const refreshFade = attachEdgeFade(content);
 const navButtons = new Map<string, HTMLButtonElement>();
 
+/** Pages without anything to save. */
+const PLAIN_PANES = ["home", "recent"];
+let openId = "home";
 const openPane = (id: string): void => {
   if (!navButtons.has(id)) return;
+  openId = id;
+  $("foot").hidden = PLAIN_PANES.includes(id);
   document.querySelectorAll<HTMLElement>(".pane").forEach((p) => p.classList.toggle("is-open", p.dataset.pane === id));
   navButtons.forEach((b, key) => (key === id ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
   content.scrollTop = 0;
@@ -191,6 +207,7 @@ document.querySelectorAll<HTMLElement>(".pane").forEach((pane) => {
   const b = document.createElement("button");
   b.type = "button";
   b.className = "nav";
+  b.toggleAttribute("data-adv", pane.hasAttribute("data-adv"));
   const chip = document.createElement("span");
   chip.className = "chip";
   chip.dataset.tone = tint;
@@ -201,6 +218,34 @@ document.querySelectorAll<HTMLElement>(".pane").forEach((pane) => {
   $("nav").append(b);
 });
 attachEdgeFade($("nav"));
+
+// Simple / Advanced: applies at once. Hidden options keep their values.
+const root = document.documentElement;
+let advanced = false;
+const showLevel = (on: boolean): void => {
+  advanced = on;
+  root.dataset.level = on ? "advanced" : "simple";
+  document.querySelectorAll<HTMLInputElement>('input[name="level"]').forEach((i) => (i.checked = (i.value === "advanced") === on));
+  if (!on && navButtons.get(openId)?.hasAttribute("data-adv")) openPane("home");
+};
+$("level").append(
+  ...["simple", "advanced"].map((value) => {
+    const option = document.createElement("label");
+    const input = document.createElement("input");
+    input.type = "radio";
+    input.name = "level";
+    input.value = value;
+    input.addEventListener("change", () => {
+      showLevel(value === "advanced");
+      invoke("set_advanced", { advanced }).catch((e) => setStatus(String(e), "error"));
+    });
+    const text = document.createElement("span");
+    text.textContent = value === "advanced" ? "Advanced" : "Simple";
+    option.append(input, text);
+    return option;
+  }),
+);
+showLevel(false);
 
 // Light / dark: applies at once, no Save needed.
 const THEMES: Array<{ value: Theme; label: string; icon: IconName }> = [
@@ -233,12 +278,13 @@ const setBadge = (id: string, count: number): void => {
   badge.textContent = String(count);
   b.append(badge);
 };
-openPane("home");
 
 const setStatus = (text: string, kind: "ok" | "error" | "" = ""): void => {
   status.textContent = text;
   status.dataset.kind = kind;
 };
+
+openPane("home");
 
 const markDirty = (): void => setStatus("Unsaved changes");
 
@@ -268,7 +314,7 @@ const fill = (s: Settings): void => {
   f.videoQuality.value = String(Math.max(0, QUALITIES.findIndex((q) => q.value === s.videoQuality)));
   f.videoCodec.value = s.videoCodec;
   f.videoSystemAudio.checked = s.videoSystemAudio;
-  f.videoMic.checked = s.videoMic;
+  fillMic(f.videoMic, s);
   f.videoShowCursor.checked = s.videoShowCursor;
   f.videoDir.value = s.videoDir;
   // Keep a hand-edited value selectable instead of silently changing it.
@@ -279,6 +325,12 @@ const fill = (s: Settings): void => {
   f.recCountdown.value = String(s.recCountdown);
   f.recBar.value = s.recBar;
   f.confirmDiscard.checked = s.confirmDiscard;
+  f.recSetup.checked = s.recSetup;
+  f.recBigCountdown.checked = s.recBigCountdown;
+  f.recDashed.checked = s.recDashed;
+  f.recPulse.checked = s.recPulse;
+  f.recGrip.checked = s.recGrip;
+  f.openAfterUpdate.checked = s.openAfterUpdate;
   SLIDERS.forEach(syncLevel);
   syncBarHint();
   syncHotkeyTile();
@@ -312,18 +364,32 @@ const read = (): Settings => ({
   videoQuality: qualityAt(Number(f.videoQuality.value)).value,
   videoCodec: f.videoCodec.value === "hevc" ? "hevc" : "h264",
   videoSystemAudio: f.videoSystemAudio.checked,
-  videoMic: f.videoMic.checked,
+  ...readMic(f.videoMic),
   videoShowCursor: f.videoShowCursor.checked,
   videoDir: f.videoDir.value.trim(),
   videoMaxMinutes: Number(f.videoMaxMinutes.value) || 0,
   recCountdown: Number(f.recCountdown.value),
   recBar: f.recBar.value as Settings["recBar"],
   confirmDiscard: f.confirmDiscard.checked,
+  recSetup: f.recSetup.checked,
+  recBigCountdown: f.recBigCountdown.checked,
+  recDashed: f.recDashed.checked,
+  recPulse: f.recPulse.checked,
+  recGrip: f.recGrip.checked,
+  openAfterUpdate: f.openAfterUpdate.checked,
+  advanced,
+  lastVersion: "",
   theme: currentTheme(),
 });
 
 /** Grey out modules that this build does not contain. */
 const showFeatures = (features: SettingsPayload["features"]): void => {
+  const starters: Array<[string, boolean]> = [
+    ["videoArea", features.video],
+    ["gif", features.gif],
+    ["scroll", features.scrolling],
+  ];
+  for (const [action, on] of starters) document.querySelector<HTMLElement>(`.starter[data-run="${action}"]`)!.hidden = !on;
   const cards: Array<[string, boolean]> = [
     ["card-gif", features.gif],
     ["card-scroll", features.scrolling],
@@ -344,17 +410,41 @@ const syncQuality = (): void => {
   $("quality-row").hidden = f.format.value !== "jpg";
 };
 
+/** What the app can capture, all equally important. */
+const STARTERS: Array<{ action: string; title: string; text: string; icon: IconName; tone: Tone; key: HotkeyField }> = [
+  { action: "capture", title: "Screenshot", text: "Mark it up, copy, save", icon: "area", tone: "cyan", key: "hotkeyCapture" },
+  { action: "videoArea", title: "Video", text: "Area, window or screen", icon: "video", tone: "red", key: "hotkeyVideo" },
+  { action: "gif", title: "GIF", text: "Short loops to share", icon: "gif", tone: "orange", key: "hotkeyGif" },
+  { action: "scroll", title: "Scrolling", text: "A long page in one image", icon: "scroll", tone: "violet", key: "hotkeyScroll" },
+];
+$("starters").append(
+  ...STARTERS.map((s) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "card starter";
+    b.dataset.run = s.action;
+    b.dataset.key = s.key;
+    const icon = document.createElement("span");
+    icon.className = "chip starter__icon";
+    icon.dataset.tone = s.tone;
+    icon.innerHTML = ICONS[s.icon];
+    const title = document.createElement("strong");
+    title.textContent = s.title;
+    const text = document.createElement("span");
+    text.className = "muted";
+    text.textContent = s.text;
+    b.append(icon, title, text, document.createElement("kbd"));
+    return b;
+  }),
+);
+
 const syncHotkeyTile = (): void => {
-  const keys = hotkeyInputs.hotkeyCapture.value.split("+").filter(Boolean);
-  $("home-hotkey").replaceChildren(
-    ...(keys.length
-      ? keys.map((k) => {
-          const kbd = document.createElement("kbd");
-          kbd.textContent = k.replace("PrintScreen", "Print Screen");
-          return kbd;
-        })
-      : ["No hotkey set"]),
-  );
+  document.querySelectorAll<HTMLElement>(".starter").forEach((b) => {
+    const keys = shortKey(hotkeyInputs[b.dataset.key as HotkeyField].value);
+    const kbd = b.querySelector("kbd")!;
+    kbd.textContent = keys;
+    kbd.hidden = !keys;
+  });
 };
 
 function onHotkeyChange(): void {
@@ -369,7 +459,10 @@ const showPayload = (p: SettingsPayload): void => {
   f.saveDir.placeholder = p.resolvedSaveDir;
   f.videoDir.placeholder = p.resolvedVideoDir;
   $("settings-file").textContent = p.settingsFile;
-  $("version").textContent = `v${p.version}`;
+  $("version").textContent = `OurSnip ${p.version}`;
+  showLevel(p.settings.advanced);
+  $("news").hidden = !p.justUpdated;
+  $("news-title").textContent = `Updated to ${p.version}. What’s new:`;
   errorsBox.hidden = p.hotkeyErrors.length === 0;
   setBadge("hotkeys", p.hotkeyErrors.length);
   if (p.hotkeyErrors.some((e) => e.startsWith("Capture area")) && !warnedAboutHotkeys) {
@@ -405,8 +498,49 @@ const save = async (): Promise<void> => {
 };
 
 // ------------------------------------------------------------------ wiring --
-document.title = `${APP_NAME} Settings`;
-document.querySelector("[data-app-name]")!.textContent = APP_NAME;
+document.title = APP_NAME;
+mountTitlebar($("titlebar"), APP_NAME);
+const refreshFiles = mountFiles($("files"), $("home-files"), $("files-filter"), (text, kind = "ok") => {
+  // The footer is hidden on these pages.
+  const toast = $("toast");
+  toast.textContent = text;
+  toast.dataset.kind = kind;
+  toast.classList.add("is-shown");
+  window.clearTimeout(toastTimer);
+  toastTimer = window.setTimeout(() => toast.classList.remove("is-shown"), 3500);
+});
+// Files may have been moved or deleted in Explorer meanwhile.
+window.addEventListener("focus", refreshFiles);
+document.querySelectorAll<HTMLElement>("[data-news]").forEach((list) =>
+  list.append(
+    ...WHATS_NEW.map((text) => {
+      const li = document.createElement("li");
+      li.textContent = text;
+      return li;
+    }),
+  ),
+);
+$("news-close").addEventListener("click", () => {
+  $("news").hidden = true;
+  void invoke("dismiss_whats_new");
+});
+$("roadmap").append(
+  ...ROADMAP.map((plan) => {
+    const row = document.createElement("div");
+    row.className = "plan";
+    const chip = document.createElement("span");
+    chip.className = "chip";
+    chip.dataset.tone = plan.tone;
+    chip.innerHTML = ICONS[plan.icon];
+    const text = document.createElement("span");
+    const about = document.createElement("small");
+    about.className = "muted";
+    about.textContent = plan.text;
+    text.append(plan.title, about);
+    row.append(chip, text);
+    return row;
+  }),
+);
 document.querySelector("[data-author]")!.textContent = AUTHOR;
 document.querySelectorAll<HTMLElement>("[data-support]").forEach((box) => renderSupport(box));
 $("repo-link").addEventListener("click", () => openUrl("https://github.com/Rakibul-Hashan/oursnip"));

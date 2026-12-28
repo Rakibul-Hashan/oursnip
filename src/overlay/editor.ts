@@ -17,10 +17,11 @@ import {
   type Rect,
 } from "./geometry";
 import { ICONS, type IconName, type Tone } from "../shared/icons";
+import { SetupBar, type SetupKind, type SetupSource } from "./setup";
 import { drawShape, FONT_STACK, TEXT_LINE_HEIGHT, type Shape } from "./shapes";
 
 export type Tool = "select" | "pen" | "line" | "arrow" | "rect" | "ellipse" | "marker" | "text" | "pixelate";
-export type Action = "scroll" | "gif" | "video" | "upload" | "search" | "print" | "copy" | "save" | "close";
+export type Action = "scroll" | "gif" | "video" | "start" | "window" | "upload" | "search" | "print" | "copy" | "save" | "close";
 
 type Mode =
   | { type: "idle" }
@@ -65,6 +66,7 @@ const INTENT_HINT = {
   gif: "Drag over the area to record as a GIF. Esc cancels.",
   video: "Drag over the area to record as a video. Ctrl+A records the full screen, Esc cancels.",
   scroll: "Drag over the part that scrolls. Esc cancels.",
+  full: "",
 } as const;
 
 const HANDLE_CSS = 7; // handle square size in CSS px
@@ -115,6 +117,15 @@ export class Editor {
   private readonly undoBadge = el("span", "badge-count");
   /** Launcher chose GIF / video / scrolling first: start it after the selection. */
   private intent: OverlayConfig["intent"] = null;
+  /** Setting up a recording: only the area and the options bar are shown. */
+  private setup: SetupKind | null = null;
+  /** Selection to go back to from "Full screen". */
+  private lastArea: Rect | null = null;
+  private readonly setupBar = new SetupBar({
+    onSource: (source) => this.onSetupSource(source),
+    onStart: () => this.onAction("start"),
+    onCancel: () => this.onAction("close"),
+  });
   private toastTimer = 0;
   private shrinkTimer = 0;
   /** Start time of the dim fade-in (screen darkens over ~120 ms when opening). */
@@ -130,7 +141,7 @@ export class Editor {
     const ctx = this.canvas.getContext("2d", { alpha: true });
     if (!ctx) throw new Error("Canvas 2D not available");
     this.ctx = ctx;
-    this.root.append(this.canvas, this.sizeLabel, this.vbar, this.hbar, this.colorPop, this.hint, this.toastEl);
+    this.root.append(this.canvas, this.sizeLabel, this.vbar, this.hbar, this.colorPop, this.hint, this.setupBar.element, this.toastEl);
     this.buildToolbars();
     this.bindEvents();
   }
@@ -171,12 +182,17 @@ export class Editor {
     this.cancelText();
     this.closeColorPop();
     this.hideToast();
+    this.leaveSetup();
     this.intent = intent;
     this.hint.textContent = intent ? INTENT_HINT[intent] : HINT;
     this.hint.classList.add("hint--show");
     this.dimStart = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : performance.now();
     this.syncUi();
     this.renderNow();
+    if (intent === "full") {
+      this.intent = null;
+      this.selectAll();
+    }
   }
 
   /**
@@ -185,6 +201,7 @@ export class Editor {
    */
   reset(): void {
     this.active = false;
+    this.leaveSetup();
     this.cancelText();
     this.closeColorPop();
     this.hideToast();
@@ -228,6 +245,55 @@ export class Editor {
 
   get hasSelection(): boolean {
     return this.selection !== null;
+  }
+
+  // --------------------------------------------------------------- setup --
+
+  /** Options before recording; the area can still be moved and resized. */
+  enterSetup(kind: SetupKind, settings: Settings): void {
+    this.commitText();
+    this.tool = "select";
+    this.setup = kind;
+    this.setupBar.open(kind, settings, this.isFullScreen());
+    this.syncUi();
+    this.requestRender();
+  }
+
+  private leaveSetup(): void {
+    this.setup = null;
+    this.lastArea = null;
+    this.setupBar.close();
+  }
+
+  get setupKind(): SetupKind | null {
+    return this.setup;
+  }
+
+  /** Save the options shown in the bar. */
+  applySetup(): Promise<Settings> {
+    return this.setupBar.apply();
+  }
+
+  /** Another screen, chosen in the options bar. */
+  setupScreen: number | null = null;
+
+  private isFullScreen(): boolean {
+    const s = this.selection;
+    return !!s && s.w >= this.W && s.h >= this.H;
+  }
+
+  private onSetupSource(source: SetupSource): void {
+    this.setupScreen = source.type === "screen" ? source.index : null;
+    if (source.type === "window") return this.onAction("window");
+    if (source.type === "full") {
+      if (!this.isFullScreen()) this.lastArea = this.selection;
+      this.selection = { x: 0, y: 0, w: this.W, h: this.H };
+    } else if (source.type === "area" && this.isFullScreen()) {
+      const { W, H } = this;
+      this.selection = this.lastArea ?? roundRect({ x: W * 0.2, y: H * 0.2, w: W * 0.6, h: H * 0.6 });
+    }
+    this.syncUi();
+    this.requestRender();
   }
 
   // -------------------------------------------------------------- export --
@@ -355,7 +421,7 @@ export class Editor {
   }
 
   setTool(tool: Tool): void {
-    if (!this.selection) return;
+    if (!this.selection || this.setup) return;
     this.commitText();
     this.tool = this.tool === tool ? "select" : tool;
     this.syncUi();
@@ -373,8 +439,9 @@ export class Editor {
     this.redoBtn.disabled = this.redoStack.length === 0;
 
     const showBars = this.active && this.selection !== null && this.mode.type !== "creating";
-    this.vbar.classList.toggle("toolbar--show", showBars);
-    this.hbar.classList.toggle("toolbar--show", showBars);
+    this.vbar.classList.toggle("toolbar--show", showBars && !this.setup);
+    this.hbar.classList.toggle("toolbar--show", showBars && !this.setup);
+    this.setupBar.element.classList.toggle("setup--show", showBars && this.setup !== null);
     this.sizeLabel.classList.toggle("size-label--show", this.active && this.selection !== null);
     if (!showBars) this.closeColorPop();
     this.positionOverlays();
@@ -566,6 +633,10 @@ export class Editor {
       this.shapes.push(m.shape);
       this.redoStack = [];
     }
+    if (this.setup) {
+      this.setupScreen = null;
+      this.setupBar.showSource(this.isFullScreen());
+    }
     this.syncUi();
     this.updateCursor(this.pos(e));
     this.requestRender();
@@ -575,7 +646,7 @@ export class Editor {
   /** Runs once; if it fails (area too small…) the normal editor stays open. */
   private runIntent(): void {
     const action = this.intent;
-    if (!action || !this.selection) return;
+    if (!action || action === "full" || !this.selection) return;
     this.intent = null;
     this.onAction(action);
   }
@@ -633,6 +704,16 @@ export class Editor {
     }
     const mod = e.ctrlKey || e.metaKey;
     const key = e.key.toLowerCase();
+    // While setting up a recording only Esc, Enter and the arrow keys do something.
+    if (this.setup) {
+      const inBar = this.setupBar.element.contains(document.activeElement);
+      if (e.key === "Enter" && !inBar) {
+        e.preventDefault();
+        this.onAction("start");
+        return;
+      }
+      if (e.key !== "Escape" && (inBar || !e.key.startsWith("Arrow"))) return;
+    }
 
     if (e.key === "Escape") {
       e.preventDefault();

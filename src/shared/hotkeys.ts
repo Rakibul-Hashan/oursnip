@@ -4,7 +4,8 @@ import type { IconName, Tone } from "./icons";
 
 export type HotkeyField = Extract<keyof Settings, `hotkey${string}`>;
 
-type Hotkey = { field: HotkeyField; label: string; icon: IconName; tone: Tone };
+/** `advanced`: only listed when all options are shown. */
+type Hotkey = { field: HotkeyField; label: string; icon: IconName; tone: Tone; advanced?: boolean };
 
 export const HOTKEY_GROUPS: { title: string; note?: string; keys: Hotkey[] }[] = [
   {
@@ -19,7 +20,7 @@ export const HOTKEY_GROUPS: { title: string; note?: string; keys: Hotkey[] }[] =
     title: "Start recording",
     keys: [
       { field: "hotkeyVideo", label: "Video of an area", icon: "video", tone: "red" },
-      { field: "hotkeyVideoWindow", label: "Video of a screen or window", icon: "windows", tone: "pink" },
+      { field: "hotkeyVideoWindow", label: "Video of a screen or window", icon: "windows", tone: "pink", advanced: true },
       { field: "hotkeyGif", label: "GIF of an area", icon: "gif", tone: "orange" },
     ],
   },
@@ -27,17 +28,17 @@ export const HOTKEY_GROUPS: { title: string; note?: string; keys: Hotkey[] }[] =
     title: "While recording",
     note: "These keys are free for other apps when nothing is being recorded.",
     keys: [
-      { field: "hotkeyPause", label: "Pause or resume", icon: "pause", tone: "amber" },
+      { field: "hotkeyPause", label: "Pause or resume", icon: "pause", tone: "amber", advanced: true },
       { field: "hotkeyStop", label: "Stop and save", icon: "stop", tone: "red" },
-      { field: "hotkeyToolbar", label: "Show or hide the toolbar", icon: "hide", tone: "slate" },
-      { field: "hotkeyDiscard", label: "Discard (asks first)", icon: "trash", tone: "slate" },
+      { field: "hotkeyToolbar", label: "Show or hide the toolbar", icon: "hide", tone: "slate", advanced: true },
+      { field: "hotkeyDiscard", label: "Discard (asks first)", icon: "trash", tone: "slate", advanced: true },
     ],
   },
   {
     title: "App",
     keys: [
-      { field: "hotkeyPanel", label: "Quick-access panel", icon: "home", tone: "cyan" },
-      { field: "hotkeyFolder", label: "Open screenshots folder", icon: "folder", tone: "amber" },
+      { field: "hotkeyPanel", label: "Quick-access panel", icon: "home", tone: "cyan", advanced: true },
+      { field: "hotkeyFolder", label: "Open screenshots folder", icon: "folder", tone: "amber", advanced: true },
     ],
   },
 ];

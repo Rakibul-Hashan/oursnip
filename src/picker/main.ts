@@ -1,6 +1,8 @@
 import "../shared/theme";
 import { invoke, listen, type Settings, type SettingsPayload, type VideoSources } from "../shared/api";
 import { APP_NAME } from "../shared/brand";
+import { fillMic, readMic } from "../shared/mic";
+import { mountTitlebar } from "../shared/titlebar";
 import { attachEdgeFade, attachLevel, syncLevel } from "../shared/ui";
 import { effectiveResolution, FPS_CHOICES, formatSize, mbPerHour, outputSize, QUALITIES, RESOLUTIONS } from "../shared/video";
 import "./picker.css";
@@ -25,8 +27,9 @@ const f = {
   videoQuality: $<HTMLInputElement>("videoQuality"),
   videoCodec: $<HTMLSelectElement>("videoCodec"),
   videoSystemAudio: $<HTMLInputElement>("videoSystemAudio"),
-  videoMic: $<HTMLInputElement>("videoMic"),
+  videoMic: $<HTMLSelectElement>("videoMic"),
   videoShowCursor: $<HTMLInputElement>("videoShowCursor"),
+  recCountdown: $<HTMLSelectElement>("recCountdown"),
   recBar: $<HTMLSelectElement>("recBar"),
 };
 
@@ -56,7 +59,8 @@ const current = (): Settings | null =>
     videoQuality: qualityAt(Number(f.videoQuality.value)).value,
     videoCodec: f.videoCodec.value === "hevc" ? "hevc" : "h264",
     videoSystemAudio: f.videoSystemAudio.checked,
-    videoMic: f.videoMic.checked,
+    ...readMic(f.videoMic),
+    recCountdown: Number(f.recCountdown.value),
     videoShowCursor: f.videoShowCursor.checked,
     recBar: f.recBar.value as Settings["recBar"],
   };
@@ -168,6 +172,7 @@ const start = async (): Promise<void> => {
 
 // ------------------------------------------------------------------ wiring --
 document.title = `${APP_NAME} · Record video`;
+mountTitlebar($("titlebar"), "Record a screen or window");
 filter.addEventListener("input", renderWindows);
 for (const input of Object.values(f)) input.addEventListener("input", updateSummary);
 startBtn.addEventListener("click", () => void start());
@@ -187,7 +192,9 @@ invoke<SettingsPayload>("get_settings")
     syncLevel(f.videoQuality);
     f.videoCodec.value = s.videoCodec;
     f.videoSystemAudio.checked = s.videoSystemAudio;
-    f.videoMic.checked = s.videoMic;
+    fillMic(f.videoMic, s);
+    f.recCountdown.value = String(s.recCountdown);
+    document.documentElement.dataset.level = s.advanced ? "advanced" : "simple";
     f.videoShowCursor.checked = s.videoShowCursor;
     f.recBar.value = s.recBar;
     updateSummary();

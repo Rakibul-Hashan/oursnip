@@ -47,4 +47,6 @@ pub struct AppState {
     pub intent: Mutex<Option<String>>,
     /// Human-readable hotkey registration problems (shown in Settings).
     pub hotkey_errors: Mutex<Vec<String>>,
+    /// First start after an update: the window shows what is new.
+    pub just_updated: AtomicBool,
 }

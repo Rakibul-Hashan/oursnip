@@ -9,6 +9,7 @@ use crate::{
     PICKER, SETTINGS,
 };
 use serde::Serialize;
+use std::sync::atomic::Ordering;
 use tauri::{
     ipc::{InvokeBody, Request, Response},
     AppHandle, Emitter, Manager, State, WebviewWindow,
@@ -104,6 +105,7 @@ pub async fn save_image(
     } else {
         output::save_into_folder(&app, &bytes, &settings)?
     };
+    crate::history::add(&app, &path);
     Ok(Some(path.to_string_lossy().into_owned()))
 }
 
@@ -145,6 +147,7 @@ pub struct SettingsPayload {
     settings_file: String,
     hotkey_errors: Vec<String>,
     version: String,
+    just_updated: bool,
 }
 
 #[tauri::command]
@@ -159,7 +162,39 @@ pub fn get_settings(app: AppHandle, state: State<'_, AppState>) -> SettingsPaylo
         hotkey_errors: state.hotkey_errors.lock().unwrap().clone(),
         version: app.package_info().version.to_string(),
         features: features(),
+        just_updated: state.just_updated.load(Ordering::Relaxed),
         settings,
+    }
+}
+
+/// "What's new" was closed.
+#[tauri::command]
+pub fn dismiss_whats_new(state: State<'_, AppState>) {
+    state.just_updated.store(false, Ordering::Relaxed);
+}
+
+/// Simple or detailed settings.
+#[tauri::command]
+pub async fn set_advanced(app: AppHandle, advanced: bool) -> Result<(), String> {
+    let settings = {
+        let state = app.state::<AppState>();
+        let mut s = state.settings.lock().unwrap();
+        s.advanced = advanced;
+        s.clone()
+    };
+    settings::persist(&app, &settings)
+}
+
+/// Names of the connected microphones.
+#[tauri::command]
+pub async fn microphones() -> Vec<String> {
+    #[cfg(all(windows, feature = "video-recording"))]
+    {
+        crate::video_rec::microphones()
+    }
+    #[cfg(not(all(windows, feature = "video-recording")))]
+    {
+        Vec::new()
     }
 }
 
@@ -170,8 +205,7 @@ pub fn save_settings(
     settings: Settings,
 ) -> Result<SettingsPayload, String> {
     let mut settings = settings.sanitized();
-    // The theme has its own switch; a form opened earlier must not undo it.
-    settings.theme = state.settings.lock().unwrap().theme.clone();
+    settings.keep_switches(&state.settings.lock().unwrap());
     let errors = hotkeys::apply(&app, &settings);
 
     let autolaunch = app.autolaunch();
@@ -219,9 +253,9 @@ pub fn apply_theme(app: &AppHandle, theme: &str) {
 
 fn page_color(theme: &str) -> tauri::window::Color {
     if theme == "light" {
-        tauri::window::Color(220, 236, 252, 255)
+        tauri::window::Color(244, 245, 247, 255)
     } else {
-        tauri::window::Color(7, 13, 26, 255)
+        tauri::window::Color(29, 31, 35, 255)
     }
 }
 
@@ -405,6 +439,8 @@ pub fn show_picker(app: &AppHandle) {
         .inner_size(560.0, 720.0)
         .min_inner_size(460.0, 520.0)
         .background_color(page_color(&theme))
+        // The page draws its own title bar.
+        .decorations(false)
         .center()
         .visible(true)
         .build();
@@ -435,7 +471,7 @@ pub async fn cancel_recording(app: AppHandle) {
     crate::panels::request_discard(&app);
 }
 
-/// Drag the recorded area (the "Move" grip). Runs on the UI thread, in order.
+/// Drag the recorded area (outline or "Move" pill). Runs on the UI thread, in order.
 #[tauri::command]
 pub fn move_area(app: AppHandle, start: bool, dx: i32, dy: i32) {
     record::move_area(&app, start, dx, dy);
@@ -458,7 +494,7 @@ pub async fn set_bar_mode(app: AppHandle, mode: String) {
 /// thread is still busy finishing up a capture.
 #[tauri::command]
 pub async fn close_recbar(app: AppHandle) {
-    if !app.state::<AppState>().rec_busy.load(std::sync::atomic::Ordering::SeqCst) {
+    if !app.state::<AppState>().rec_busy.load(Ordering::SeqCst) {
         record::hide_all(&app);
     }
 }

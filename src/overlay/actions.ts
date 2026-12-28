@@ -79,13 +79,20 @@ export class Actions {
           await this.print();
           break;
         case "gif":
-          await this.record("start_gif");
+        case "video":
+          if (this.getSettings().recSetup) this.editor.enterSetup(action, this.getSettings());
+          else await this.record(action === "gif" ? "start_gif" : "start_video");
+          break;
+        case "start":
+          await this.startFromSetup();
+          break;
+        case "window":
+          await this.editor.applySetup();
+          await invoke("open_video_picker");
+          this.close();
           break;
         case "scroll":
           await this.record("start_scroll");
-          break;
-        case "video":
-          await this.record("start_video");
           break;
       }
     } catch (e) {
@@ -103,6 +110,17 @@ export class Actions {
     const region: Region | null = this.editor.selectionRegion;
     if (!region) return;
     await invoke(command, { region });
+    this.close();
+  }
+
+  /** "Start" in the options bar. */
+  private async startFromSetup(): Promise<void> {
+    const kind = this.editor.setupKind;
+    if (!kind) return;
+    await this.editor.applySetup();
+    const screen = this.editor.setupScreen;
+    if (screen === null) return this.record(kind === "gif" ? "start_gif" : "start_video");
+    await invoke("start_video_monitor", { index: screen });
     this.close();
   }
 

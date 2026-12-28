@@ -3,53 +3,56 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Settings</title>
+    <title>OurSnip</title>
   </head>
   <body>
+    <header id="titlebar"></header>
     <div class="shell">
       <nav class="side" aria-label="Settings sections">
-        <div class="side__brand">
-          <img src="/src/assets/app-icon.png" alt="" width="28" height="28" />
-          <span><strong data-app-name></strong><small class="muted" id="version"></small></span>
-        </div>
         <div id="nav" class="side__nav"></div>
-        <div id="theme" class="segments side__theme" role="radiogroup" aria-label="Theme"></div>
+        <div class="side__end">
+          <div id="level" class="segments side__choice" role="radiogroup" aria-label="How many options to show"></div>
+          <div id="theme" class="segments side__choice" role="radiogroup" aria-label="Theme"></div>
+          <small class="muted" id="version"></small>
+        </div>
       </nav>
 
       <main class="content" id="content">
         <!-- ------------------------------------------------------- overview -->
-        <section class="pane" data-pane="home" data-tint="cyan" data-title="Overview" data-icon="home">
-          <div class="bento">
-            <article class="card tile tile--capture">
-              <h2>Take a screenshot</h2>
-              <p class="muted">Press the hotkey anywhere, then drag over what you need.</p>
-              <div class="tile__keys" id="home-hotkey"></div>
-              <button type="button" class="btn btn--primary" data-run="capture">Capture area</button>
-            </article>
-            <article class="card tile tile--video" id="home-video">
-              <h2>Record video</h2>
-              <p class="muted" id="home-video-text"></p>
-              <button type="button" class="btn" data-run="video">Screen or window</button>
-            </article>
+        <section class="pane pane--wide" data-pane="home" data-tint="cyan" data-title="Home" data-icon="home">
+          <article class="card news" id="news" hidden>
+            <h2 id="news-title"></h2>
+            <ul data-news></ul>
+            <button type="button" class="btn" id="news-close">Got it</button>
+          </article>
+          <div class="starters" id="starters"></div>
+          <div class="section-head">
+            <h2>Recent</h2>
+            <button type="button" class="btn btn--ghost" data-goto="recent">See all</button>
+          </div>
+          <div class="files files--strip" id="home-files"></div>
+          <div class="duo">
             <article class="card tile">
               <h2>Updates</h2>
               <p class="muted" id="home-update"></p>
-              <button type="button" class="btn" data-goto="updates">See updates</button>
+              <button type="button" class="btn" data-goto="updates">See updates and plans</button>
             </article>
             <article class="card tile">
-              <h2>Files</h2>
-              <p class="muted">Everything you save, one click away.</p>
-              <div class="tile__row">
-                <button type="button" class="btn" data-run="screenshots">Screenshots</button>
-                <button type="button" class="btn" data-run="videos">Videos</button>
-              </div>
-            </article>
-            <article class="card tile tile--support">
               <h2>☕ Support me, if you like</h2>
               <p class="muted">OurSnip is free. A coffee keeps new features coming.</p>
               <div data-support></div>
             </article>
           </div>
+        </section>
+
+        <!-- -------------------------------------------------------- recent -->
+        <section class="pane pane--wide" data-pane="recent" data-tint="green" data-title="Recent" data-icon="history">
+          <div class="files-bar">
+            <div class="segments" id="files-filter" role="radiogroup" aria-label="Show"></div>
+            <button type="button" class="btn btn--ghost" data-run="screenshots">Screenshots folder</button>
+            <button type="button" class="btn btn--ghost" data-run="videos">Videos folder</button>
+          </div>
+          <div class="files" id="files"></div>
         </section>
 
         <!-- ------------------------------------------------------- hotkeys -->
@@ -75,7 +78,7 @@
                 <option value="jpg">JPG (smaller)</option>
               </select>
             </label>
-            <label class="row" id="quality-row">
+            <label class="row" id="quality-row" data-adv>
               <span>JPG quality</span>
               <input id="jpegQuality" type="range" min="40" max="100" step="1" />
             </label>
@@ -90,7 +93,7 @@
             <label class="switch"><span>Ask where to save every time</span><input id="askSaveLocation" type="checkbox" /></label>
             <label class="switch"><span>Also copy to clipboard after saving</span><input id="copyAfterSave" type="checkbox" /></label>
           </div>
-          <div class="card">
+          <div class="card" data-adv>
             <h2>Editor</h2>
             <label class="row"><span>Default colour</span><input id="defaultColor" type="color" /></label>
             <label class="row">
@@ -105,15 +108,15 @@
           <p class="note feature-missing" hidden>This build was made without scrolling capture.</p>
           <div class="card">
             <label class="switch"><span>Show the scrolling capture button</span><input id="enableScrolling" type="checkbox" /></label>
-            <label class="row">
+            <label class="row" data-adv>
               <span>Scroll step<small>Smaller steps overlap more and stitch more safely</small></span>
               <input id="scrollStep" type="range" min="1" max="10" />
             </label>
-            <label class="row">
+            <label class="row" data-adv>
               <span>Longest wait after each scroll<small>It moves on as soon as the screen settles</small></span>
               <input id="scrollDelayMs" type="range" min="100" max="3000" step="50" />
             </label>
-            <label class="row"><span>Maximum shots</span><input id="scrollMaxShots" type="range" min="2" max="300" /></label>
+            <label class="row" data-adv><span>Maximum shots</span><input id="scrollMaxShots" type="range" min="2" max="300" /></label>
           </div>
           <p class="note">
             Select the part of the window that scrolls and leave the mouse alone. A fixed side panel is fine: it is
@@ -130,12 +133,12 @@
               <span>Quality<small id="quality-hint"></small></span>
               <input id="videoQuality" type="range" min="0" max="4" step="1" />
             </label>
-            <label class="row" id="resolution-row">
+            <label class="row" id="resolution-row" data-adv>
               <span>Resolution<small id="resolution-hint">Smaller than your screen means softer text</small></span>
               <select id="videoResolution"></select>
             </label>
-            <label class="row"><span>Frames per second</span><select id="videoFps"></select></label>
-            <label class="row">
+            <label class="row" data-adv><span>Frames per second</span><select id="videoFps"></select></label>
+            <label class="row" data-adv>
               <span>Codec<small>HEVC needs a graphics card that supports it</small></span>
               <select id="videoCodec">
                 <option value="h264">H.264 (plays everywhere)</option>
@@ -146,13 +149,13 @@
           </div>
           <div class="card">
             <h2>Sound and pointer</h2>
-            <label class="switch"><span>System sound</span><input id="videoSystemAudio" type="checkbox" /></label>
-            <label class="switch"><span>Microphone</span><input id="videoMic" type="checkbox" /></label>
+            <label class="switch"><span>Computer sound</span><input id="videoSystemAudio" type="checkbox" /></label>
+            <label class="row"><span>Microphone</span><select id="videoMic"></select></label>
             <label class="switch"><span>Mouse pointer</span><input id="videoShowCursor" type="checkbox" /></label>
           </div>
           <div class="card">
             <h2>Files</h2>
-            <label class="row">
+            <label class="row" data-adv>
               <span>Stop automatically after<small>The video is saved when the time is up</small></span>
               <select id="videoMaxMinutes"></select>
             </label>
@@ -163,7 +166,7 @@
                 <button type="button" class="btn" id="browse-video">Browse…</button>
               </div>
             </div>
-            <label class="switch"><span>Show the record video button in the editor</span><input id="enableVideo" type="checkbox" /></label>
+            <label class="switch" data-adv><span>Show the record video button in the editor</span><input id="enableVideo" type="checkbox" /></label>
           </div>
         </section>
 
@@ -172,17 +175,17 @@
           <p class="note feature-missing" hidden>This build was made without GIF recording.</p>
           <div class="card">
             <label class="switch"><span>Show the record GIF button</span><input id="enableGif" type="checkbox" /></label>
-            <label class="row">
+            <label class="row" data-adv>
               <span>Frames per second<small>More frames make bigger files</small></span>
               <input id="gifFps" type="range" min="1" max="30" />
             </label>
-            <label class="row"><span>Maximum length</span><input id="gifMaxSeconds" type="range" min="5" max="300" step="5" /></label>
+            <label class="row" data-adv><span>Maximum length</span><input id="gifMaxSeconds" type="range" min="5" max="300" step="5" /></label>
             <label class="switch"><span>Mouse pointer</span><input id="gifShowCursor" type="checkbox" /></label>
           </div>
         </section>
 
         <!-- -------------------------------------------------------- toolbar -->
-        <section class="pane" data-pane="toolbar" data-tint="amber" data-title="Recording toolbar" data-icon="toolbar">
+        <section class="pane" data-pane="toolbar" data-tint="amber" data-title="Recording" data-icon="toolbar">
           <div class="card">
             <label class="row">
               <span>Countdown before recording<small>For GIF and video</small></span>
@@ -203,14 +206,25 @@
             </label>
             <label class="switch"><span>Ask before discarding a recording</span><input id="confirmDiscard" type="checkbox" /></label>
           </div>
+          <div class="card" data-adv>
+            <h2>Before it starts</h2>
+            <label class="switch"><span>Options bar<small>Area, sound, microphone and timer before every recording</small></span><input id="recSetup" type="checkbox" /></label>
+            <label class="switch"><span>Big countdown<small>In the middle of the area</small></span><input id="recBigCountdown" type="checkbox" /></label>
+          </div>
+          <div class="card" data-adv>
+            <h2>Outline while recording</h2>
+            <label class="switch"><span>Dashed line</span><input id="recDashed" type="checkbox" /></label>
+            <label class="switch"><span>Soft pulse</span><input id="recPulse" type="checkbox" /></label>
+            <label class="switch"><span>Move pill<small>Without it, drag any side of the outline</small></span><input id="recGrip" type="checkbox" /></label>
+          </div>
           <p class="note">
-            The toolbar never appears in your recordings. When it is hidden, press the capture hotkey to stop, or
+            The toolbar and the outline never appear in your recordings. When it is hidden, press the capture hotkey to stop, or
             left-click the tray icon to stop or bring the toolbar back.
           </p>
         </section>
 
         <!-- --------------------------------------------------------- upload -->
-        <section class="pane" data-pane="upload" data-tint="green" data-title="Upload" data-icon="upload">
+        <section class="pane" data-pane="upload" data-adv data-tint="green" data-title="Upload" data-icon="upload">
           <div class="card">
             <label class="row row--stack">
               <span>ImgBB API key<small>Optional. Turns on Upload and Search similar.</small></span>
@@ -240,6 +254,16 @@
             <progress id="update-progress" max="100" value="0" hidden></progress>
             <pre class="update-notes" id="update-notes" hidden></pre>
             <label class="switch"><span>Check for updates automatically</span><input id="autoUpdate" type="checkbox" /></label>
+            <label class="switch"><span>Open the app after an update<small>To show what is new</small></span><input id="openAfterUpdate" type="checkbox" /></label>
+          </div>
+          <div class="card">
+            <h2>What’s new in this version</h2>
+            <ul class="bullets" data-news></ul>
+          </div>
+          <div class="card">
+            <h2>Coming next</h2>
+            <div id="roadmap"></div>
+            <p class="note">Plans, not promises: the order can change.</p>
           </div>
           <p class="note">Updates come from this app’s GitHub Releases page and are signature-checked before installing.</p>
         </section>
@@ -260,19 +284,20 @@
           <div class="card">
             <label class="switch"><span>Start automatically when I sign in</span><input id="autostart" type="checkbox" /></label>
           </div>
-          <p class="note">
+          <p class="note" data-adv>
             Settings are kept in <code id="settings-file"></code> with a backup copy, and survive updates.
             <button type="button" class="link" id="repo-link">Source code on GitHub</button>
           </p>
         </section>
       </main>
 
-      <footer class="foot">
+      <footer class="foot" id="foot">
         <span class="status" id="status" role="status"></span>
         <button type="button" class="btn btn--ghost" id="reset">Restore defaults</button>
         <button type="button" class="btn btn--primary" id="save">Save</button>
       </footer>
     </div>
+    <div class="toast" id="toast" role="status"></div>
     <script type="module" src="/src/settings/main.ts"></script>
   </body>
 </html>

@@ -1,0 +1,87 @@
+/* The window is a 12 px strip outside the area (5 px, and inside it, at the edge
+   of the screen). The line lies on the area's side; the rest is only for grabbing. */
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html {
+  --line: #ff3b30;
+  --thick: 3px;
+}
+
+/* Almost invisible, but enough for Windows to deliver the mouse to this window. */
+body {
+  background: rgba(255, 59, 48, 0.02);
+  cursor: move;
+  touch-action: none;
+}
+
+#line {
+  position: absolute;
+  background: var(--line);
+}
+
+[data-side="top"] #line,
+[data-side="bottom"] #line {
+  left: 0;
+  right: 0;
+  height: var(--thick);
+}
+
+[data-side="top"] #line {
+  bottom: 0;
+}
+
+[data-side="bottom"] #line {
+  top: 0;
+}
+
+[data-side="left"] #line,
+[data-side="right"] #line {
+  top: 0;
+  bottom: 0;
+  width: var(--thick);
+}
+
+[data-side="left"] #line {
+  right: 0;
+}
+
+[data-side="right"] #line {
+  left: 0;
+}
+
+/* Red dashes with white between them, so they show on any background. */
+.is-dashed:is([data-side="top"], [data-side="bottom"]) #line {
+  background: repeating-linear-gradient(90deg, var(--line) 0 9px, #fff 9px 14px);
+}
+
+.is-dashed:is([data-side="left"], [data-side="right"]) #line {
+  background: repeating-linear-gradient(180deg, var(--line) 0 9px, #fff 9px 14px);
+}
+
+[data-state="paused"] {
+  --line: #ffb020;
+}
+
+.is-pulsing[data-state="recording"] #line {
+  animation: pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #line {
+    animation: none !important;
+  }
+}

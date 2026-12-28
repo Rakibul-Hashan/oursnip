@@ -5,6 +5,7 @@ mod capture;
 mod commands;
 #[cfg(feature = "gif-recording")]
 mod gif_rec;
+mod history;
 mod hotkeys;
 mod output;
 mod panels;
@@ -66,7 +67,11 @@ pub fn run() {
                 .map(|d| !d.join("settings.json").exists())
                 .unwrap_or(false);
 
-            let loaded = settings::load(handle);
+            let mut loaded = settings::load(handle);
+            let version = handle.package_info().version.to_string();
+            // (Versions before 0.8 did not note their number.)
+            let updated = !first_run && loaded.last_version != version;
+            loaded.last_version = version;
             let errors = hotkeys::apply(handle, &loaded);
             for e in &errors {
                 log::warn!("{e}");
@@ -90,12 +95,13 @@ pub fn run() {
 
             // Show settings on first run (so users know the app is alive)
             // or when the main hotkey could not be registered.
-            if first_run {
+            if first_run || updated {
                 let _ = settings::persist(handle, &loaded);
             }
+            state.just_updated.store(updated, std::sync::atomic::Ordering::Relaxed);
             // (Other hotkey conflicts just get a badge there.)
             let main_key_failed = errors.iter().any(|e| e.starts_with("Capture area"));
-            if first_run || main_key_failed {
+            if first_run || main_key_failed || (updated && loaded.open_after_update) {
                 commands::show_settings(handle);
             }
             Ok(())
@@ -116,7 +122,7 @@ pub fn run() {
                 api.prevent_close();
                 if window.label() == OVERLAY {
                     let _ = window.emit("capture:cancel", ());
-                } else if window.label() == record::RECBAR || window.label() == record::GRIP || record::is_edge(window.label()) {
+                } else if window.label() == record::RECBAR || window.label() == record::GRIP || record::is_edge(window.label()) || window.label() == record::COUNTDOWN {
                     // Alt+F4 on the bar = ✕ (off the UI thread: it may open the alert).
                     let app = window.app_handle().clone();
                     std::thread::spawn(move || panels::request_discard(&app));
@@ -155,6 +161,12 @@ pub fn run() {
             commands::move_bar,
             commands::get_theme,
             commands::set_theme,
+            commands::set_advanced,
+            commands::dismiss_whats_new,
+            commands::microphones,
+            history::recent_files,
+            history::recent_thumb,
+            history::recent_action,
             panels::launcher_run,
             panels::close_launcher,
             panels::alert_kind,

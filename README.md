@@ -4,8 +4,8 @@
 
 # OurSnip
 
-**A fast, lightweight screenshot tool for Windows.**
-Press a key, select an area, mark it up, and share it in seconds.
+**Screenshots, GIFs, video and scrolling capture for Windows, in one small app.**
+Press a key, select an area, and capture it the way you need.
 
 [![Download for Windows](https://img.shields.io/badge/Download-Windows%2010%20%2F%2011-22b5ec?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Rakibul-Hashan/oursnip/releases/latest)
 [![Website](https://img.shields.io/badge/Website-oursnip.vercel.app-0369a1?style=for-the-badge)](https://oursnip.vercel.app)
@@ -43,6 +43,9 @@ Press a key, select an area, mark it up, and share it in seconds.
 - **Scrolling capture.** OurSnip scrolls any window that responds to the mouse wheel (File Explorer, browsers, editors, chat apps) and stitches one tall image.
 - **GIF recording.** Record any area to GIF. Pause, resume, stop, or cancel from a small bar.
 - **Video recording (MP4).** Record an area, a whole screen, or one window, with system sound and microphone. Choose the resolution (480p up to 4K), frame rate and quality, including **Original**, which keeps every pixel of the screen; H.264 or HEVC through Windows' built-in encoders, so nothing heavy is bundled. A recorded window keeps recording while other windows cover it.
+- **Set up before you start.** A bar with the area, screen or window, sound, microphone, pointer, quality and timer appears before every recording.
+- **Recent.** Everything you captured in one window: open, copy, show in folder, delete.
+- **Simple or Advanced.** The app starts with the options most people need. One switch shows the rest.
 - **Timers.** Countdown before a recording, delayed screenshots, and automatic stop.
 - **Automatic updates.** New versions arrive from GitHub Releases, are signature-checked, and install from inside the app.
 - **Small and light.** Built with Tauri and Rust, with no bundled browser engine. The installer is about 1.5 MB.
@@ -96,7 +99,7 @@ All of the above can be changed or switched off in Settings → Hotkeys. The key
 After selecting an area, three extra buttons appear on the left of the dock at the bottom.
 
 <p align="center">
-  <img src="docs/screenshots/recording.png" alt="A GIF recording in progress: a thin red outline around the recorded area and a recording bar with Pause, Stop and Cancel buttons" width="820">
+  <img src="docs/screenshots/recording.png" alt="A GIF recording in progress: a dashed outline around the recorded area and a recording bar with Pause, Stop and Cancel buttons" width="820">
 </p>
 
 **Scrolling capture**
@@ -107,20 +110,25 @@ After selecting an area, three extra buttons appear on the left of the dock at t
 - If a step overshoots, OurSnip backs up and retries one notch at a time. If it still can't match, it saves what it has and tells you why.
 
 **GIF recording**
-- Click the record button, then use **Pause / Resume**, **Stop** or **✕** (cancel) on the bar. Pressing your capture hotkey again also stops recording.
+- Click the record button, set the options, press **Start** (or <kbd>Enter</kbd>), then use **Pause / Resume**, **Stop** or **✕** (cancel) on the bar. Pressing your capture hotkey again also stops recording.
 - Paused time is left out of the GIF. The mouse pointer is drawn in, which you can turn off in Settings.
 - Identical frames are merged, so recordings of a mostly still screen stay small.
 
-The red outline sits *outside* the recorded area, so clicks and scrolling reach the app underneath. On Windows 10 version 2004 and later, the outline and the bar never appear in your captures.
+The dashed outline sits *outside* the recorded area, so clicks and scrolling reach the app underneath. On Windows 10 version 2004 and later, the outline and the bar never appear in your captures.
+
+### Before a recording starts
+- After you select an area, nothing is recorded yet. Move or resize the area with its handles.
+- Set the options in the bar at the bottom: area, full screen, another screen or one window; computer sound; which microphone; pointer; quality; timer. They are remembered.
+- **Start** counts 3-2-1 in the middle of the area. To skip the bar, turn it off in Settings → *Recording* (Advanced).
 
 ### Recording toolbar
 - It opens at the bottom centre of the screen; drag it anywhere.
-- While an area is recorded, drag the red **Move** grip (or use its arrow keys) to move the area without stopping.
+- While an area is recorded, drag any side of the outline, or the **Move** pill (its arrow keys work too), to move the area without stopping. The size stays the same: a video cannot change its size halfway.
 - The tray icon turns into a pulsing red dot while recording and an amber pause sign while paused.
 - **Pause / Resume**, **Stop** and **Discard** (asks first; you can switch the question off).
-- The small **arrow** collapses everything into a circle with the time. Drag it anywhere, even onto the taskbar or another screen; it stays there for the next recording until you quit the app. Click it to get the toolbar back.
+- The **arrow** at the right end collapses everything into a circle with the time. Drag it anywhere, even onto the taskbar or another screen; it stays there for the next recording until you quit the app. Click it to get the toolbar back.
 - **Hide** removes everything from the screen while the recording goes on. Stop with your capture hotkey, or left-click the tray icon to stop or bring the toolbar back.
-- Settings → *Recording toolbar* sets the countdown and what is shown when a recording starts.
+- Settings → *Recording* sets the countdown and what is shown when a recording starts.
 
 ### Video recording
 - **An area:** select it in the editor and click the video-camera button.
@@ -134,16 +142,18 @@ The red outline sits *outside* the recorded area, so clicks and scrolling reach 
 ## Settings
 
 <p align="center">
-  <img src="docs/screenshots/launcher.png" alt="The quick-access panel with nine tiles for capture modes, folders and Settings, a capture timer and support links" width="300">
+  <img src="docs/screenshots/launcher.png" alt="The quick-access panel with nine tiles for capture modes, recent files and the app, a capture timer and support links" width="300">
 </p>
 
-Left-click the tray icon for the quick-access panel: every capture mode, a capture timer, your folders and **Settings**. Right-click it for a plain menu.
+Left-click the tray icon for the quick-access panel: every capture mode, a capture timer, your recent files and the app. Double-click it to open the app window, right-click it for a plain menu.
 
 <p align="center">
-  <img src="docs/screenshots/settings.png" alt="The OurSnip Settings window with Hotkeys, Saving, Editor, Scrolling capture, GIF recording, Upload, Updates and General sections" width="820">
+  <img src="docs/screenshots/settings.png" alt="The OurSnip window: Screenshot, Video, GIF and Scrolling cards, recent files, and the Simple / Advanced and Light / Dark switches in the sidebar" width="820">
   <br><br>
-  <img src="docs/screenshots/settings-light.png" alt="The same Settings window in light mode" width="820">
+  <img src="docs/screenshots/settings-light.png" alt="The Video settings in light mode with all options shown" width="820">
 </p>
+
+Options marked *Advanced* appear after you switch to **Advanced** at the bottom left. Hidden options keep their values.
 
 | Section | What you can change |
 |---|---|
@@ -155,7 +165,7 @@ Left-click the tray icon for the quick-access panel: every capture mode, a captu
 | Video recording | Show/hide the button, resolution, frames per second, quality, codec, system sound, microphone, pointer, videos folder |
 | Upload | Your free [ImgBB API key](https://api.imgbb.com/), which enables Upload and Search similar |
 | Updates | Check now, install updates, automatic checks on or off |
-| Recording toolbar | Countdown, toolbar / small circle / hidden, ask before discarding |
+| Recording | Countdown, toolbar / small circle / hidden, ask before discarding. *Advanced:* options bar, big countdown, dashed line, pulse, Move pill |
 | Theme | Light or dark. The switch is at the bottom of the Settings sidebar and in the quick-access panel |
 | About and support | Start with Windows, links to the author |
 
@@ -168,7 +178,7 @@ Settings are stored in `%APPDATA%\app.oursnip.desktop\settings.json`, together w
 
 When a new version is published:
 - The tray icon shows a **green dot**, and the tray menu shows **Update to vX.Y.Z**.
-- **Settings → Updates** shows what's new. Click **Update now** to download, verify and install. OurSnip restarts by itself.
+- **Settings → Updates** shows what's new. Click **Update now** to download, verify and install. OurSnip restarts by itself and opens its window with the changes. The same page lists what is planned next.
 
 OurSnip checks 20 seconds after it starts, then every 6 hours. You can turn this off in Settings. Updates come straight from this repository's [GitHub Releases](https://github.com/Rakibul-Hashan/oursnip/releases). There is no other server, and every update is signature-verified before it installs.
 
@@ -280,16 +290,18 @@ The commit message becomes the *What's new* text in the app. CI stops with a cle
 index.html, settings.html       Capture editor and Settings window
 recbar.html, recframe.html      Recording bar and recording outline
 src/overlay/                    Editor: selection, tools, toolbars, shapes, actions
-src/settings/                   Settings UI and hotkey recorder
+src/settings/                   App window: home, recent files, settings, hotkey recorder
 src/recbar/                     Recording toolbar (dock)
 src/launcher/, src/alert/       Quick-access panel and alert dialog
-src/recgrip/                    "Move" grip of a recorded area
+src/recgrip/, src/recframe/     "Move" pill and dashed outline of a recorded area
+src/countdown/                  Big 3-2-1 before a recording
 src/picker/                     Screen / window picker for video
 src/shared/                     IPC + browser mock, theme, brand
 src-tauri/src/
   lib.rs          App wiring, plugins, window lifecycle
   capture.rs      Monitor capture under the cursor, overlay placement
   commands.rs     IPC commands (raw bytes, no base64)
+  history.rs      Recent files: list, previews, copy, delete
   hotkeys.rs      Global hotkeys
   record.rs       Recording bar, outline and job control
   gif_rec.rs      GIF recorder               [feature: gif-recording]

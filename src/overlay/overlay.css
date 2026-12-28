@@ -91,6 +91,91 @@ body {
   margin: -2px 0 0;
 }
 
+/* ---- options before a recording starts ---- */
+.setup {
+  position: absolute;
+  inset: auto 0 24px;
+  display: none;
+  width: max-content;
+  margin-inline: auto;
+  max-width: calc(100vw - 24px);
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 30px;
+  color: var(--text);
+  font-size: 13px;
+}
+
+.setup--show {
+  display: flex;
+}
+
+.setup__field {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 4px 0 11px;
+  border-radius: var(--pill);
+  background: var(--glass);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.setup__icon {
+  display: grid;
+}
+
+.setup__field select {
+  max-width: 172px;
+  height: 100%;
+  padding: 0 4px 0 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.setup__field select:focus-visible {
+  outline: none;
+}
+
+.setup__field:focus-within:has(select:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.setup__field option {
+  background: var(--option);
+}
+
+.setup__toggle[aria-pressed="false"] {
+  opacity: 0.55;
+}
+
+.setup__start {
+  height: 38px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: var(--pill);
+  background: linear-gradient(145deg, #ff6a5c, #dd2036);
+  color: #fff;
+  font: 600 14px/1 var(--font);
+  cursor: pointer;
+}
+
+.setup__start:hover {
+  background: linear-gradient(145deg, #ff8377, #ec3146);
+}
+
+.setup__start:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
 .color-btn .swatch {
   width: 16px;
   height: 16px;

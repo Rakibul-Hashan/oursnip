@@ -27,9 +27,9 @@ const TILES: Tile[] = [
   { action: "videoArea", label: "Video of area", icon: "video", tone: "red", key: "hotkeyVideo", needs: "video", capture: true },
   { action: "video", label: "Window", icon: "windows", tone: "pink", key: "hotkeyVideoWindow", needs: "video", capture: true },
   { action: "gif", label: "GIF", icon: "gif", tone: "orange", key: "hotkeyGif", needs: "gif", capture: true },
-  { action: "screenshots", label: "Screenshots", icon: "images", tone: "amber", key: "hotkeyFolder" },
-  { action: "videos", label: "Videos", icon: "clips", tone: "green", needs: "video" },
-  { action: "settings", label: "Settings", icon: "gear", tone: "slate" },
+  { action: "recent", label: "Recent", icon: "history", tone: "green" },
+  { action: "screenshots", label: "Folder", icon: "folder", tone: "amber", key: "hotkeyFolder" },
+  { action: "home", label: "Open app", icon: "home", tone: "slate" },
 ];
 const DELAYS = [0, 3, 5, 10];
 
@@ -54,9 +54,9 @@ for (const t of TILES) {
   icon.dataset.tone = t.tone;
   icon.innerHTML = ICONS[t.icon];
   b.append(icon, t.label, document.createElement("small"));
-  // With an update waiting, the Settings tile leads straight to it.
-  b.addEventListener("click", () => run(t.action === "settings" && !updateBadge.hidden ? "updates" : t.action));
-  if (t.action === "settings") icon.append(updateBadge);
+  // With an update waiting, the app tile leads straight to it.
+  b.addEventListener("click", () => run(t.action === "home" && !updateBadge.hidden ? "updates" : t.action));
+  if (t.action === "home") icon.append(updateBadge);
   buttons.set(t.action, b);
   $("tiles").append(b);
 }

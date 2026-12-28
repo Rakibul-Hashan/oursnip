@@ -44,13 +44,23 @@ export type Settings = {
   videoCodec: "h264" | "hevc";
   videoSystemAudio: boolean;
   videoMic: boolean;
+  /** Empty = the default microphone. */
+  videoMicDevice: string;
   videoShowCursor: boolean;
   videoDir: string;
   videoMaxMinutes: number;
   recCountdown: number;
   recBar: "full" | "dot" | "hidden";
   confirmDiscard: boolean;
-  /** Changed with `set_theme` only; `save_settings` ignores it. */
+  recSetup: boolean;
+  recBigCountdown: boolean;
+  recDashed: boolean;
+  recPulse: boolean;
+  recGrip: boolean;
+  openAfterUpdate: boolean;
+  // `save_settings` ignores the rest: they have their own commands.
+  advanced: boolean;
+  lastVersion: string;
   theme: "dark" | "light";
 };
 
@@ -70,8 +80,8 @@ export type UpdateStatus = {
   message: string | null;
 };
 
-/** `intent`: action to run right after the first selection (chosen in the launcher). */
-export type OverlayConfig = { settings: Settings; features: Features; intent: "gif" | "video" | "scroll" | null };
+/** `intent` (chosen in the launcher): what to do with the first selection; "full" selects the whole screen. */
+export type OverlayConfig = { settings: Settings; features: Features; intent: "gif" | "video" | "scroll" | "full" | null };
 
 export type Region = { x: number; y: number; w: number; h: number };
 
@@ -91,7 +101,11 @@ export type SettingsPayload = {
   settingsFile: string;
   hotkeyErrors: string[];
   version: string;
+  /** First start after an update. */
+  justUpdated: boolean;
 };
+
+export type RecentItem = { path: string; name: string; kind: "image" | "gif" | "video"; size: number; modified: number };
 
 export const isTauri = (): boolean => "__TAURI_INTERNALS__" in window;
 
@@ -133,12 +147,21 @@ export const DEFAULT_SETTINGS: Settings = {
   videoCodec: "h264",
   videoSystemAudio: true,
   videoMic: false,
+  videoMicDevice: "",
   videoShowCursor: true,
   videoDir: "",
   videoMaxMinutes: 0,
   recCountdown: 3,
   recBar: "full",
   confirmDiscard: true,
+  recSetup: true,
+  recBigCountdown: true,
+  recDashed: true,
+  recPulse: true,
+  recGrip: true,
+  openAfterUpdate: true,
+  advanced: false,
+  lastVersion: "",
   theme: "dark",
 };
 
@@ -146,6 +169,37 @@ const MOCK_FEATURES: Features = { gif: true, scrolling: true, video: true, autoU
 
 // ---------------------------------------------------------------- mock ----
 const mockState = { settings: { ...DEFAULT_SETTINGS } };
+
+/** Browser preview: index.html?intent=video&advanced */
+const mockIntent = (): OverlayConfig["intent"] =>
+  new URLSearchParams(location.search).get("intent") as OverlayConfig["intent"];
+if (new URLSearchParams(globalThis.location?.search).has("advanced")) mockState.settings.advanced = true;
+
+const mockRecent = (): RecentItem[] => {
+  const kinds = ["video", "image", "gif", "image", "image", "video", "gif", "image"] as const;
+  const names = { video: "Video", image: "Screenshot", gif: "Recording" };
+  const ext = { video: "mp4", image: "png", gif: "gif" };
+  return kinds.map((kind, i) => {
+    const name = `${names[kind]}_2026-12-2${8 - (i >> 2)}_1${i}-24-0${i}.${ext[kind]}`;
+    return { path: `C:\\demo\\${name}`, name, kind, size: 400_000 * (i + 1) ** 2, modified: Date.now() - i ** 3 * 1_500_000 };
+  });
+};
+
+const mockThumb = async (path: string): Promise<ArrayBuffer> => {
+  const c = document.createElement("canvas");
+  c.width = 320;
+  c.height = 180;
+  const g = c.getContext("2d")!;
+  const hue = (path.length * 37 + path.charCodeAt(path.length - 9) * 53) % 360;
+  g.fillStyle = `hsl(${hue} 45% 82%)`;
+  g.fillRect(0, 0, 320, 180);
+  g.fillStyle = "#fff";
+  g.fillRect(34, 26, 200, 128);
+  g.fillStyle = `hsl(${hue} 50% 45%)`;
+  for (let i = 0; i < 5; i++) g.fillRect(48, 42 + i * 20, 90 + ((i * 47) % 80), 9);
+  const blob = await new Promise<Blob | null>((r) => c.toBlob(r, "image/jpeg"));
+  return blob!.arrayBuffer();
+};
 
 /** A fake "desktop" so the editor has something to draw on in a browser. */
 const mockScreenshot = (): ArrayBuffer => {
@@ -184,7 +238,7 @@ const mockInvoke = async (cmd: string, args?: unknown): Promise<unknown> => {
     case "get_capture":
       return mockScreenshot();
     case "overlay_config":
-      return { settings: mockState.settings, features: MOCK_FEATURES, intent: null } satisfies OverlayConfig;
+      return { settings: mockState.settings, features: MOCK_FEATURES, intent: mockIntent() } satisfies OverlayConfig;
     case "get_settings":
       return {
         settings: mockState.settings,
@@ -193,7 +247,8 @@ const mockInvoke = async (cmd: string, args?: unknown): Promise<unknown> => {
         resolvedVideoDir: "C:\\Users\\you\\Videos\\OurSnip",
         settingsFile: "C:\\Users\\you\\AppData\\Roaming\\app.oursnip.desktop\\settings.json",
         hotkeyErrors: [],
-        version: "0.7.0",
+        version: "0.8.0",
+        justUpdated: new URLSearchParams(location.search).has("updated"),
       } satisfies SettingsPayload;
     case "save_settings":
       mockState.settings = (args as { settings: Settings }).settings;
@@ -213,14 +268,20 @@ const mockInvoke = async (cmd: string, args?: unknown): Promise<unknown> => {
           { id: 4, title: "Spotify Premium", app: "Spotify" },
         ],
       } satisfies VideoSources;
+    case "recent_files":
+      return mockRecent();
+    case "recent_thumb":
+      return mockThumb((args as { path: string }).path);
+    case "microphones":
+      return ["Microphone Array (Realtek Audio)", "Headset (Redmi Buds 4)"];
     case "pick_folder":
       return "D:\\Screens";
     case "update_status":
     case "check_update":
       return {
         state: "available",
-        current: "0.7.0",
-        version: "0.7.1",
+        current: "0.8.0",
+        version: "0.8.1",
         notes: "Faster scrolling capture\nBug fixes",
         progress: null,
         message: null,

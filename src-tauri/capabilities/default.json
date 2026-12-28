@@ -9,10 +9,15 @@
     "picker",
     "launcher",
     "alert",
-    "recgrip"
+    "recgrip",
+    "recedge-*",
+    "countdown"
   ],
   "permissions": [
     "core:default",
-    "core:window:allow-start-dragging"
+    "core:window:allow-start-dragging",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-close"
   ]
 }

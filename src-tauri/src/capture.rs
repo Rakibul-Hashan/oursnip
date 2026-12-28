@@ -73,7 +73,8 @@ pub fn start_area_capture(app: &AppHandle) {
     start_with_intent(app, None);
 }
 
-/// Same, but run `intent` ("gif", "video", "scroll") as soon as an area is selected.
+/// Same, but with an `intent`: "gif", "video" and "scroll" run as soon as an
+/// area is selected, "full" opens the editor with the whole screen selected.
 pub fn start_with_intent(app: &AppHandle, intent: Option<String>) {
     let state = app.state::<AppState>();
     // While recording, the capture hotkey means "stop recording".
@@ -129,8 +130,9 @@ pub fn instant_save(app: &AppHandle) {
     let f = target.frame;
     match output::encode_rgba(&f.rgba, f.width, f.height, &settings) {
         Ok(bytes) => {
-            if let Err(e) = output::save_into_folder(app, &bytes, &settings) {
-                log::error!("instant save failed: {e}");
+            match output::save_into_folder(app, &bytes, &settings) {
+                Ok(path) => crate::history::add(app, &path),
+                Err(e) => log::error!("instant save failed: {e}"),
             }
         }
         Err(e) => log::error!("encode failed: {e}"),

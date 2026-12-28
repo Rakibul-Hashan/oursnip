@@ -153,14 +153,20 @@ body {
   pointer-events: none;
 }
 
-.tile--small {
-  width: 28px;
-  height: 28px;
+/* A handle at the end of the bar rather than one more button. */
+.tile--collapse {
+  width: 24px;
+  height: 46px;
+  margin: 0 -5px 0 5px;
+  border-radius: var(--pill);
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent);
+  color: var(--accent);
 }
 
-.tile--small svg {
-  width: 14px;
-  height: 14px;
+.tile--collapse svg {
+  width: 17px;
+  height: 17px;
 }
 
 /* ---- small circle: state and time; click for the toolbar, drag to move ---- */

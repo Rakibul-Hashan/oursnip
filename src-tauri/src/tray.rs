@@ -1,5 +1,5 @@
-//! System tray icon. Left-click opens the quick-access launcher, right-click a
-//! plain menu (which also works when a WebView cannot be shown).
+//! System tray icon. Left-click opens the quick-access launcher, double-click the
+//! app window, right-click a plain menu (which also works when a WebView cannot be shown).
 
 use crate::{capture, commands, panels, record, state::AppState, updater::UpdateState, APP_NAME};
 use std::{
@@ -82,7 +82,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let support_item = MenuItem::with_id(app, "support", "☕ Support me", true, None::<&str>)?;
     let sep0 = PredefinedMenuItem::separator(app)?;
     let folder_item = MenuItem::with_id(app, "folder", "Open screenshots folder", true, None::<&str>)?;
-    let settings_item = MenuItem::with_id(app, "settings", "Settings…", true, None::<&str>)?;
+    let settings_item = MenuItem::with_id(app, "settings", "Open OurSnip", true, None::<&str>)?;
     let update_item = MenuItem::with_id(app, "update", "Check for updates…", true, None::<&str>)?;
     *app.state::<UpdateState>().tray_item.lock().unwrap() = Some(update_item.clone());
     let quit_item = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
@@ -159,6 +159,12 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
             }
         })
         .on_tray_icon_event(|tray, event| {
+            // Double-click: the app window. (Its first click opened the launcher.)
+            if let TrayIconEvent::DoubleClick { button: MouseButton::Left, .. } = event {
+                panels::note_double_click(tray.app_handle());
+                commands::show_settings(tray.app_handle());
+                return;
+            }
             if let TrayIconEvent::Click {
                 button: MouseButton::Left,
                 button_state: MouseButtonState::Up,

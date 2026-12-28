@@ -23,7 +23,19 @@ pub struct PanelState {
     /// Clicking the tray icon first takes focus from the open launcher (which
     /// hides it), then reports the click. This stops it from popping up again.
     launcher_hidden_at: Mutex<Option<Instant>>,
+    /// The tray icon was double-clicked: its single clicks must not open the launcher.
+    double_click_at: Mutex<Option<Instant>>,
     alert_kind: Mutex<&'static str>,
+}
+
+pub fn note_double_click(app: &AppHandle) {
+    *app.state::<PanelState>().double_click_at.lock().unwrap() = Some(Instant::now());
+    hide_launcher(app);
+}
+
+fn double_clicked(app: &AppHandle) -> bool {
+    let at = *app.state::<PanelState>().double_click_at.lock().unwrap();
+    at.is_some_and(|t| t.elapsed() < Duration::from_millis(700))
 }
 
 fn panel(app: &AppHandle, label: &str, page: &str, title: &str, size: (f64, f64)) -> Option<WebviewWindow> {
@@ -76,7 +88,7 @@ pub fn toggle_launcher(app: &AppHandle, at: PhysicalPosition<f64>) {
         .lock()
         .unwrap()
         .is_some_and(|t| t.elapsed() < Duration::from_millis(350));
-    if recently {
+    if recently || double_clicked(app) {
         return;
     }
     let Some(w) = panel(app, LAUNCHER, "launcher.html", crate::APP_NAME, LAUNCHER_SIZE) else { return };
@@ -93,6 +105,10 @@ pub fn toggle_launcher(app: &AppHandle, at: PhysicalPosition<f64>) {
         // Taskbar at the top → open below it, otherwise above.
         let y = if (at.y as i32) < area.position.y + area.size.height as i32 / 2 { top } else { bottom.max(top) };
         let _ = w.set_position(PhysicalPosition::new(x, y));
+    }
+    // Building the window takes a moment, in which the second click may have come.
+    if double_clicked(app) {
+        return;
     }
     let _ = w.show();
     let _ = w.set_focus();
@@ -125,6 +141,10 @@ pub async fn launcher_run(app: AppHandle, window: WebviewWindow, action: String,
                     return;
                 }
                 match action.as_str() {
+                    // Opens in the editor first; the hotkey saves at once.
+                    "instant" if !app.state::<AppState>().rec_busy.load(Ordering::SeqCst) => {
+                        capture::start_with_intent(&app, Some("full".into()));
+                    }
                     "instant" => capture::instant_save(&app),
                     "scroll" | "gif" => capture::start_with_intent(&app, Some(action)),
                     "videoArea" => capture::start_with_intent(&app, Some("video".into())),
@@ -143,7 +163,7 @@ pub async fn launcher_run(app: AppHandle, window: WebviewWindow, action: String,
             request_quit(&app);
             Ok(())
         }
-        // Everything else is a Settings page: "settings", "updates", "about"…
+        // Everything else is a page of the app window: "home", "recent", "updates"…
         page => {
             commands::show_settings(&app);
             let _ = app.emit_to(SETTINGS, "settings:pane", page.to_string());

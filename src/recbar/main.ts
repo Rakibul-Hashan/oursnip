@@ -105,13 +105,13 @@ const liveTiles = (paused: boolean): void => {
       : tile("pause", withKey("Pause", keys.hotkeyPause), () => run("toggle_pause")),
     tile("stop", withKey("Stop and save", keys.hotkeyStop), () => run("stop_recording"), "tile--rec"),
     separator(),
-    tile("collapse", "Collapse to a small circle you can put anywhere", () => setMode("dot"), "tile--small"),
     tile(
       "hide",
       withKey("Hide completely. Recording goes on; use the hotkeys or the tray icon", keys.hotkeyToolbar),
       () => setMode("hidden"),
     ),
     tile("trash", withKey("Discard the recording", keys.hotkeyDiscard), () => run("cancel_recording")),
+    tile("collapse", "Collapse to a small circle you can put anywhere", () => setMode("dot"), "tile--collapse"),
   );
 };
 
