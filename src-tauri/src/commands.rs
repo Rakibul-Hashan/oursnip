@@ -169,7 +169,9 @@ pub fn save_settings(
     state: State<'_, AppState>,
     settings: Settings,
 ) -> Result<SettingsPayload, String> {
-    let settings = settings.sanitized();
+    let mut settings = settings.sanitized();
+    // The theme has its own switch; a form opened earlier must not undo it.
+    settings.theme = state.settings.lock().unwrap().theme.clone();
     let errors = hotkeys::apply(&app, &settings);
 
     let autolaunch = app.autolaunch();
@@ -183,6 +185,44 @@ pub fn save_settings(
     *state.settings.lock().unwrap() = settings;
     *state.hotkey_errors.lock().unwrap() = errors;
     Ok(get_settings(app.clone(), state))
+}
+
+#[tauri::command]
+pub fn get_theme(state: State<'_, AppState>) -> String {
+    state.settings.lock().unwrap().theme.clone()
+}
+
+/// Light or dark, for all windows at once.
+#[tauri::command]
+pub async fn set_theme(app: AppHandle, theme: String) -> Result<(), String> {
+    let settings = {
+        let state = app.state::<AppState>();
+        let mut s = state.settings.lock().unwrap();
+        s.theme = if theme == "light" { "light".into() } else { "dark".into() };
+        s.clone()
+    };
+    apply_theme(&app, &settings.theme);
+    settings::persist(&app, &settings)
+}
+
+/// Title bars and window backgrounds (what shows before a page has painted),
+/// then the pages themselves.
+pub fn apply_theme(app: &AppHandle, theme: &str) {
+    app.set_theme(Some(if theme == "light" { tauri::Theme::Light } else { tauri::Theme::Dark }));
+    for label in [SETTINGS, crate::PICKER] {
+        if let Some(w) = app.get_webview_window(label) {
+            let _ = w.set_background_color(Some(page_color(theme)));
+        }
+    }
+    let _ = app.emit("theme:changed", theme);
+}
+
+fn page_color(theme: &str) -> tauri::window::Color {
+    if theme == "light" {
+        tauri::window::Color(220, 236, 252, 255)
+    } else {
+        tauri::window::Color(7, 13, 26, 255)
+    }
 }
 
 #[tauri::command]
@@ -359,11 +399,12 @@ pub fn show_picker(app: &AppHandle) {
         let _ = w.emit("picker:refresh", ());
         return;
     }
+    let theme = app.state::<AppState>().settings.lock().unwrap().theme.clone();
     let built = tauri::WebviewWindowBuilder::new(app, PICKER, tauri::WebviewUrl::App("picker.html".into()))
         .title(format!("{} · Record video", crate::APP_NAME))
         .inner_size(560.0, 720.0)
         .min_inner_size(460.0, 520.0)
-        .background_color(tauri::window::Color(7, 13, 26, 255))
+        .background_color(page_color(&theme))
         .center()
         .visible(true)
         .build();
@@ -400,7 +441,14 @@ pub fn move_area(app: AppHandle, start: bool, dx: i32, dy: i32) {
     record::move_area(&app, start, dx, dy);
 }
 
-/// "full", "mini" or "hidden". Recording goes on either way.
+/// Drag the small circle. `phase`: "start", "move" or "end". Follows the real
+/// cursor. Runs on the UI thread, in order.
+#[tauri::command]
+pub fn move_bar(app: AppHandle, phase: String) {
+    record::move_bar(&app, &phase);
+}
+
+/// "full", "dot" or "hidden". Recording goes on either way.
 #[tauri::command]
 pub async fn set_bar_mode(app: AppHandle, mode: String) {
     record::set_bar_mode(&app, record::BarMode::parse(&mode));

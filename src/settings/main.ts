@@ -1,4 +1,4 @@
-import "../shared/theme.css";
+import { currentTheme, onTheme, setTheme, type Theme } from "../shared/theme";
 import {
   DEFAULT_SETTINGS,
   invoke,
@@ -151,8 +151,8 @@ const syncVideoEstimate = (): void => {
 };
 
 const BAR_HINTS: Record<Settings["recBar"], string> = {
-  full: "You can still shrink or hide it with one click",
-  mini: "Click the timer to get the toolbar back",
+  full: "You can still collapse or hide it with one click",
+  dot: "Drag it anywhere, even onto the taskbar. Click it for the toolbar",
   hidden: "Stop with the capture hotkey or from the tray",
 };
 const syncBarHint = (): void => {
@@ -201,6 +201,27 @@ document.querySelectorAll<HTMLElement>(".pane").forEach((pane) => {
   $("nav").append(b);
 });
 attachEdgeFade($("nav"));
+
+// Light / dark: applies at once, no Save needed.
+const THEMES: Array<{ value: Theme; label: string; icon: IconName }> = [
+  { value: "light", label: "Light", icon: "sun" },
+  { value: "dark", label: "Dark", icon: "moon" },
+];
+$("theme").append(
+  ...THEMES.map(({ value, label, icon }) => {
+    const option = document.createElement("label");
+    const input = document.createElement("input");
+    input.type = "radio";
+    input.name = "theme";
+    input.addEventListener("change", () => setTheme(value));
+    onTheme((theme) => (input.checked = theme === value));
+    const text = document.createElement("span");
+    text.innerHTML = ICONS[icon];
+    text.append(label);
+    option.append(input, text);
+    return option;
+  }),
+);
 
 /** Red count next to a section that needs attention. */
 const setBadge = (id: string, count: number): void => {
@@ -298,6 +319,7 @@ const read = (): Settings => ({
   recCountdown: Number(f.recCountdown.value),
   recBar: f.recBar.value as Settings["recBar"],
   confirmDiscard: f.confirmDiscard.checked,
+  theme: currentTheme(),
 });
 
 /** Grey out modules that this build does not contain. */

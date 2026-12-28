@@ -89,10 +89,13 @@ pub struct Settings {
     // ---- Recording toolbar ----
     /// Seconds to count down before a GIF or video starts: 0, 3, 5 or 10.
     pub rec_countdown: u8,
-    /// Toolbar while recording: "full", "mini" or "hidden".
+    /// Toolbar while recording: "full", "dot" (small circle) or "hidden".
     pub rec_bar: String,
     /// Ask before throwing a running recording away.
     pub confirm_discard: bool,
+
+    /// "dark" or "light". Changed with the `set_theme` command only.
+    pub theme: String,
 }
 
 impl Default for Settings {
@@ -141,6 +144,7 @@ impl Default for Settings {
             rec_countdown: 3,
             rec_bar: "full".into(),
             confirm_discard: true,
+            theme: "dark".into(),
         }
     }
 }
@@ -171,7 +175,14 @@ impl Settings {
         if ![0, 3, 5, 10].contains(&self.rec_countdown) {
             self.rec_countdown = 3;
         }
-        if !["full", "mini", "hidden"].contains(&self.rec_bar.as_str()) {
+        // "mini" was the timer-only bar of 0.5 and 0.6.
+        if self.rec_bar == "mini" {
+            self.rec_bar = "dot".into();
+        }
+        if self.theme != "light" {
+            self.theme = "dark".into();
+        }
+        if !["full", "dot", "hidden"].contains(&self.rec_bar.as_str()) {
             self.rec_bar = "full".into();
         }
         if self.video_codec != "hevc" {
@@ -299,6 +310,13 @@ mod tests {
         assert_eq!(s.hotkey_capture, "Ctrl+Shift+X");
         assert_eq!(s.hotkey_instant_save, "");
         assert_eq!(s.gif_fps, Settings::default().gif_fps, "new fields get defaults");
+    }
+
+    #[test]
+    fn timer_only_bar_becomes_the_circle() {
+        let s: Settings = serde_json::from_str(r#"{"recBar":"mini","theme":"neon"}"#).unwrap();
+        let s = s.sanitized();
+        assert_eq!((s.rec_bar.as_str(), s.theme.as_str()), ("dot", "dark"));
     }
 
     #[test]

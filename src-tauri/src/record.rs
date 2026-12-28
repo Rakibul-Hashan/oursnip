@@ -13,7 +13,7 @@ use crate::{
 };
 use serde::{Deserialize, Serialize};
 use std::{path::PathBuf, sync::atomic::Ordering, time::Duration};
-use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 pub const RECBAR: &str = "recbar";
 /// The red outline is four thin windows placed *outside* the recorded area,
@@ -21,19 +21,21 @@ pub const RECBAR: &str = "recbar";
 const EDGE_PREFIX: &str = "recedge-";
 
 /// Recording-bar size in logical (CSS) pixels — keep in sync with recbar.css.
-/// Both include a 12 px transparent margin for the shadow.
+/// They include a transparent margin for the shadow: 12 px, for the circle 6 px.
 const BAR_FULL: (f64, f64) = (480.0, 92.0);
-const BAR_MINI: (f64, f64) = (148.0, 64.0);
+const BAR_DOT: (f64, f64) = (56.0, 56.0);
 
 /// "Move" grip on top of the outline.
 pub const GRIP: &str = "recgrip";
 const GRIP_SIZE: (f64, f64) = (104.0, 32.0);
 
 /// How much of the toolbar is visible while recording.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum BarMode {
+    #[default]
     Full,
-    Mini,
+    /// A small circle that can lie anywhere, also on the taskbar or another screen.
+    Dot,
     /// Nothing on screen; stop with the hotkey or from the tray.
     Hidden,
 }
@@ -41,7 +43,7 @@ pub enum BarMode {
 impl BarMode {
     pub fn parse(s: &str) -> Self {
         match s {
-            "mini" => BarMode::Mini,
+            "dot" => BarMode::Dot,
             "hidden" => BarMode::Hidden,
             _ => BarMode::Full,
         }
@@ -50,7 +52,7 @@ impl BarMode {
     fn as_str(self) -> &'static str {
         match self {
             BarMode::Full => "full",
-            BarMode::Mini => "mini",
+            BarMode::Dot => "dot",
             BarMode::Hidden => "hidden",
         }
     }
@@ -63,6 +65,20 @@ pub struct BarPlace {
     pub region: Region,
     /// Area recordings have an outline, window recordings do not.
     pub outline: bool,
+}
+
+/// How the toolbar is shown. Positions are centres in physical pixels.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct BarView {
+    /// `Full` or `Dot`; stays when the toolbar is hidden.
+    mode: BarMode,
+    hidden: bool,
+    /// Where the user left the circle.
+    dot_at: Option<(i32, i32)>,
+    /// Cursor to circle centre while dragging.
+    grab: Option<(i32, i32)>,
+    /// A thread is keeping the circle above the taskbar.
+    guarded: bool,
 }
 
 /// Area to record, in physical pixels relative to the captured monitor.
@@ -312,10 +328,28 @@ fn show_edges(app: &AppHandle, geom: MonitorGeom, r: Region) {
     }
 }
 
+/// Position first: arriving on a screen with another scaling makes Windows
+/// resize the window, so the size (and the final position) come after that.
+fn place_bar(bar: &WebviewWindow, x: i32, y: i32, w: i32, h: i32) {
+    let _ = bar.set_position(PhysicalPosition::new(x, y));
+    let _ = bar.set_size(PhysicalSize::new(w as u32, h as u32));
+    let _ = bar.set_position(PhysicalPosition::new(x, y));
+}
+
+fn scaled(size: (f64, f64), scale: f64) -> (i32, i32) {
+    let s = scale.max(0.5);
+    ((size.0 * s).round() as i32, (size.1 * s).round() as i32)
+}
+
+/// Keep `size` px around the centre `c` inside `origin .. origin + len`.
+fn keep_inside(c: i32, size: i32, origin: i32, len: i32) -> i32 {
+    let min = origin + size / 2;
+    c.clamp(min, (origin + len - size + size / 2).max(min))
+}
+
 /// Place the toolbar at the bottom centre of the screen, above the taskbar.
 fn show_bar(app: &AppHandle, geom: MonitorGeom) {
-    let s = geom.scale.max(0.5);
-    let (w, h) = ((BAR_FULL.0 * s).round() as i32, (BAR_FULL.1 * s).round() as i32);
+    let (w, h) = scaled(BAR_FULL, geom.scale);
     // Usable part of the screen (without the taskbar).
     let bottom = app
         .available_monitors()
@@ -325,10 +359,16 @@ fn show_bar(app: &AppHandle, geom: MonitorGeom) {
         .map(|m| m.work_area().position.y + m.work_area().size.height as i32)
         .unwrap_or(geom.position.y + geom.size.height as i32);
     let x = geom.position.x + (geom.size.width as i32 - w) / 2;
+    {
+        let state = app.state::<AppState>();
+        let mut view = state.bar_view.lock().unwrap();
+        view.mode = BarMode::Full;
+        view.hidden = false;
+        view.grab = None;
+    }
     if let Some(bar) = app.get_webview_window(RECBAR) {
         let _ = bar.emit_to(RECBAR, "rec:mode", BarMode::Full.as_str());
-        let _ = bar.set_size(PhysicalSize::new(w as u32, h as u32));
-        let _ = bar.set_position(PhysicalPosition::new(x, bottom - h));
+        place_bar(&bar, x, bottom - h, w, h);
         let _ = bar.set_always_on_top(true);
         let _ = bar.show();
     }
@@ -338,37 +378,156 @@ pub fn bar_visible(app: &AppHandle) -> bool {
     app.get_webview_window(RECBAR).is_some_and(|w| w.is_visible().unwrap_or(false))
 }
 
-/// Shrink, hide or bring back the toolbar. The recording is not affected.
+/// `Full` or `Dot`: how the toolbar looked before it was hidden.
+pub fn last_bar_mode(app: &AppHandle) -> BarMode {
+    app.state::<AppState>().bar_view.lock().unwrap().mode
+}
+
+fn bar_center(bar: &WebviewWindow) -> Option<(i32, i32)> {
+    let (p, s) = (bar.outer_position().ok()?, bar.outer_size().ok()?);
+    Some((p.x + s.width as i32 / 2, p.y + s.height as i32 / 2))
+}
+
+/// Collapse, hide or bring back the toolbar. The recording is not affected.
 pub fn set_bar_mode(app: &AppHandle, mode: BarMode) {
-    let Some(place) = *app.state::<AppState>().bar_place.lock().unwrap() else { return };
+    let state = app.state::<AppState>();
+    let Some(place) = *state.bar_place.lock().unwrap() else { return };
     let Some(bar) = app.get_webview_window(RECBAR) else { return };
-    let busy = app.state::<AppState>().rec_busy.load(Ordering::SeqCst);
+    let busy = state.rec_busy.load(Ordering::SeqCst);
+    let dot_at = {
+        let mut view = state.bar_view.lock().unwrap();
+        view.hidden = mode == BarMode::Hidden;
+        view.grab = None;
+        if mode != BarMode::Hidden {
+            view.mode = mode;
+        }
+        view.dot_at
+    };
     if mode == BarMode::Hidden {
         let _ = bar.hide();
         hide_frame(app); // vanish completely
         return;
     }
     let _ = bar.emit_to(RECBAR, "rec:mode", mode.as_str());
-    let s = place.geom.scale.max(0.5);
-    let (w, h) = if mode == BarMode::Mini { BAR_MINI } else { BAR_FULL };
-    let (w, h) = ((w * s).round() as i32, (h * s).round() as i32);
-    // Keep the middle of the bar where it is (the user may have dragged it).
-    if let (Ok(p), Ok(old)) = (bar.outer_position(), bar.outer_size()) {
-        let g = place.geom;
-        let x = p.x + (old.width as i32 - w) / 2;
-        let y = p.y + (old.height as i32 - h) / 2;
-        let (max_x, max_y) =
-            (g.position.x + g.size.width as i32 - w, g.position.y + g.size.height as i32 - h);
-        let _ = bar.set_size(PhysicalSize::new(w as u32, h as u32));
-        let _ = bar.set_position(PhysicalPosition::new(
-            x.clamp(g.position.x, max_x.max(g.position.x)),
-            y.clamp(g.position.y, max_y.max(g.position.y)),
-        ));
+
+    // The circle returns to where it was left, if that screen is still there.
+    // Otherwise the new shape takes the middle of the old one.
+    let monitor_at = |c: (i32, i32)| app.monitor_from_point(f64::from(c.0), f64::from(c.1)).ok().flatten();
+    let target = dot_at
+        .filter(|_| mode == BarMode::Dot)
+        .and_then(|c| monitor_at(c).map(|m| (c, m)))
+        .or_else(|| bar_center(&bar).and_then(|c| monitor_at(c).map(|m| (c, m))));
+    if let Some((c, m)) = target {
+        let (w, h) = scaled(if mode == BarMode::Dot { BAR_DOT } else { BAR_FULL }, m.scale_factor());
+        // The circle may use the whole screen, the toolbar stays off the taskbar.
+        let (o, s) = if mode == BarMode::Dot {
+            (*m.position(), *m.size())
+        } else {
+            (m.work_area().position, m.work_area().size)
+        };
+        let x = keep_inside(c.0, w, o.x, s.width as i32) - w / 2;
+        let y = keep_inside(c.1, h, o.y, s.height as i32) - h / 2;
+        place_bar(&bar, x, y, w, h);
     }
     let _ = bar.show();
-    if busy && place.outline {
+    if mode == BarMode::Dot {
+        hide_frame(app); // only the circle stays
+        guard_dot(app);
+    } else if busy && place.outline {
         show_edges(app, place.geom, place.region);
-        show_grip(app, place.geom, place.region);
+        if last_status(app).is_none_or(|s| s.kind != Kind::Scroll.as_str()) {
+            show_grip(app, place.geom, place.region);
+        }
+    }
+}
+
+/// Drag the small circle with the cursor, over all screens and the taskbar.
+pub fn move_bar(app: &AppHandle, phase: &str) {
+    let state = app.state::<AppState>();
+    let Some(bar) = app.get_webview_window(RECBAR) else { return };
+    let (Ok(cursor), Some(center), Ok(size)) = (app.cursor_position(), bar_center(&bar), bar.outer_size()) else {
+        return;
+    };
+    let cursor = (cursor.x.round() as i32, cursor.y.round() as i32);
+    let mut view = state.bar_view.lock().unwrap();
+    if view.mode != BarMode::Dot {
+        return;
+    }
+    if phase == "start" {
+        view.grab = Some((cursor.0 - center.0, cursor.1 - center.1));
+        return;
+    }
+    let Some((gx, gy)) = view.grab else { return };
+    let (w, h) = (size.width as i32, size.height as i32);
+    let mut c = (cursor.0 - gx, cursor.1 - gy);
+    if phase == "end" {
+        view.grab = None;
+        // Dropped half outside: pull it back onto the screen under the cursor.
+        if let Ok(Some(m)) = app.monitor_from_point(f64::from(cursor.0), f64::from(cursor.1)) {
+            c.0 = keep_inside(c.0, w, m.position().x, m.size().width as i32);
+            c.1 = keep_inside(c.1, h, m.position().y, m.size().height as i32);
+        }
+        view.dot_at = Some(c);
+    }
+    drop(view);
+    let _ = bar.set_position(PhysicalPosition::new(c.0 - w / 2, c.1 - h / 2));
+}
+
+/// The taskbar is "always on top" too and comes to the front when it is used,
+/// so put the circle back on top regularly while it is shown.
+fn guard_dot(app: &AppHandle) {
+    if std::mem::replace(&mut app.state::<AppState>().bar_view.lock().unwrap().guarded, true) {
+        return;
+    }
+    let app = app.clone();
+    std::thread::spawn(move || loop {
+        std::thread::sleep(Duration::from_millis(500));
+        let state = app.state::<AppState>();
+        let hidden = {
+            let mut view = state.bar_view.lock().unwrap();
+            if view.mode != BarMode::Dot || !state.rec_busy.load(Ordering::SeqCst) {
+                view.guarded = false;
+                return;
+            }
+            view.hidden
+        };
+        // Never cover our own panel or question.
+        let covered = [crate::panels::LAUNCHER, crate::panels::ALERT]
+            .iter()
+            .any(|l| app.get_webview_window(l).is_some_and(|w| w.is_visible().unwrap_or(false)));
+        if !hidden && !covered {
+            raise(&app);
+        }
+    });
+}
+
+#[cfg(all(windows, feature = "video-recording"))]
+fn raise(app: &AppHandle) {
+    use windows::Win32::{
+        Foundation::HWND,
+        UI::WindowsAndMessaging::{
+            SetWindowPos, HWND_TOPMOST, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
+        },
+    };
+    let Some(hwnd) = app.get_webview_window(RECBAR).and_then(|w| w.hwnd().ok()) else { return };
+    // SAFETY: plain window call; a handle that is gone only makes it fail.
+    let _ = unsafe {
+        SetWindowPos(
+            HWND(hwnd.0 as _),
+            Some(HWND_TOPMOST),
+            0,
+            0,
+            0,
+            0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS,
+        )
+    };
+}
+
+#[cfg(not(all(windows, feature = "video-recording")))]
+fn raise(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window(RECBAR) {
+        let _ = w.set_always_on_top(true);
     }
 }
 
@@ -601,5 +760,20 @@ fn run(kind: Kind, job: &Job) -> Result<Option<Outcome>, String> {
         Kind::Video => crate::video_rec::run(job),
         #[allow(unreachable_patterns)]
         _ => Err("Not available in this build".into()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn circle_stays_on_its_screen() {
+        // A 56 px circle on a second screen left of the main one (-1920..0).
+        assert_eq!(keep_inside(-2000, 56, -1920, 1920), -1892);
+        assert_eq!(keep_inside(10, 56, -1920, 1920), -28);
+        assert_eq!(keep_inside(-500, 56, -1920, 1920), -500);
+        // Taskbar strip at the bottom of a 1080 px screen is allowed.
+        assert_eq!(keep_inside(1052, 56, 0, 1080), 1052);
     }
 }

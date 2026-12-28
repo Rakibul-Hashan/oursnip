@@ -47,7 +47,8 @@ const ACTIONS: &[Action] = &[
     }),
     while_recording("Stop and save", |s| &s.hotkey_stop, record::request_stop),
     while_recording("Show / hide the toolbar", |s| &s.hotkey_toolbar, |a| {
-        let mode = if record::bar_visible(a) { BarMode::Hidden } else { BarMode::Full };
+        // Comes back the way it was: toolbar or small circle.
+        let mode = if record::bar_visible(a) { BarMode::Hidden } else { record::last_bar_mode(a) };
         record::set_bar_mode(a, mode);
     }),
     while_recording("Discard the recording", |s| &s.hotkey_discard, panels::request_discard),

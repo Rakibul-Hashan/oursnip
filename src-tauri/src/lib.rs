@@ -75,6 +75,7 @@ pub fn run() {
             *state.settings.lock().unwrap() = loaded.clone();
             *state.hotkey_errors.lock().unwrap() = errors.clone();
 
+            commands::apply_theme(handle, &loaded.theme);
             tray::create(handle)?;
             updater::start_background_checks(handle);
 
@@ -151,6 +152,9 @@ pub fn run() {
             commands::cancel_recording,
             commands::set_bar_mode,
             commands::move_area,
+            commands::move_bar,
+            commands::get_theme,
+            commands::set_theme,
             panels::launcher_run,
             panels::close_launcher,
             panels::alert_kind,

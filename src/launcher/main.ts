@@ -1,4 +1,4 @@
-import "../shared/theme.css";
+import { currentTheme, onTheme, setTheme } from "../shared/theme";
 import { DEFAULT_SETTINGS, invoke, isTauri, listen, type OverlayConfig, type Settings, type RecStatus, type SettingsPayload, type UpdateStatus } from "../shared/api";
 import { APP_NAME } from "../shared/brand";
 import { shortKey, withKey, type HotkeyField } from "../shared/hotkeys";
@@ -77,6 +77,13 @@ $("delay").append(
 );
 
 $("name").textContent = APP_NAME;
+$("theme").addEventListener("click", () => setTheme(currentTheme() === "dark" ? "light" : "dark"));
+onTheme((theme) => {
+  const b = $("theme");
+  b.innerHTML = ICONS[theme === "dark" ? "sun" : "moon"];
+  b.title = theme === "dark" ? "Switch to light mode" : "Switch to dark mode";
+  b.setAttribute("aria-label", b.title);
+});
 $("quit").innerHTML = ICONS.power;
 $("quit").addEventListener("click", () => run("quit"));
 $("live-stop").addEventListener("click", () => {

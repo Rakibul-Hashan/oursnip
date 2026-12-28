@@ -2,7 +2,7 @@
 
 use crate::{
     capture::Frame,
-    record::{BarPlace, RecStatus},
+    record::{BarPlace, BarView, RecStatus},
     settings::Settings,
 };
 use std::sync::{atomic::AtomicBool, Mutex};
@@ -39,6 +39,8 @@ pub struct AppState {
     pub rec_status: Mutex<Option<RecStatus>>,
     /// Where the running recording's toolbar and outline belong.
     pub bar_place: Mutex<Option<BarPlace>>,
+    /// What the toolbar looks like now and where the small circle was left.
+    pub bar_view: Mutex<BarView>,
     /// Area position when the user started dragging it.
     pub drag_origin: Mutex<Option<(u32, u32)>>,
     /// Action to run right after the next area selection ("gif", "video", "scroll").

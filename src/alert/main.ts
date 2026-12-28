@@ -1,5 +1,5 @@
 /** Alert window shown while recording (the toolbar is too small for a dialog). */
-import "../shared/theme.css";
+import "../shared/theme";
 import { invoke, listen } from "../shared/api";
 import { renderAlert, type AlertOptions } from "../shared/ui";
 import "./alert.css";

@@ -65,8 +65,7 @@ body {
 .toolbar {
   display: none;
   /* The screenshot is part of this page, so real glass is possible here. */
-  background: radial-gradient(120% 150% at 12% -30%, rgba(140, 226, 255, 0.4), transparent 55%),
-    linear-gradient(165deg, rgba(20, 58, 108, 0.74), rgba(7, 24, 56, 0.8));
+  background: var(--toolbar-glass);
   backdrop-filter: blur(18px) saturate(1.5);
 }
 
@@ -104,7 +103,7 @@ body {
   display: none;
   padding: 8px;
   background: var(--shelf-grad);
-  border: 1px solid rgba(200, 234, 255, 0.3);
+  border: 1px solid var(--line);
   border-radius: var(--radius);
   box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
 }
@@ -137,7 +136,7 @@ body {
   width: 100%;
   height: 26px;
   padding: 0;
-  border: 1px solid rgba(200, 234, 255, 0.3);
+  border: 1px solid var(--line);
   border-radius: var(--pill);
   background: transparent;
   cursor: pointer;
@@ -217,7 +216,7 @@ body {
 .link-panel input {
   width: 100%;
   padding: 4px 6px;
-  border: 1px solid rgba(200, 234, 255, 0.3);
+  border: 1px solid var(--line);
   background: var(--well);
   color: var(--text);
   border-radius: var(--pill);

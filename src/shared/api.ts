@@ -48,8 +48,10 @@ export type Settings = {
   videoDir: string;
   videoMaxMinutes: number;
   recCountdown: number;
-  recBar: "full" | "mini" | "hidden";
+  recBar: "full" | "dot" | "hidden";
   confirmDiscard: boolean;
+  /** Changed with `set_theme` only; `save_settings` ignores it. */
+  theme: "dark" | "light";
 };
 
 /** Optional modules compiled into this build (Cargo features). */
@@ -137,6 +139,7 @@ export const DEFAULT_SETTINGS: Settings = {
   recCountdown: 3,
   recBar: "full",
   confirmDiscard: true,
+  theme: "dark",
 };
 
 const MOCK_FEATURES: Features = { gif: true, scrolling: true, video: true, autoUpdate: true };
@@ -190,7 +193,7 @@ const mockInvoke = async (cmd: string, args?: unknown): Promise<unknown> => {
         resolvedVideoDir: "C:\\Users\\you\\Videos\\OurSnip",
         settingsFile: "C:\\Users\\you\\AppData\\Roaming\\app.oursnip.desktop\\settings.json",
         hotkeyErrors: [],
-        version: "0.6.0",
+        version: "0.7.0",
       } satisfies SettingsPayload;
     case "save_settings":
       mockState.settings = (args as { settings: Settings }).settings;
@@ -216,8 +219,8 @@ const mockInvoke = async (cmd: string, args?: unknown): Promise<unknown> => {
     case "check_update":
       return {
         state: "available",
-        current: "0.6.0",
-        version: "0.6.1",
+        current: "0.7.0",
+        version: "0.7.1",
         notes: "Faster scrolling capture\nBug fixes",
         progress: null,
         message: null,

@@ -1,4 +1,4 @@
-import "../shared/theme.css";
+import "../shared/theme";
 import { invoke, listen, type Settings, type SettingsPayload, type VideoSources } from "../shared/api";
 import { APP_NAME } from "../shared/brand";
 import { attachEdgeFade, attachLevel, syncLevel } from "../shared/ui";

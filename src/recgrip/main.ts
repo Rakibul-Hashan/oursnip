@@ -1,5 +1,5 @@
 /** The "Move" grip above a recorded area. Rust moves the area, outline and grip together. */
-import "../shared/theme.css";
+import "../shared/theme";
 import "./recgrip.css";
 import { invoke } from "../shared/api";
 import { ICONS } from "../shared/icons";

@@ -15,7 +15,10 @@
         </span>
       </div>
       <div class="tiles" id="actions"></div>
-      <button type="button" class="expand" id="expand" title="Show the toolbar" aria-label="Show the toolbar"></button>
+      <button type="button" class="expand" id="expand" title="Click for the toolbar, drag to move" aria-label="Show the toolbar">
+        <span class="dot__state" aria-hidden="true"></span>
+        <span id="dot-time"></span>
+      </button>
     </div>
     <script type="module" src="/src/recbar/main.ts"></script>
   </body>

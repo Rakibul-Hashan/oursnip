@@ -57,8 +57,8 @@ p {
   position: relative;
   padding: 18px 22px;
   border-radius: var(--radius);
-  background: var(--glass);
-  box-shadow: 0 10px 30px rgba(1, 9, 28, 0.2), inset 0 1px 14px rgba(190, 236, 255, 0.07);
+  background: var(--card);
+  box-shadow: var(--shadow-card);
 }
 
 .card::before,
@@ -121,7 +121,7 @@ select {
   min-height: 36px;
   padding: 5px 15px;
   background: var(--well);
-  border: 1px solid rgba(190, 228, 255, 0.24);
+  border: 1px solid var(--line);
   border-radius: var(--pill);
 }
 
@@ -135,11 +135,11 @@ select {
 }
 
 select option {
-  background: #0c2850;
+  background: var(--option);
 }
 
 :is(input, select, button, a, summary):focus-visible {
-  outline: 2px solid #fff;
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -148,7 +148,7 @@ input[type="color"] {
   height: 34px;
   padding: 4px;
   background: var(--well);
-  border: 1px solid rgba(190, 228, 255, 0.24);
+  border: 1px solid var(--line);
   border-radius: var(--pill);
   cursor: pointer;
 }
@@ -181,8 +181,8 @@ input[type="color"]::-webkit-color-swatch {
   height: 26px;
   margin: 0;
   border-radius: var(--pill);
-  background: linear-gradient(180deg, rgba(2, 10, 28, 0.6), rgba(120, 180, 240, 0.28));
-  box-shadow: inset 0 0 0 1px rgba(200, 234, 255, 0.24);
+  background: var(--switch-off);
+  box-shadow: inset 0 0 0 1px var(--line);
   cursor: pointer;
   transition: background-color 0.15s ease-out;
 }
@@ -261,7 +261,7 @@ kbd {
   padding: 1px 9px;
   border-radius: var(--pill);
   background: var(--glass);
-  box-shadow: inset 0 0 0 1px rgba(210, 238, 255, 0.26);
+  box-shadow: inset 0 0 0 1px var(--line);
   color: var(--text);
   font: 12px/1.5 var(--font);
   text-align: center;
@@ -288,7 +288,7 @@ kbd {
 
 .level__bar i {
   border-radius: var(--pill);
-  background: rgba(2, 12, 32, 0.45);
+  background: var(--track);
 }
 
 .level__bar i[data-on] {
@@ -350,7 +350,7 @@ kbd {
   padding: 3px;
   border-radius: var(--pill);
   background: var(--well);
-  box-shadow: inset 0 0 0 1px rgba(190, 228, 255, 0.18);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 
 .segments label {
@@ -381,7 +381,7 @@ kbd {
 }
 
 .segments input:focus-visible + span {
-  outline: 2px solid #fff;
+  outline: 2px solid var(--focus);
   outline-offset: 1px;
 }
 
@@ -391,7 +391,7 @@ kbd {
   --fade-bottom: 0px;
   overflow-y: auto;
   scrollbar-width: thin;
-  scrollbar-color: rgba(180, 226, 255, 0.35) transparent;
+  scrollbar-color: var(--line) transparent;
   mask-image: linear-gradient(
     to bottom,
     transparent,
@@ -475,7 +475,7 @@ dialog.alert {
 }
 
 dialog.alert::backdrop {
-  background: rgba(3, 12, 32, 0.6);
+  background: var(--scrim);
 }
 
 /* ----------------------------------------------------------------- support -- */

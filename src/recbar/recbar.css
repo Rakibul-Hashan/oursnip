@@ -5,7 +5,7 @@
 }
 
 /* The window is transparent with a 12 px margin for the shadow; sizes match
-   BAR_FULL / BAR_MINI in src-tauri/src/record.rs (480×92 and 148×64). */
+   BAR_FULL / BAR_DOT in src-tauri/src/record.rs (480×92 and 56×56). */
 html,
 body {
   margin: 0;
@@ -31,7 +31,7 @@ body {
   padding: 0 15px 0 24px;
   border-radius: var(--pill);
   background: var(--shelf-grad);
-  box-shadow: 0 5px 12px rgba(1, 8, 24, 0.5), inset 0 1px 14px rgba(180, 234, 255, 0.16);
+  box-shadow: var(--shadow-float);
 }
 
 .info {
@@ -107,6 +107,7 @@ body {
 }
 
 .tile--rec {
+  color: #fff;
   background: linear-gradient(145deg, #ff8d80, #e32338);
 }
 
@@ -119,11 +120,11 @@ body {
 }
 
 [data-state="countdown"] .timer {
-  color: #a5e9ff;
+  color: var(--accent);
 }
 
 [data-state="paused"] .indicator {
-  --glow: var(--warn);
+  --glow: var(--paused);
   box-shadow: none;
 }
 
@@ -152,40 +153,92 @@ body {
   pointer-events: none;
 }
 
-/* ---- mini: dot + time, click to bring the toolbar back ---- */
+.tile--small {
+  width: 28px;
+  height: 28px;
+}
+
+.tile--small svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* ---- small circle: state and time; click for the toolbar, drag to move ---- */
 .expand {
   display: none;
 }
 
-[data-mode="mini"].bar {
-  padding: 0 20px;
+/* The circle's window has a smaller margin: it may sit on the taskbar. */
+body:has(> [data-mode="dot"]) {
+  padding: 6px;
 }
 
-[data-mode="mini"] .tiles,
-[data-mode="mini"] .label {
+[data-mode="dot"].bar {
+  width: 44px;
+  height: 44px;
+  margin: calc((100vh - 56px) / 2) auto 0;
+  padding: 0;
+  border-radius: 50%;
+  box-shadow: 0 2px 5px rgba(1, 8, 24, 0.5);
+}
+
+[data-mode="dot"] :is(.tiles, .info) {
   display: none;
 }
 
-[data-mode="mini"] .timer {
-  font-size: 14px;
-}
-
-[data-mode="mini"] .timer small {
-  display: none;
-}
-
-[data-mode="mini"] .expand {
+[data-mode="dot"] .expand {
   position: absolute;
   inset: 0;
-  display: block;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 0;
   border: 0;
-  border-radius: var(--pill);
+  border-radius: 50%;
   background: transparent;
+  color: var(--text);
+  font: 600 11px/1 var(--font);
+  font-variant-numeric: tabular-nums;
   cursor: pointer;
+  touch-action: none;
 }
 
-[data-mode="mini"] .expand:hover {
-  background: rgba(56, 189, 248, 0.12);
+.expand.is-dragging {
+  cursor: grabbing !important;
+}
+
+#dot-time:empty {
+  display: none;
+}
+
+.dot__state {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--rec);
+}
+
+[data-state="recording"] .dot__state {
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+/* Two bars: paused. */
+[data-state="paused"] .dot__state {
+  border: solid var(--paused);
+  border-width: 0 3px;
+  border-radius: 0;
+  background: none;
+}
+
+[data-state="processing"] .dot__state {
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--muted);
+  border-top-color: transparent;
+  background: none;
+  animation: spin 0.8s linear infinite;
 }
 
 .expand:focus-visible {
@@ -206,7 +259,8 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .indicator {
+  .indicator,
+  .dot__state {
     animation: none !important;
   }
 }

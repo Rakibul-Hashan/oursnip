@@ -16,5 +16,5 @@ body {
 .sheet {
   border-radius: 34px;
   background: var(--shelf-grad);
-  box-shadow: 0 6px 14px rgba(1, 8, 24, 0.55), inset 0 1px 18px rgba(180, 234, 255, 0.14);
+  box-shadow: var(--shadow-float);
 }

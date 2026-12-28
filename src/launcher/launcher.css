@@ -21,7 +21,7 @@ body {
   padding: 18px;
   border-radius: 38px;
   background: var(--shelf-grad);
-  box-shadow: 0 6px 14px rgba(1, 8, 24, 0.55), inset 0 1px 22px rgba(180, 234, 255, 0.13);
+  box-shadow: var(--shadow-float);
 }
 
 .panel__head {
@@ -146,7 +146,7 @@ body {
   width: 11px;
   height: 11px;
   border-radius: 50%;
-  background: #ff6257;
+  background: var(--rec);
   animation: pulse 1.4s ease-in-out infinite;
 }
 
@@ -155,7 +155,7 @@ body {
 }
 
 .live.is-paused .live__dot {
-  background: var(--warn);
+  background: var(--paused);
   animation: none;
 }
 

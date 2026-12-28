@@ -84,7 +84,7 @@ body {
 }
 
 .source:hover {
-  background: rgba(158, 200, 255, 0.06);
+  background: var(--track);
 }
 
 .source[aria-selected="true"] {
@@ -137,7 +137,7 @@ body {
   flex-direction: column;
   align-items: flex-start;
   gap: 6px;
-  border-color: rgba(200, 234, 255, 0.24);
+  border-color: var(--line);
 }
 
 .screen-shape {

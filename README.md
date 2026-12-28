@@ -118,7 +118,7 @@ The red outline sits *outside* the recorded area, so clicks and scrolling reach 
 - While an area is recorded, drag the red **Move** grip (or use its arrow keys) to move the area without stopping.
 - The tray icon turns into a pulsing red dot while recording and an amber pause sign while paused.
 - **Pause / Resume**, **Stop** and **Discard** (asks first; you can switch the question off).
-- **Shrink** leaves only the timer on screen. Click it to get the toolbar back.
+- The small **arrow** collapses everything into a circle with the time. Drag it anywhere, even onto the taskbar or another screen; it stays there for the next recording until you quit the app. Click it to get the toolbar back.
 - **Hide** removes everything from the screen while the recording goes on. Stop with your capture hotkey, or left-click the tray icon to stop or bring the toolbar back.
 - Settings → *Recording toolbar* sets the countdown and what is shown when a recording starts.
 
@@ -141,6 +141,8 @@ Left-click the tray icon for the quick-access panel: every capture mode, a captu
 
 <p align="center">
   <img src="docs/screenshots/settings.png" alt="The OurSnip Settings window with Hotkeys, Saving, Editor, Scrolling capture, GIF recording, Upload, Updates and General sections" width="820">
+  <br><br>
+  <img src="docs/screenshots/settings-light.png" alt="The same Settings window in light mode" width="820">
 </p>
 
 | Section | What you can change |
@@ -153,7 +155,8 @@ Left-click the tray icon for the quick-access panel: every capture mode, a captu
 | Video recording | Show/hide the button, resolution, frames per second, quality, codec, system sound, microphone, pointer, videos folder |
 | Upload | Your free [ImgBB API key](https://api.imgbb.com/), which enables Upload and Search similar |
 | Updates | Check now, install updates, automatic checks on or off |
-| Recording toolbar | Countdown, full / timer only / hidden, ask before discarding |
+| Recording toolbar | Countdown, toolbar / small circle / hidden, ask before discarding |
+| Theme | Light or dark. The switch is at the bottom of the Settings sidebar and in the quick-access panel |
 | About and support | Start with Windows, links to the author |
 
 Settings are stored in `%APPDATA%\app.oursnip.desktop\settings.json`, together with a backup copy. They are kept across updates.

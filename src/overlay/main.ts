@@ -1,4 +1,4 @@
-import "../shared/theme.css";
+import "../shared/theme";
 import "./overlay.css";
 import { DEFAULT_SETTINGS, invoke, isTauri, listen, type OverlayConfig, type Settings } from "../shared/api";
 import { Actions } from "./actions";

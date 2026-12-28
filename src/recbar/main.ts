@@ -1,4 +1,4 @@
-import "../shared/theme.css";
+import "../shared/theme";
 import "./recbar.css";
 import type { InvokeArgs } from "@tauri-apps/api/core";
 import { invoke, isTauri, listen, mockEmit, type RecStatus } from "../shared/api";
@@ -10,8 +10,10 @@ const bar = document.getElementById("bar")!;
 const label = document.getElementById("label")!;
 const timer = document.getElementById("timer")!;
 const actions = document.getElementById("actions")!;
+const dot = document.getElementById("expand")!;
+const dotTime = document.getElementById("dot-time")!;
 
-type Mode = "full" | "mini" | "hidden";
+type Mode = "full" | "dot" | "hidden";
 
 // Elapsed time only counts while actually recording (not while paused).
 let activeMs = 0;
@@ -25,6 +27,10 @@ const fmt = (s: number): string => {
   const m = Math.floor(s / 60) % 60;
   return h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${pad(m)}:${pad(s % 60)}`;
 };
+
+/** Fits the small circle: "07:42", from one hour on "1h 07". */
+const fmtShort = (s: number): string =>
+  s < 3600 ? fmt(s) : `${Math.floor(s / 3600)}h ${pad(Math.floor(s / 60) % 60)}`;
 
 const tile = (icon: IconName, title: string, onClick: () => void, cls = ""): HTMLButtonElement => {
   const b = document.createElement("button");
@@ -84,6 +90,7 @@ const elapsedSec = (): number => Math.floor((activeMs + (resumedAt ? Date.now() 
 
 const showTime = (s: RecStatus): void => {
   timer.textContent = fmt(elapsedSec());
+  dotTime.textContent = fmtShort(elapsedSec());
   if (!s.maxSeconds) return;
   const max = document.createElement("small");
   max.textContent = ` / ${fmt(s.maxSeconds)}`;
@@ -98,7 +105,7 @@ const liveTiles = (paused: boolean): void => {
       : tile("pause", withKey("Pause", keys.hotkeyPause), () => run("toggle_pause")),
     tile("stop", withKey("Stop and save", keys.hotkeyStop), () => run("stop_recording"), "tile--rec"),
     separator(),
-    tile("shrink", "Shrink to just the timer", () => setMode("mini")),
+    tile("collapse", "Collapse to a small circle you can put anywhere", () => setMode("dot"), "tile--small"),
     tile(
       "hide",
       withKey("Hide completely. Recording goes on; use the hotkeys or the tray icon", keys.hotkeyToolbar),
@@ -155,6 +162,7 @@ const render = (s: RecStatus): void => {
       break;
     case "processing":
       stopTimer();
+      dotTime.textContent = "";
       timer.textContent = "";
       label.textContent = s.label || "Saving…";
       actions.replaceChildren();
@@ -186,7 +194,54 @@ const render = (s: RecStatus): void => {
   }
 };
 
-document.getElementById("expand")!.addEventListener("click", () => setMode("full"));
+// ------------------------------------------------------------ small circle --
+// Rust follows the real cursor (physical pixels), so the circle can cross
+// screens with different scaling and lie on the taskbar.
+const DRAG_START_PX = 4;
+const moveBar = (phase: "start" | "move" | "end"): void => {
+  void invoke("move_bar", { phase });
+};
+let press: { x: number; y: number } | null = null;
+let dragged = false;
+let queued = 0;
+
+dot.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0) return;
+  dot.setPointerCapture(e.pointerId);
+  press = { x: e.screenX, y: e.screenY };
+  dragged = false;
+  moveBar("start");
+});
+dot.addEventListener("pointermove", (e) => {
+  if (!press) return;
+  dragged ||= Math.hypot(e.screenX - press.x, e.screenY - press.y) >= DRAG_START_PX;
+  if (!dragged) return;
+  dot.classList.add("is-dragging");
+  queued ||= requestAnimationFrame(() => {
+    queued = 0;
+    moveBar("move");
+  });
+});
+const drop = (): void => {
+  if (!press) return;
+  press = null;
+  cancelAnimationFrame(queued);
+  queued = 0;
+  dot.classList.remove("is-dragging");
+  if (dragged) moveBar("end");
+};
+dot.addEventListener("pointerup", drop);
+dot.addEventListener("pointercancel", () => {
+  drop();
+  dragged = false;
+});
+// The click that ends a drag must not open the toolbar.
+dot.addEventListener("click", () => {
+  if (!dragged) setMode("full");
+  dragged = false;
+});
+window.addEventListener("contextmenu", (e) => e.preventDefault());
+
 void listen<Mode>("rec:mode", (mode) => {
   bar.dataset.mode = mode;
 });
@@ -203,7 +258,7 @@ invoke<RecStatus | null>("rec_status")
   .then((s) => s && render(s))
   .catch(() => undefined);
 
-// Browser preview: recbar.html?demo=gif|video|countdown|mini|paused|scroll|processing|done|error
+// Browser preview: recbar.html?demo=gif|video|countdown|dot|dotpaused|dotsaving|paused|scroll|processing|done|error
 if (!isTauri()) {
   const demo = new URLSearchParams(location.search).get("demo") ?? "gif";
   const base: RecStatus = { state: "recording", kind: "gif", label: "", path: null, maxSeconds: 30 };
@@ -218,13 +273,15 @@ if (!isTauri()) {
       path: "C:\\demo.mp4",
     },
     countdown: { ...base, kind: "video", state: "countdown", label: "3", maxSeconds: 3 },
-    mini: { ...base, kind: "video", maxSeconds: 0 },
+    dot: { ...base, kind: "video", maxSeconds: 0 },
+    dotpaused: { ...base, state: "paused" },
+    dotsaving: { ...base, state: "processing" },
     paused: { ...base, state: "paused" },
     scroll: { ...base, kind: "scroll", label: "7 shots · 4210 px" },
     processing: { ...base, state: "processing", label: "Saving GIF…" },
     done: { ...base, state: "done", label: "Recording_2026-12-09_10-30-00.gif · 1.4 MB", path: "C:\\demo.gif" },
     error: { ...base, state: "error", label: "Screen capture failed: access denied" },
   };
-  mockEmit("rec:mode", demo === "mini" ? "mini" : "full");
+  mockEmit("rec:mode", demo.startsWith("dot") ? "dot" : "full");
   mockEmit("rec:status", demos[demo] ?? base);
 }
