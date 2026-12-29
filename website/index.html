@@ -3,14 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>OurSnip — Screenshots in one key, for Windows</title>
+    <title>OurSnip: screenshots, video, GIF and scrolling capture for Windows</title>
     <meta
       name="description"
-      content="Press PrtSc, drag, mark it up, paste. OurSnip is a free, lightweight screenshot tool for Windows with scrolling capture and GIF recording."
+      content="Capture any part of your screen as a screenshot, video, GIF or one long scrolling image. OurSnip is free, small and open source, for Windows 10 and 11."
     />
     <meta name="theme-color" content="#22b5ec" />
-    <meta property="og:title" content="OurSnip — Screenshots in one key" />
-    <meta property="og:description" content="Free screenshot tool for Windows: annotate, scrolling capture and GIF recording." />
+    <meta property="og:title" content="OurSnip: snip anything on your screen" />
+    <meta property="og:description" content="Free, open source app for Windows: screenshots, video, GIF and scrolling capture." />
     <meta property="og:image" content="assets/oursnip-icon.png" />
     <meta property="og:type" content="website" />
     <link rel="icon" type="image/png" href="assets/favicon.png" />
@@ -36,10 +36,12 @@
         <span>OurSnip</span>
       </a>
       <nav class="nav__links" aria-label="Sections">
-        <a href="#capture">Features</a>
-        <a href="#how">How it works</a>
-        <a href="#keys">Shortcuts</a>
+        <a href="#ways" data-i18n="nav.ways">What it does</a>
+        <a href="#tutorials" data-i18n="nav.fx">For tutorials</a>
+        <a href="#tutorial" data-i18n="nav.video">Watch</a>
+        <a href="#faq" data-i18n="nav.faq">Questions</a>
       </nav>
+      <button class="nav__lang" type="button" data-lang-switch lang="bn">বাংলা</button>
       <a class="nav__cta" data-download href="https://github.com/Rakibul-Hashan/oursnip/releases/latest" rel="noopener">Download</a>
     </header>
 
@@ -49,13 +51,13 @@
       <div class="hero__aura" aria-hidden="true"></div>
 
       <div class="hero__inner">
-        <p class="hero__kicker" data-reveal>Free screenshot tool for Windows</p>
-        <h1 class="hero__title" data-hero-title>
+        <p class="hero__kicker" data-reveal data-i18n="hero.kicker">Free screen capture app for Windows</p>
+        <h1 class="hero__title" data-hero-title data-i18n="hero.title">
           Press one key.<br />Snip anything.
         </h1>
-        <p class="hero__sub" data-reveal>
+        <p class="hero__sub" data-reveal data-i18n="hero.sub">
           Drag over any part of your screen, mark it up with arrows, text and pixelate, then paste it anywhere.
-          Scrolling capture and GIF recording are built in.
+          Video, GIF and scrolling capture are built in.
         </p>
         <div class="hero__actions" data-reveal>
           <a class="btn btn--primary" data-magnetic data-download data-download-label-auto href="https://github.com/Rakibul-Hashan/oursnip/releases/latest" rel="noopener">
@@ -84,15 +86,15 @@
       <div class="snip__toast" data-snip-toast role="status">Copied to clipboard</div>
       <div class="cursor-read" data-cursor-read aria-hidden="true">x 0  y 0</div>
 
-      <p class="hero__hint" data-hint>Go on, drag anywhere on this screen</p>
+      <p class="hero__hint" data-hint data-i18n="hero.hint">Go on, drag anywhere on this screen</p>
     </section>
 
     <main id="main">
       <!-- ============================================ CAPTURE (marquee) -->
       <section class="capture" id="capture">
         <div class="wrap">
-          <h2 class="h2" data-split>Everything you need<br />to show, not tell</h2>
-          <p class="lead" data-reveal>Hover to slow it down. Scroll faster and it keeps up.</p>
+          <h2 class="h2" data-split data-i18n="cap.title">Everything you need<br />to show, not tell</h2>
+          <p class="lead" data-reveal data-i18n="cap.lead">Hover to slow it down. Scroll faster and it keeps up.</p>
         </div>
 
         <div class="marquee" data-marquee>
@@ -104,7 +106,7 @@
                 <svg class="demo-arrow" viewBox="0 0 140 70"><path d="M8 62 C46 58, 84 36, 126 12" /><path d="M112 8 L128 11 L119 25" /></svg>
               </div>
               <h3>Arrows, boxes &amp; text</h3>
-              <p>Ten colours. Mouse wheel changes the size.</p>
+              <p data-i18n="tile.1">Ten colours. Mouse wheel changes the size.</p>
             </li>
             <li class="tile tile--mist">
               <div class="tile__demo demo-scroll" aria-hidden="true">
@@ -114,14 +116,14 @@
                 </div></div>
               </div>
               <h3>Scrolling capture</h3>
-              <p>Whole pages and long file lists as one tall image.</p>
+              <p data-i18n="tile.2">Whole pages and long file lists as one tall image.</p>
             </li>
             <li class="tile tile--sunset">
               <div class="tile__demo demo-gif" aria-hidden="true">
                 <div class="demo-rec"><span class="demo-rec__dot"></span>REC <time>00:07</time><em>❚❚</em><em class="is-stop">■</em></div>
               </div>
               <h3>Record a GIF</h3>
-              <p>Pause and resume. The pointer is drawn in.</p>
+              <p data-i18n="tile.3">Pause and resume. The pointer is drawn in.</p>
             </li>
             <li class="tile tile--night">
               <div class="tile__demo demo-pixel" aria-hidden="true">
@@ -129,91 +131,183 @@
                 <span>Password</span><i class="px"></i>
               </div>
               <h3>Pixelate</h3>
-              <p>Hide emails and passwords with one drag.</p>
+              <p data-i18n="tile.4">Hide emails and passwords with one drag.</p>
             </li>
             <li class="tile tile--sky">
               <div class="tile__demo demo-marker" aria-hidden="true">
                 <p>Ship the <mark>release notes</mark> before Friday</p>
               </div>
               <h3>Highlighter</h3>
-              <p>See-through marker that never hides the text.</p>
+              <p data-i18n="tile.5">See-through marker that never hides the text.</p>
             </li>
             <li class="tile tile--paper">
               <div class="tile__demo demo-update" aria-hidden="true">
                 <img src="assets/oursnip-icon.png" alt="" width="56" height="56" /><span class="demo-update__dot"></span>
               </div>
               <h3>Updates itself</h3>
-              <p>A green dot appears in the tray. One click installs it.</p>
+              <p data-i18n="tile.6">A green dot appears in the tray. One click installs it.</p>
             </li>
           </ul>
         </div>
       </section>
 
-      <!-- ========================================= HOW IT WORKS (pinned) -->
-      <section class="how" id="how" data-how>
-        <div class="how__inner wrap">
-          <div class="how__copy">
-            <h2 class="h2" data-split>Three moves,<br />two seconds</h2>
-            <ol class="how__steps">
-              <li data-step="0"><strong>Press PrtSc</strong><span>The screen freezes and dims.</span></li>
-              <li data-step="1"><strong>Drag over what matters</strong><span>The size shows as you go. Eight handles to adjust.</span></li>
-              <li data-step="2"><strong>Mark it up and paste</strong><span>Ctrl+C copies and closes. Done.</span></li>
-            </ol>
+      <!-- ================================== WAYS TO CAPTURE (tabs, real app) -->
+      <section class="ways" id="ways">
+        <div class="wrap">
+          <h2 class="h2" data-split data-i18n="ways.title">Four ways to<br />capture your screen</h2>
+          <p class="lead" data-reveal data-i18n="ways.lead">Pick one to see when to use it and how it works.</p>
+          <div class="ways__tabs" role="tablist" aria-label="Ways to capture">
+          <button class="ways__tab" type="button" role="tab" id="tab-screenshot" aria-controls="panel-screenshot" aria-selected="true"><span class="chip chip--cyan"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6.25 3A3.25 3.25 0 0 0 3 6.25v11.5A3.25 3.25 0 0 0 6.25 21h11.5A3.25 3.25 0 0 0 21 17.75V6.25A3.25 3.25 0 0 0 17.75 3zM8 7.5a.5.5 0 0 0-.5.5v2.25a.75.75 0 0 1-1.5 0V8a2 2 0 0 1 2-2h2.25a.75.75 0 0 1 0 1.5zM7.5 16a.5.5 0 0 0 .5.5h2.25a.75.75 0 0 1 0 1.5H8a2 2 0 0 1-2-2v-2.25a.75.75 0 0 1 1.5 0zM16 7.5h-2.25a.75.75 0 0 1 0-1.5H16a2 2 0 0 1 2 2v2.25a.75.75 0 0 1-1.5 0V8a.5.5 0 0 0-.5-.5m.5 8.5v-2.25a.75.75 0 0 1 1.5 0V16a2 2 0 0 1-2 2h-2.25a.75.75 0 0 1 0-1.5H16a.5.5 0 0 0 .5-.5"/></svg></span><span>Screenshot</span></button>
+          <button class="ways__tab" type="button" role="tab" id="tab-video" aria-controls="panel-video" aria-selected="false" tabindex="-1"><span class="chip chip--red"><svg class="ico" viewBox="0 0 512 512" aria-hidden="true"><g fill="currentColor"><path d="M82 73h200a46 46 0 0146 46v5h-30v-5a16 16 0 00-16-16H82a15 15 0 010-30z"/><path fill-rule="evenodd" d="M45 154h268a45 45 0 0145 45v190a45 45 0 01-45 45H45a45 45 0 01-45-45V199a45 45 0 0145-45zm30 60a15 15 0 00-15 15v94a15 15 0 0015 15h130a15 15 0 0015-15v-94a15 15 0 00-15-15zm175 30a15 15 0 1030 0 15 15 0 00-30 0zm0 64a15 15 0 1030 0 15 15 0 00-30 0z"/><path d="M90 244h100v64H90zM512 165v258c0 12-14 20-25 11l-93-73a15 15 0 01-6-12V239a15 15 0 016-12l93-73c11-8 25-1 25 11z"/></g></svg></span><span>Video</span></button>
+          <button class="ways__tab" type="button" role="tab" id="tab-gif" aria-controls="panel-gif" aria-selected="false" tabindex="-1"><span class="chip chip--orange"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M18.75 3.5A3.25 3.25 0 0 1 22 6.75v10.503a3.25 3.25 0 0 1-3.25 3.25H5.25A3.25 3.25 0 0 1 2 17.253V6.75A3.25 3.25 0 0 1 5.25 3.5zM8.015 8.871c-1.627 0-2.754 1.41-2.754 3.123s1.128 3.126 2.754 3.126c.887 0 1.703-.427 2.111-1.214l.077-.162l.023-.07l.018-.075l.008-.083v-1.52l-.007-.093a.625.625 0 0 0-.516-.524l-.102-.008H8.625l-.092.006a.63.63 0 0 0-.524.516L8 11.996l.007.092c.04.268.25.48.516.524l.102.009h.376v.733l-.006.015c-.189.32-.552.5-.98.5c-.866 0-1.504-.798-1.504-1.875s.637-1.873 1.504-1.873c.421 0 .66.047.96.19a.625.625 0 0 0 .542-1.126c-.483-.232-.905-.314-1.502-.314m4.614.122a.625.625 0 0 0-.618.533l-.007.092v4.762l.007.093a.625.625 0 0 0 1.236 0l.007-.093V9.619l-.007-.092a.625.625 0 0 0-.618-.533M17.622 9l-1.997-.007a.625.625 0 0 0-.62.53l-.007.093v4.748l.006.093c.04.268.25.48.516.524l.103.008l.092-.006c.268-.04.48-.25.524-.516l.009-.103l-.001-1.115h1.123l.092-.006c.268-.04.48-.25.525-.516l.008-.102l-.007-.092a.625.625 0 0 0-.516-.525L17.37 12h-1.123v-1.756l1.37.006l.093-.006a.625.625 0 0 0 .005-1.237zl-1.997-.007z"/></svg></span><span>GIF</span></button>
+          <button class="ways__tab" type="button" role="tab" id="tab-scrolling" aria-controls="panel-scrolling" aria-selected="false" tabindex="-1"><span class="chip chip--violet"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M15.75 2A2.25 2.25 0 0 1 18 4.25v15.5A2.25 2.25 0 0 1 15.75 22h-7.5A2.25 2.25 0 0 1 6 19.75V4.25A2.25 2.25 0 0 1 8.25 2zm-2.036 11.475L12 15.225l-1.718-1.75a.75.75 0 0 0-1.07 1.05l2.253 2.296c.294.3.777.3 1.07 0l2.25-2.296a.75.75 0 1 0-1.07-1.05m1.072-3.954l-2.25-2.296a.75.75 0 0 0-.987-.075l-.084.075L9.212 9.52a.75.75 0 0 0 .987 1.125l.083-.074L12 8.821l1.714 1.75a.75.75 0 0 0 1.143-.965zl-2.25-2.296z"/></svg></span><span>Scrolling</span></button>
           </div>
-
-          <div class="how__stage" aria-hidden="true">
-            <div class="mock">
-              <div class="mock__bar"><i></i><i></i><i></i><span>Quarterly report.xlsx</span></div>
-              <div class="mock__body">
-                <div class="mock__chart">
-                  <b style="--h: 40%"></b><b style="--h: 65%"></b><b style="--h: 52%"></b><b style="--h: 84%"></b><b style="--h: 70%"></b>
-                </div>
-                <div class="mock__rows"><b class="l80"></b><b class="l60"></b><b class="l70"></b><b class="l50"></b></div>
-              </div>
-              <div class="mock__dim" data-how-dim></div>
-              <div class="mock__sel" data-how-sel><span class="mock__size" data-how-size>0 × 0</span></div>
-              <svg class="mock__arrow" viewBox="0 0 160 90" data-how-arrow><path d="M10 80 C60 76, 110 50, 146 14" /><path d="M130 10 L148 13 L139 29" /></svg>
-              <div class="mock__key" data-how-key>PrtSc</div>
-              <div class="mock__toast" data-how-toast>Copied to clipboard</div>
+          <div class="ways__panel" role="tabpanel" id="panel-screenshot" aria-labelledby="tab-screenshot">
+            <div class="ways__text">
+              <p class="ways__for" data-i18n="ways.screenshot.for">For bug reports, class notes and quick replies.</p>
+              <ol class="ways__steps">
+                <li data-i18n="ways.screenshot.1">Press the key. The screen freezes.</li>
+                <li data-i18n="ways.screenshot.2">Drag over the part you want.</li>
+                <li data-i18n="ways.screenshot.3">Add an arrow, text or pixelate, then press <kbd>Ctrl</kbd> <kbd>C</kbd> and paste.</li>
+              </ol>
+              <p class="ways__keys"><span data-i18n="ways.key">Shortcut</span> <kbd>PrtSc</kbd></p>
             </div>
+            <img class="ways__shot" src="assets/app/screenshot.webp" width="1400" height="788" alt="The OurSnip editor: a selected area with an arrow, a red box, a text note and a pixelated number" loading="lazy" />
+          </div>
+          <div class="ways__panel" role="tabpanel" id="panel-video" aria-labelledby="tab-video" hidden>
+            <div class="ways__text">
+              <p class="ways__for" data-i18n="ways.video.for">For tutorials, demos and class recordings. Saves as MP4.</p>
+              <ol class="ways__steps">
+                <li data-i18n="ways.video.1">Press the keys and drag over an area, or pick a screen or one window.</li>
+                <li data-i18n="ways.video.2">Choose computer sound, microphone and quality, then press Start.</li>
+                <li data-i18n="ways.video.3">Press Stop. The file is in your <b>Videos\OurSnip</b> folder.</li>
+              </ol>
+              <p class="ways__keys"><span data-i18n="ways.key">Shortcut</span> <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>V</kbd></p>
+            </div>
+            <img class="ways__shot" src="assets/app/video.webp" width="1400" height="788" alt="OurSnip recording a video: a red dashed outline around a chart and the bar with pause and stop" loading="lazy" />
+          </div>
+          <div class="ways__panel" role="tabpanel" id="panel-gif" aria-labelledby="tab-gif" hidden>
+            <div class="ways__text">
+              <p class="ways__for" data-i18n="ways.gif.for">For short how-to loops that play by themselves in chats and documents.</p>
+              <ol class="ways__steps">
+                <li data-i18n="ways.gif.1">Press the keys and drag over a small area.</li>
+                <li data-i18n="ways.gif.2">Press Start, do the thing you want to show, pause if you need to.</li>
+                <li data-i18n="ways.gif.3">Press Stop. The GIF is ready to share.</li>
+              </ol>
+              <p class="ways__keys"><span data-i18n="ways.key">Shortcut</span> <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>G</kbd></p>
+            </div>
+            <img class="ways__shot" src="assets/app/gif.webp" width="1400" height="788" alt="OurSnip recording a GIF, with the time shown in the bar" loading="lazy" />
+          </div>
+          <div class="ways__panel" role="tabpanel" id="panel-scrolling" aria-labelledby="tab-scrolling" hidden>
+            <div class="ways__text">
+              <p class="ways__for" data-i18n="ways.scrolling.for">For long pages, chats and file lists that do not fit on the screen.</p>
+              <ol class="ways__steps">
+                <li data-i18n="ways.scrolling.1">Press the keys and drag over the part that scrolls.</li>
+                <li data-i18n="ways.scrolling.2">Leave the mouse alone. OurSnip scrolls for you.</li>
+                <li data-i18n="ways.scrolling.3">You get one tall image, saved and copied.</li>
+              </ol>
+              <p class="ways__keys"><span data-i18n="ways.key">Shortcut</span> <kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>S</kbd></p>
+            </div>
+            <img class="ways__shot" src="assets/app/scrolling.webp" width="1400" height="788" alt="A long list captured by scrolling and joined into one tall image" loading="lazy" />
           </div>
         </div>
       </section>
 
-      <!-- ====================================== SHORTCUTS (interactive) -->
-      <section class="keys wrap" id="keys">
-        <h2 class="h2" data-split>Your fingers already<br />know the shortcuts</h2>
-        <p class="lead" data-reveal>Try them on your keyboard right now, or tap a key.</p>
-
-        <div class="keys__board" data-keys>
-          <button class="key key--wide" data-key="printscreen" data-tip="Open OurSnip and select an area">PrtSc</button>
-          <button class="key" data-key="c" data-tip="Ctrl + C copies and closes">C</button>
-          <button class="key" data-key="s" data-tip="Ctrl + S saves the image">S</button>
-          <button class="key" data-key="z" data-tip="Ctrl + Z undoes the last mark">Z</button>
-          <button class="key" data-key="a" data-tip="A picks the arrow tool">A</button>
-          <button class="key" data-key="t" data-tip="T picks the text tool">T</button>
-          <button class="key" data-key="b" data-tip="B pixelates private info">B</button>
-          <button class="key key--wide" data-key="enter" data-tip="Enter copies, just like Ctrl + C">Enter</button>
-          <button class="key key--wide" data-key="escape" data-tip="Esc closes without saving">Esc</button>
+      <!-- ================================= MOUSE AND KEYS (looping demo) -->
+      <section class="fx wrap" id="tutorials">
+        <h2 class="h2" data-split data-i18n="fx.title">Viewers see<br />what you click</h2>
+        <p class="lead" data-reveal data-i18n="fx.lead">Making a tutorial? Turn these on before you record, and skip the editing.</p>
+        <div class="fx__grid">
+          <div class="fx__stage" data-fx-stage data-show="mouse" aria-hidden="true">
+            <div class="fx__world" data-fx-world>
+              <img src="assets/app/window.webp" width="1060" height="686" alt="" loading="lazy" />
+              <span class="fx__pointer" data-fx-pointer><i class="fx__halo"></i><i class="fx__ring" data-fx-ring></i><svg viewBox="0 0 24 24"><path d="M5 2.5v17l4.6-4.3 2.9 6.6 3-1.3-2.9-6.5 6.4-.4z" /></svg></span>
+            </div>
+            <span class="fx__keys" data-fx-keys><kbd>Ctrl</kbd><kbd>C</kbd></span>
+            <span class="fx__sound" data-fx-sound><i></i><i></i><i></i><i></i><i></i></span>
+          </div>
+          <div class="fx__list">
+          <button class="fx__item" type="button" data-fx="mouse" aria-pressed="true"><span class="chip chip--amber"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7.921 2.3C6.936 1.532 5.5 2.234 5.5 3.482v17.009c0 1.422 1.795 2.046 2.677.93l4.19-5.3a1.65 1.65 0 0 1 1.295-.626h6.852c1.428 0 2.049-1.808.921-2.684z"/></svg></span><span><strong data-i18n="fx.mouse">Highlight the mouse</strong><span data-i18n="fx.mouse.text">A soft circle around the pointer and a ring for every click.</span></span></button>
+          <button class="fx__item" type="button" data-fx="keys" aria-pressed="false"><span class="chip chip--slate"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.745 5a2.25 2.25 0 0 1 2.25 2.25v9.505a2.25 2.25 0 0 1-2.25 2.25H4.25A2.25 2.25 0 0 1 2 16.755V7.25A2.25 2.25 0 0 1 4.25 5zm-2.495 9.5H6.75l-.102.007a.75.75 0 0 0 0 1.486L6.75 16h10.5l.102-.007a.75.75 0 0 0 0-1.486zM16.5 11a1 1 0 1 0 0 2a1 1 0 0 0 0-2m-2.995 0a1 1 0 1 0 0 2a1 1 0 0 0 0-2m-3 0a1 1 0 1 0 0 2a1 1 0 0 0 0-2m-3 0a1 1 0 1 0 0 2a1 1 0 0 0 0-2M6 8a1 1 0 1 0 0 2a1 1 0 0 0 0-2m2.995 0a1 1 0 1 0 0 2a1 1 0 0 0 0-2m3 0a1 1 0 1 0 0 2a1 1 0 0 0 0-2m3 0a1 1 0 1 0 0 2a1 1 0 0 0 0-2m3 0a1 1 0 1 0 0 2a1 1 0 0 0 0-2"/></svg></span><span><strong data-i18n="fx.keys">Show pressed keys</strong><span data-i18n="fx.keys.text">Viewers see <kbd>Ctrl</kbd> <kbd>C</kbd> when you press it. “Shortcuts only” never shows what you type.</span></span></button>
+          <button class="fx__item" type="button" data-fx="zoom" aria-pressed="false"><span class="chip chip--violet"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M10 2a8 8 0 0 1 6.162 13.102l4.618 4.618a.75.75 0 0 1-1.06 1.06l-4.618-4.618A8 8 0 1 1 10 2m0 4.5a.75.75 0 0 0-.75.75v2h-2a.75.75 0 0 0 0 1.5h2v2a.75.75 0 0 0 1.5 0v-2h2a.75.75 0 0 0 0-1.5h-2v-2A.75.75 0 0 0 10 6.5"/></svg></span><span><strong data-i18n="fx.zoom">Zoom to the action</strong><span data-i18n="fx.zoom.text">The picture moves in on what you are doing. For video.</span></span></button>
+          <button class="fx__item" type="button" data-fx="sound" aria-pressed="false"><span class="chip chip--green"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M14.704 3.443c.191.225.296.511.296.807v15.502a1.25 1.25 0 0 1-2.058.954L7.975 16.5H4.25A2.25 2.25 0 0 1 2 14.25v-4.5A2.25 2.25 0 0 1 4.25 7.5h3.725l4.968-4.204a1.25 1.25 0 0 1 1.761.147m2.4 5.197a.75.75 0 0 1 1.03.25c.574.94.862 1.992.862 3.14s-.288 2.201-.862 3.141a.75.75 0 1 1-1.28-.781c.428-.702.642-1.483.642-2.36s-.214-1.657-.642-2.359a.75.75 0 0 1 .25-1.03"/></svg></span><span><strong data-i18n="fx.sound">Click sound</strong><span data-i18n="fx.sound.text">A soft click is added to the video.</span></span></button>
+          </div>
         </div>
-        <p class="keys__tip" data-keys-tip role="status">Press a key to see what it does.</p>
+      </section>
+
+      <!-- ==================================================== INSIDE THE APP -->
+      <section class="app wrap" id="app">
+        <div class="app__head">
+          <h2 class="h2" data-split data-i18n="app.title">Easy to find,<br />easy on the eyes</h2>
+          <div class="app__theme" role="group" aria-label="App theme">
+            <button type="button" data-theme-pick="light" aria-pressed="true" data-i18n="app.light">Light</button>
+            <button type="button" data-theme-pick="dark" aria-pressed="false" data-i18n="app.dark">Dark</button>
+          </div>
+        </div>
+        <div class="app__stage" data-app-stage data-theme="light">
+          <img class="app__window" data-light="assets/app/home-light.webp" data-dark="assets/app/home-dark.webp" src="assets/app/home-light.webp" width="1300" height="925" alt="The OurSnip window: Screenshot, Video, GIF and Scrolling cards with recent files below" loading="lazy" />
+          <img class="app__panel" data-light="assets/app/panel-light.webp" data-dark="assets/app/panel-dark.webp" src="assets/app/panel-light.webp" width="800" height="1120" alt="The quick panel with nine capture buttons and their shortcuts" loading="lazy" />
+        </div>
+        <ul class="app__facts">
+          <li><span class="chip chip--green"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 5a7 7 0 1 1-6.946 6.124a1 1 0 1 0-1.984-.248Q3 11.43 3 12a9 9 0 1 0 4-7.484V4a1 1 0 0 0-2 0v3a1 1 0 0 0 1 1h3a1 1 0 0 0 0-2h-.608A6.97 6.97 0 0 1 12 5m1 3a1 1 0 1 0-2 0v4a1 1 0 0 0 1 1h2.5a1 1 0 1 0 0-2H13z"/></svg></span><div><h3 data-i18n="app.recent">Find it again</h3><p data-i18n="app.recent.text">Every screenshot, video and GIF is on the Recent page. Open it, copy it or show its folder.</p></div></li>
+          <li><span class="chip chip--cyan"><svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path fill="currentColor" d="m10.5 8.826l.874.998a.5.5 0 0 0 .752-.658l-1.75-2a.5.5 0 0 0-.752 0l-1.75 2a.5.5 0 0 0 .752.658l.874-.998v3.679a.5.5 0 0 0 1 0zM4 4a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zM3 6a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v5h-5.5v1.505a1.5 1.5 0 1 1-3 0V11H3z"/></svg></span><div><h3 data-i18n="app.simple">Simple first</h3><p data-i18n="app.simple.text">You start with the few options most people need. One switch shows the rest.</p></div></li>
+          <li><span class="chip chip--slate"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M19.745 5a2.25 2.25 0 0 1 2.25 2.25v9.505a2.25 2.25 0 0 1-2.25 2.25H4.25A2.25 2.25 0 0 1 2 16.755V7.25A2.25 2.25 0 0 1 4.25 5zm-2.495 9.5H6.75l-.102.007a.75.75 0 0 0 0 1.486L6.75 16h10.5l.102-.007a.75.75 0 0 0 0-1.486zM16.5 11a1 1 0 1 0 0 2a1 1 0 0 0 0-2m-2.995 0a1 1 0 1 0 0 2a1 1 0 0 0 0-2m-3 0a1 1 0 1 0 0 2a1 1 0 0 0 0-2m-3 0a1 1 0 1 0 0 2a1 1 0 0 0 0-2M6 8a1 1 0 1 0 0 2a1 1 0 0 0 0-2m2.995 0a1 1 0 1 0 0 2a1 1 0 0 0 0-2m3 0a1 1 0 1 0 0 2a1 1 0 0 0 0-2m3 0a1 1 0 1 0 0 2a1 1 0 0 0 0-2m3 0a1 1 0 1 0 0 2a1 1 0 0 0 0-2"/></svg></span><div><h3 data-i18n="app.tray">One click from the clock</h3><p data-i18n="app.tray.text">The panel opens from the icon beside the clock, with every shortcut written on it.</p></div></li>
+        </ul>
+      </section>
+
+      <!-- ======================================================= TUTORIAL -->
+      <section class="tutorial wrap" id="tutorial">
+        <h2 class="h2" data-split data-i18n="vid.title">See all of it<br />in 15 minutes</h2>
+        <p class="lead" data-reveal data-i18n="vid.lead">A full walkthrough, from the first screenshot to recording video.</p>
+        <div class="tutorial__frame">
+          <!-- Works as a plain link; app.js swaps in the player on click, so YouTube's player loads only when wanted. -->
+          <a class="tutorial__play" data-video="PkVEaKrVlP0" href="https://www.youtube.com/watch?v=PkVEaKrVlP0" rel="noopener" aria-label="Play the OurSnip full tutorial, 15 minutes">
+            <img src="https://i.ytimg.com/vi/PkVEaKrVlP0/hqdefault.jpg" alt="" width="480" height="360" loading="lazy" />
+            <span class="tutorial__button" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30"><path fill="currentColor" d="M8 5v14l11-7z" /></svg></span>
+          </a>
+        </div>
+      </section>
+
+      <!-- ============================================ OPEN SOURCE + ROADMAP -->
+      <section class="next wrap" id="next">
+        <h2 class="h2" data-split data-i18n="next.title">Open source,<br />and still growing</h2>
+        <p class="lead" data-reveal data-i18n="next.lead">These are planned next. Ideas and code are welcome.</p>
+        <ul class="next__list">
+          <li><span class="chip chip--violet"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 12a9 9 0 0 1 13.977-7.5H12v1h6.225a9 9 0 0 1 1.26 1.5H12v1h8.064q.358.717.584 1.5H12v1h8.876q.123.733.124 1.5h-9v1h8.945a9 9 0 0 1-.297 1.5H12v1h8.294a9 9 0 0 1-.81 1.5H12v1h6.708A9 9 0 0 1 3 12"/></svg></span><h3 data-i18n="next.hide">Hide things while recording</h3><p data-i18n="next.hide.text">Cover an account number in the video while you still see it.</p></li>
+          <li><span class="chip chip--green"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 6.25A3.25 3.25 0 0 1 6.25 3h9a3.25 3.25 0 0 1 3.25 3.25v9c0 .646-.189 1.249-.514 1.755l-5.692-5.376a2.25 2.25 0 0 0-3.09 0l-5.69 5.375A3.24 3.24 0 0 1 3 15.25zm10.747 2.746a1.248 1.248 0 1 0 0-2.496a1.248 1.248 0 0 0 0 2.496m-2.483 3.724l5.642 5.327a3.24 3.24 0 0 1-1.656.453h-9a3.24 3.24 0 0 1-1.656-.453l5.64-5.327a.75.75 0 0 1 1.03 0M8.75 21a3.25 3.25 0 0 1-2.74-1.5h9.74a3.75 3.75 0 0 0 3.75-3.75V6.011a3.25 3.25 0 0 1 1.5 2.74v7a5.25 5.25 0 0 1-5.25 5.25z"/></svg></span><h3 data-i18n="next.logo">Your logo on every capture</h3><p data-i18n="next.logo.text">Put a logo or a line of text in a corner, with no editing later.</p></li>
+          <li><span class="chip chip--pink"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M13.925 2.504a2.25 2.25 0 0 1 1.94 1.11l.814 1.387h2.071A3.25 3.25 0 0 1 22 8.25v9.5A3.25 3.25 0 0 1 18.75 21H5.25A3.25 3.25 0 0 1 2 17.75v-9.5A3.25 3.25 0 0 1 5.25 5h2.08l.875-1.424a2.25 2.25 0 0 1 1.917-1.073zM12 8a4.5 4.5 0 1 0 0 9a4.5 4.5 0 0 0 0-9m0 1.5a3 3 0 1 1 0 6a3 3 0 0 1 0-6"/></svg></span><h3 data-i18n="next.cam">Webcam in your video</h3><p data-i18n="next.cam.text">Your face in a corner while you record the screen.</p></li>
+          <li><span class="chip chip--slate"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6.75 22a.75.75 0 0 1-.102-1.493l.102-.007h1.749v-2.498H4.25a2.25 2.25 0 0 1-2.245-2.096L2 15.752V5.25a2.25 2.25 0 0 1 2.096-2.245L4.25 3h15.499a2.25 2.25 0 0 1 2.245 2.096l.005.154v10.502a2.25 2.25 0 0 1-2.096 2.245l-.154.005h-4.25V20.5h1.751a.75.75 0 0 1 .102 1.494L17.25 22zm7.248-3.998h-4l.001 2.498h4z"/></svg></span><h3 data-i18n="next.mac">OurSnip for Mac</h3><p data-i18n="next.mac.text">The same app on macOS.</p></li>
+        </ul>
+        <a class="next__link" href="https://github.com/Rakibul-Hashan/oursnip" rel="noopener" data-i18n="next.link">See the code and give it a star on GitHub</a>
+      </section>
+
+      <!-- =============================================================== FAQ -->
+      <section class="faq wrap" id="faq">
+        <h2 class="h2" data-split data-i18n="faq.title">Good to know</h2>
+        <div class="faq__list">
+          <details class="faq__item"><summary data-i18n="faq.free">Is it really free?</summary><p data-i18n="faq.free.a">Yes. There is no account, no watermark and no trial. OurSnip is open source under the GPL-3.0 license, so anyone can read the code.</p></details>
+          <details class="faq__item"><summary data-i18n="faq.safe">Why does Windows warn me about it?</summary><p data-i18n="faq.safe.a">The installer is new and not code-signed yet, and Windows warns about every app like that. Download it only from this page or from GitHub. The steps to continue are under the download button below.</p></details>
+          <details class="faq__item"><summary data-i18n="faq.data">Do my screenshots go online?</summary><p data-i18n="faq.data.a">No. Captures are saved on your PC. The app goes online to check for updates, and sends a picture only when you choose Upload or Search similar images.</p></details>
+          <details class="faq__item"><summary data-i18n="faq.prtsc">PrtSc opens the Snipping Tool. What now?</summary><p data-i18n="faq.prtsc.a">In Windows 11, open Settings, Accessibility, Keyboard and turn off “Use the Print screen key to open screen capture”. Then restart OurSnip. You can also choose another key in OurSnip.</p></details>
+          <details class="faq__item"><summary data-i18n="faq.pc">Which computers does it run on?</summary><p data-i18n="faq.pc.a">Windows 10 and 11, 64-bit. The installer is about 1.5 MB. A Mac version is planned.</p></details>
+        </div>
       </section>
 
       <!-- ========================================================= CTA -->
       <section class="cta wrap">
         <div class="cta__card" data-cta>
-          <h2 class="cta__title" data-split>Ready when<br />your screen is.</h2>
+          <h2 class="cta__title" data-split data-i18n="cta.title">Ready when<br />your screen is.</h2>
           <a class="btn btn--primary btn--xl" data-magnetic data-download href="https://github.com/Rakibul-Hashan/oursnip/releases/latest" rel="noopener">
             <span class="btn__label">Download OurSnip</span>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12M6 11l6 6 6-6M5 20h14" /></svg>
           </a>
           <p class="cta__meta" data-download-meta>Free for Windows 10 and 11. Updates itself.</p>
           <details class="cta__help">
-            <summary>Edge or Windows says it is blocked?</summary>
-            <p>OurSnip is new and does not have a code-signing certificate yet, so Edge and Windows warn about every new app. The file is the same one you see on <a href="https://github.com/Rakibul-Hashan/oursnip" rel="noopener">GitHub</a>, where the source is public.</p>
+            <summary data-i18n="cta.help">Edge or Windows says it is blocked?</summary>
+            <p data-i18n="cta.why">OurSnip is new and does not have a code-signing certificate yet, so Edge and Windows warn about every new app. The file is the same one you see on <a href="https://github.com/Rakibul-Hashan/oursnip" rel="noopener">GitHub</a>, where the source is public.</p>
             <ol>
-              <li><strong>In Edge:</strong> open the downloads list, click the <strong>&hellip;</strong> next to the file, choose <strong>Keep</strong>, then <strong>Show more</strong> and <strong>Keep anyway</strong>. Chrome does not block it.</li>
-              <li><strong>When you run it:</strong> if Windows shows &ldquo;Windows protected your PC&rdquo;, click <strong>More info</strong>, then <strong>Run anyway</strong>.</li>
+              <li data-i18n="cta.edge"><strong>In Edge:</strong> open the downloads list, click the <strong>&hellip;</strong> next to the file, choose <strong>Keep</strong>, then <strong>Show more</strong> and <strong>Keep anyway</strong>. Chrome does not block it.</li>
+              <li data-i18n="cta.run"><strong>When you run it:</strong> if Windows shows &ldquo;Windows protected your PC&rdquo;, click <strong>More info</strong>, then <strong>Run anyway</strong>.</li>
             </ol>
           </details>
         </div>
@@ -225,22 +319,22 @@
       <div class="footer__top wrap">
         <div>
           <img src="assets/oursnip-icon.png" alt="OurSnip" width="56" height="56" />
-          <p class="footer__line">Screenshots in one key.</p>
+          <p class="footer__line" data-i18n="foot.line">Press one key. Snip anything.</p>
         </div>
         <div class="footer__cols">
           <div>
-            <h3>Product</h3>
-            <a href="#capture">Features</a>
-            <a href="#how">How it works</a>
+            <h3 data-i18n="foot.product">Product</h3>
+            <a href="#ways" data-i18n="nav.ways">What it does</a>
+            <a href="#faq" data-i18n="nav.faq">Questions</a>
             <a href="https://github.com/Rakibul-Hashan/oursnip/releases" rel="noopener">Release notes</a>
           </div>
           <div>
-            <h3>Help</h3>
+            <h3 data-i18n="foot.help">Help</h3>
             <a href="https://github.com/Rakibul-Hashan/oursnip/issues" rel="noopener">Report a bug</a>
             <a href="https://github.com/Rakibul-Hashan/oursnip" rel="noopener">Source on GitHub</a>
           </div>
           <div>
-            <h3>Made by</h3>
+            <h3 data-i18n="foot.made">Made by</h3>
             <a href="https://rakibulhashanrabbi.com" rel="noopener">Rakibul Hashan Rabbi</a>
             <a href="https://buymeacoffee.com/rakibulhashanrabbi" rel="noopener">Buy me a coffee</a>
           </div>
@@ -249,6 +343,8 @@
       <p class="footer__legal wrap">© <span data-year>2026</span> OurSnip by ZeroBoolean</p>
     </footer>
 
+    <!-- Language first and not deferred: the text is final before anything measures or animates it -->
+    <script src="js/i18n.js"></script>
     <!-- GSAP (+ScrollTrigger, SplitText — free since 3.13) and Lenis smooth scroll -->
     <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/ScrollTrigger.min.js" defer></script>

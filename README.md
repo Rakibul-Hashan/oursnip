@@ -25,6 +25,7 @@ Press a key, select an area, and capture it the way you need.
 
 - [Features](#features)
 - [Install](#install)
+- [Video tutorial](#video-tutorial)
 - [Keyboard shortcuts](#keyboard-shortcuts)
 - [Scrolling capture and GIF recording](#scrolling-capture-and-gif-recording)
 - [Settings](#settings)
@@ -66,6 +67,14 @@ Press a key, select an area, and capture it the way you need.
 
 > [!NOTE]
 > On Windows 11, <kbd>PrtSc</kbd> opens the Snipping Tool by default. See [Troubleshooting](#print-screen-opens-the-snipping-tool) to hand the key to OurSnip, or set a different hotkey in Settings.
+
+## Video tutorial
+
+A full walkthrough of OurSnip in 15 minutes. Click the picture to watch it on YouTube.
+
+<p align="center">
+  <a href="https://www.youtube.com/watch?v=PkVEaKrVlP0"><img src="https://i.ytimg.com/vi/PkVEaKrVlP0/hqdefault.jpg" alt="Watch the OurSnip full tutorial on YouTube" width="480"></a>
+</p>
 
 ## Keyboard shortcuts
 

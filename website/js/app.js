@@ -10,7 +10,26 @@
 (async () => {
   "use strict";
 
+  // Bangla text for visitors who get it (js/i18n.js); English otherwise.
+  const t = window.ourText ?? ((_key, english) => english);
+
   const THREE_URL = "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js";
+
+  // ======================================================= 0) tutorial player
+  // Opened from disk, YouTube refuses to embed, so there the link simply opens YouTube.
+  document.querySelector("[data-video]")?.addEventListener("click", (e) => {
+    if (!location.protocol.startsWith("http") || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    e.preventDefault();
+    const link = e.currentTarget;
+    const player = document.createElement("iframe");
+    player.src = `https://www.youtube-nocookie.com/embed/${link.dataset.video}?autoplay=1&rel=0`;
+    player.title = "OurSnip full tutorial";
+    player.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+    player.allowFullscreen = true;
+    player.referrerPolicy = "strict-origin-when-cross-origin";
+    link.replaceWith(player);
+    player.focus();
+  });
 
   // ===================================================== 1) download buttons
 
@@ -24,11 +43,11 @@
       asset: "OurSnip-Setup-x64.exe",
       // Older releases only had the versioned installer: match it as a fallback.
       match: /-setup\.exe$/i,
-      note: "For Windows 10 and 11. No account needed.",
+      note: t("dl.note", "For Windows 10 and 11. No account needed."),
       steps: [
-        "Open <b>OurSnip-Setup-x64.exe</b> from your Downloads.",
-        "If Windows shows “Windows protected your PC”, choose <b>More info → Run anyway</b>.",
-        "Press <b>PrtSc</b> to take your first snip.",
+        t("dl.step1", "Open <b>OurSnip-Setup-x64.exe</b> from your Downloads."),
+        t("dl.step2", "If Windows shows “Windows protected your PC”, choose <b>More info → Run anyway</b>."),
+        t("dl.step3", "Press <b>PrtSc</b> to take your first snip."),
       ],
     },
     // Set this when a Mac build exists. Nothing else on the page needs to change.
@@ -117,9 +136,9 @@
     el.hidden = true;
     el.innerHTML = `
       <button class="dl-help__close" type="button" aria-label="Close">✕</button>
-      <p class="dl-help__title">Your download has started</p>
+      <p class="dl-help__title">${t("dl.started", "Your download has started")}</p>
       <ol class="dl-help__steps"></ol>
-      <a class="dl-help__alt" href="${RELEASES_PAGE}" rel="noopener">Didn’t start? Get it from the release page</a>`;
+      <a class="dl-help__alt" href="${RELEASES_PAGE}" rel="noopener">${t("dl.alt", "Didn’t start? Get it from the release page")}</a>`;
     document.body.append(el);
     el.querySelector(".dl-help__close").addEventListener("click", () => hide(el));
     document.addEventListener("keydown", (e) => e.key === "Escape" && hide(el));
@@ -154,8 +173,8 @@
     const target = PLATFORMS[key];
 
     let note = target.note;
-    if (os === "mac" && !PLATFORMS.mac) note = "Windows only for now. A Mac version is on the way.";
-    if (os === "mobile") note = "OurSnip runs on Windows PCs. Open this page on your computer to install.";
+    if (os === "mac" && !PLATFORMS.mac) note = t("dl.noteMac", "Windows only for now. A Mac version is on the way.");
+    if (os === "mobile") note = t("dl.noteMobile", "OurSnip runs on Windows PCs. Open this page on your computer to install.");
     for (const m of metas) m.textContent = note;
 
     // Phones: the buttons stay plain links to the release page.
@@ -916,140 +935,114 @@
     });
   };
 
-  /* ------------------------------------------- pinned "how it works" scene */
-  const howItWorks = () => {
-    const section = $("[data-how]");
-    const steps = $$(".how__steps li", section);
-    const dim = $("[data-how-dim]");
-    const sel = $("[data-how-sel]");
-    const sizeEl = $("[data-how-size]");
-    const key = $("[data-how-key]");
-    const toast = $("[data-how-toast]");
-    const arrowPaths = $$("[data-how-arrow] path", section);
-
-    const setStep = (n) => steps.forEach((li, i) => li.classList.toggle("is-active", i === n));
-    setStep(0);
-
-    arrowPaths.forEach((p) => {
-      const len = p.getTotalLength();
-      gsap.set(p, { strokeDasharray: len, strokeDashoffset: len });
-    });
-
-    const box = { w: 0, h: 0 };
-    const paintSel = () => {
-      sel.style.width = `${box.w}%`;
-      sel.style.height = `${box.h}%`;
-      sizeEl.textContent = `${Math.round(box.w * 9.6)} × ${Math.round(box.h * 7.2)}`;
+  /* ------------------------------------------------ "four ways" tabs */
+  const waysTabs = () => {
+    const tabs = $$("[role=tab]");
+    const select = (tab, focus = false) => {
+      tabs.forEach((other) => {
+        const on = other === tab;
+        other.setAttribute("aria-selected", String(on));
+        other.tabIndex = on ? 0 : -1;
+        document.getElementById(other.getAttribute("aria-controls")).hidden = !on;
+      });
+      if (focus) tab.focus();
+      if (!reduced) {
+        const panel = document.getElementById(tab.getAttribute("aria-controls"));
+        gsap.fromTo($(".ways__shot", panel), { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.5, ease: EASE_OUT });
+      }
+      ScrollTrigger.refresh(); // panels differ in height on phones
     };
-
-    const build = () =>
-      gsap
-        .timeline({ defaults: { ease: EASE_IO } })
-        .addLabel("press")
-        .fromTo(key, { opacity: 0, scale: 0.8, y: 20 }, { opacity: 1, scale: 1, y: 0, duration: 0.5 })
-        .to(key, { y: 6, duration: 0.15, yoyo: true, repeat: 1 })
-        .to(dim, { opacity: 1, duration: 0.5 }, "<")
-        .to(key, { opacity: 0, scale: 0.9, duration: 0.4 }, "+=0.2")
-        .addLabel("drag")
-        .call(() => setStep(1))
-        .set(sel, { opacity: 1 })
-        .to(box, { w: 54, h: 58, duration: 1.2, onUpdate: paintSel })
-        .addLabel("mark")
-        .call(() => setStep(2))
-        .to(arrowPaths, { strokeDashoffset: 0, duration: 0.8, stagger: 0.2 })
-        .fromTo(toast, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.4 }, "+=0.1")
-        .to(dim, { opacity: 0, duration: 0.5 }, "+=0.4");
-
-    const mm = gsap.matchMedia();
-
-    if (reduced) {
-      setStep(2);
-      gsap.set([dim, key], { opacity: 0 });
-      gsap.set(sel, { opacity: 1 });
-      Object.assign(box, { w: 54, h: 58 });
-      paintSel();
-      gsap.set(arrowPaths, { strokeDashoffset: 0 });
-      gsap.set(toast, { opacity: 1 });
-      return;
-    }
-
-    // Desktop: pin and scrub through the three steps.
-    mm.add("(min-width: 901px)", () => {
-      const tl = build();
-      tl.eventCallback("onUpdate", () => {
-        const t = tl.time();
-        setStep(t < tl.labels.drag ? 0 : t < tl.labels.mark ? 1 : 2);
-      });
-      ScrollTrigger.create({
-        trigger: section,
-        start: "top top",
-        end: "+=1600",
-        pin: true,
-        scrub: 1,
-        animation: tl,
-        anticipatePin: 1,
-      });
-    });
-
-    // Phones/tablets: no pin, play when visible and loop.
-    mm.add("(max-width: 900px)", () => {
-      const tl = build().repeat(-1).repeatDelay(1.2).pause();
-      tl.eventCallback("onRepeat", () => {
-        setStep(0);
-        Object.assign(box, { w: 0, h: 0 });
-        paintSel();
-      });
-      ScrollTrigger.create({
-        trigger: section,
-        start: "top 70%",
-        end: "bottom top",
-        onToggle: (self) => (self.isActive ? tl.play() : tl.pause()),
+    tabs.forEach((tab, i) => {
+      tab.addEventListener("click", () => select(tab));
+      tab.addEventListener("keydown", (e) => {
+        const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+        if (to === undefined) return;
+        e.preventDefault();
+        select(tabs[(to + tabs.length) % tabs.length], true);
       });
     });
   };
 
-  /* -------------------------------------------- keyboard that answers back */
-  const keyboard = () => {
-    const keys = new Map($$("[data-key]").map((el) => [el.dataset.key, el]));
-    const tip = $("[data-keys-tip]");
+  /* ------------------------------------ mouse, keys, zoom and sound demo */
+  const effectsDemo = () => {
+    const stage = $("[data-fx-stage]");
+    const world = $("[data-fx-world]");
+    const pointer = $("[data-fx-pointer]");
+    const ring = $("[data-fx-ring]");
+    const keys = $("[data-fx-keys]");
+    const sound = $("[data-fx-sound]");
+    const items = $$("[data-fx]");
+    const order = items.map((el) => el.dataset.fx);
+    // Places in the picture, in percent: a card, then the tall bar.
+    const FROM = { left: "34%", top: "72%" };
+    const TARGET = { left: "63%", top: "46%" };
 
-    const press = (el) => {
-      el.classList.add("is-down");
-      tip.textContent = el.dataset.tip;
-      if (!reduced) gsap.fromTo(tip, { y: 8, opacity: 0 }, { y: 0, opacity: 1, duration: D_FAST, ease: EASE_OUT, overwrite: true });
+    const mark = (name) => {
+      stage.dataset.show = name;
+      items.forEach((el) => el.setAttribute("aria-pressed", String(el.dataset.fx === name)));
     };
-    const release = (el) => el.classList.remove("is-down");
 
-    const fromEvent = (e) => keys.get(e.key.toLowerCase());
+    if (reduced) {
+      gsap.set(pointer, TARGET);
+      items.forEach((el) => el.addEventListener("click", () => mark(el.dataset.fx)));
+      return;
+    }
 
-    window.addEventListener("keydown", (e) => {
-      const el = keys.get(e.key.toLowerCase());
-      if (!el || e.repeat) return;
-      // Stop Ctrl+S / Ctrl+P from opening the browser's dialogs while playing.
-      if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === "s" || e.key.toLowerCase() === "p")) e.preventDefault();
-      press(el);
-    });
-    window.addEventListener("keyup", (e) => {
-      const el = fromEvent(e);
-      if (!el) return;
-      // PrintScreen usually only fires keyup on Windows: flash it.
-      if (e.key.toLowerCase() === "printscreen") {
-        press(el);
-        setTimeout(() => release(el), 180);
-        return;
+    let visible = false;
+    let tl = null;
+
+    const play = (name) => {
+      tl?.kill();
+      mark(name);
+      gsap.set(world, { scale: 1 });
+      gsap.set([keys, sound], { opacity: 0, y: 12 });
+      gsap.set(ring, { scale: 0.2, opacity: 0 });
+      gsap.set(pointer, { ...FROM, scale: 1 });
+
+      const click = (at) => {
+        tl.to(pointer, { scale: 0.86, duration: 0.1, yoyo: true, repeat: 1 }, at);
+        if (name !== "keys") tl.fromTo(ring, { scale: 0.2, opacity: 1 }, { scale: 1.5, opacity: 0, duration: 0.7, ease: "power2.out" }, at);
+      };
+
+      tl = gsap.timeline({ paused: !visible, onComplete: () => play(order[(order.indexOf(name) + 1) % order.length]) });
+      tl.to(pointer, { ...TARGET, duration: 1.1, ease: EASE_IO }, 0.3);
+      click(1.5);
+      if (name === "mouse") click(2.4);
+      if (name === "keys") tl.to(keys, { opacity: 1, y: 0, duration: 0.3 }, 1.6);
+      if (name === "zoom") tl.to(world, { scale: 1.8, duration: 1, ease: EASE_IO }, 1.6);
+      if (name === "sound") {
+        tl.to(sound, { opacity: 1, y: 0, duration: 0.2 }, 1.5).fromTo(
+          sound.children,
+          { scaleY: 0.2 },
+          { scaleY: 1, duration: 0.16, stagger: 0.05, yoyo: true, repeat: 5 },
+          1.5,
+        );
       }
-      release(el);
-    });
+      tl.to({}, { duration: 1.6 });
+      if (name === "zoom") tl.to(world, { scale: 1, duration: 0.8, ease: EASE_IO });
+    };
 
-    keys.forEach((el) => {
-      el.addEventListener("pointerdown", () => press(el));
-      el.addEventListener("pointerup", () => release(el));
-      el.addEventListener("pointerleave", () => release(el));
-      el.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" || e.key === " ") press(el);
-      });
-      el.addEventListener("keyup", () => release(el));
-    });
+    play(order[0]);
+    items.forEach((el) => el.addEventListener("click", () => play(el.dataset.fx)));
+    new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      tl.paused(!visible);
+    }).observe(stage);
+  };
+
+  /* ------------------------------------------------ light / dark app window */
+  const appTheme = () => {
+    const stage = $("[data-app-stage]");
+    const picks = $$("[data-theme-pick]");
+    const images = $$("img", stage);
+    picks.forEach((btn) =>
+      btn.addEventListener("click", () => {
+        const theme = btn.dataset.themePick;
+        stage.dataset.theme = theme;
+        picks.forEach((p) => p.setAttribute("aria-pressed", String(p === btn)));
+        images.forEach((img) => (img.src = img.dataset[theme]));
+      }),
+    );
   };
 
   /* ------------------------------------------------------- magnetic buttons */
@@ -1086,13 +1079,16 @@
   };
 
   /* ---------------------------------------------------------------- boot */
+  // Controls work even while the fonts are still loading.
+  waysTabs();
+  effectsDemo();
+  appTheme();
+
   document.fonts.ready.then(() => {
     intro();
     enableHeroSnip();
     revealSections();
     marquee();
-    howItWorks();
-    keyboard();
     magnetic();
     ctaCard();
     ScrollTrigger.refresh();
