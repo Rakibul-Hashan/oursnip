@@ -1,5 +1,5 @@
 {
-  "ref": "v0.10.0",
+  "ref": "v0.10.1",
   "packs": {
     "engine": {
       "file": "engine.wasm.gz",
@@ -8,33 +8,33 @@
     },
     "la": {
       "file": "la.traineddata.gz",
-      "size": 1424444,
-      "sha256": "fd973755b5fb159a9f272d437ac6094e75e516ac03bec42f35b3430bef7c4578"
+      "size": 1424184,
+      "sha256": "75886a3d813d702521267f149b5688897ec38778e686702b5338976497ca725f"
     },
     "bn": {
       "file": "bn.traineddata.gz",
-      "size": 1378857,
-      "sha256": "b519ae016c8169123b38cc503c118667d01285d0ee5c05f3c6fe6dd68ef3b7f4"
+      "size": 1402192,
+      "sha256": "3c8b48f1084efbd39a243a7988f7ec659090ac44d5bbaade6090e8d9126f0c60"
     },
     "hi": {
       "file": "hi.traineddata.gz",
-      "size": 1397854,
-      "sha256": "01e3b3629ef1b22420aaedfc764c53fb458d67df02860b4ac3f52f8c804d9ec5"
+      "size": 1423815,
+      "sha256": "30e33add8b20c1cb48b74e1345ff0bbefae3d3c646ee7731d782ed0324f5fd16"
     },
     "ur": {
       "file": "ur.traineddata.gz",
-      "size": 1029132,
-      "sha256": "cf3d70c2c0a508dfc4832f88eb10556e806cdd18181ff7d72cd70883e033ad12"
+      "size": 1042995,
+      "sha256": "209e39504c063ca166ed7bee8393b7027a24aff035c5ed89f284dbb34352c965"
     },
     "un": {
       "file": "un.traineddata.gz",
-      "size": 1028951,
-      "sha256": "7acab7f5b6e4e382f40882f596f3ea8af95fd886baa25b6c36ce24137e74ebc7"
+      "size": 1043703,
+      "sha256": "8a7812ff00ff8e5f6f8e5e172ca2dc8f9846343041af97c0473a947ade66c9c9"
     },
     "ar": {
       "file": "ar.traineddata.gz",
-      "size": 1663462,
-      "sha256": "20488e693856c4290670b24ef0bc072aab52bf40fd9567b43ed4f633660dfdd2"
+      "size": 1638299,
+      "sha256": "7f906de7c4ffb040883c2d912a38c888a5301a1bc3beb49cb7c6e6e93a8d6cbd"
     }
   }
 }

@@ -19,7 +19,9 @@ const SAME = 4;
 /** A surface has room for a square of this size somewhere. Letters do not. */
 const SOLID = 10;
 /** Darker than this counts as part of a letter. */
-const INK = 176;
+const INK = 186;
+/** Share of the ink that counts as dirt. */
+const NOISE = 0.1;
 /** Borders are pale and thin; this keeps them in one piece. */
 const FAINT = 238;
 
@@ -138,26 +140,35 @@ export const flatten = (rgba: Rgba, w: number, h: number): Gray => {
     if (onEdge(p)) continue;
     const i = p * 4;
     const b = (from[p]! - 1) * 4;
-    data[p] =
-      255 -
-      Math.max(Math.abs(rgba[i]! - rgba[b]!), Math.abs(rgba[i + 1]! - rgba[b + 1]!), Math.abs(rgba[i + 2]! - rgba[b + 2]!));
+    // The mean of the channels: Windows draws letters with coloured edges
+    // (ClearType), and the strongest channel alone would make them too bold.
+    const d = Math.abs(rgba[i]! - rgba[b]!) + Math.abs(rgba[i + 1]! - rgba[b + 1]!) + Math.abs(rgba[i + 2]! - rgba[b + 2]!);
+    data[p] = 255 - d / 3;
   }
   return { width: w, height: h, data: stretch(data) };
 };
 
-/** Pale text becomes dark: the darkest dots of each part of the picture turn black. */
-const stretch = (data: Uint8Array): Uint8Array => {
+/** How dark the ink is: the level that a tenth of the letter pixels pass. */
+const inkOf = (data: Uint8Array): number => {
   const hist = new Uint32Array(256);
   for (const v of data) hist[v]!++;
-  let ink = 0;
-  for (let v = 0; v < 235; v++) ink += hist[v]!;
-  let left = ink * 0.05;
+  let total = 0;
+  for (let v = 0; v < 225; v++) total += hist[v]!;
+  let left = total * 0.1;
   let low = 0;
-  while (low < 190 && (left -= hist[low]!) > 0) low++;
-  if (low < 8) return data;
-  const table = Uint8Array.from({ length: 256 }, (_, v) => Math.max(0, ((v - low) * 255) / (255 - low)));
-  for (let i = 0; i < data.length; i++) data[i] = table[data[i]!]!;
-  return data;
+  while (low < 215 && (left -= hist[low]!) > 0) low++;
+  return 255 - low;
+};
+
+/** Specks from photo or video compression go, pale ink becomes black. */
+const stretch = (data: Uint8Array): Uint8Array => {
+  const ink = inkOf(data);
+  const noise = ink * NOISE;
+  const table = Uint8Array.from({ length: 256 }, (_, v) => {
+    const d = ((255 - v - noise) * 255) / (ink - noise);
+    return 255 - Math.min(255, Math.max(0, d));
+  });
+  return data.map((v) => table[v]!);
 };
 
 // --------------------------------------------------------------- 2. blobs --
@@ -370,7 +381,7 @@ export const findLines = (img: Gray): LinePicture[] => {
         data[y * w + x] = id && owner[id] !== i ? 255 : img.data[p]!;
       }
     }
-    return { box: { x: x0, y: y0, w, h }, picture: { width: w, height: h, data } };
+    return { box: { x: x0, y: y0, w, h }, picture: { width: w, height: h, data: stretch(data) } };
   });
 };
 

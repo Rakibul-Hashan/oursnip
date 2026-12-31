@@ -5,9 +5,11 @@ OurSnip downloads these files once, when text capture is first used, and checks 
 | File | What it is |
 |---|---|
 | `engine.wasm.gz` | [Tesseract](https://github.com/tesseract-ocr/tesseract) 5 as WebAssembly, unchanged, from [`tesseract.js-core`](https://github.com/naptha/tesseract.js-core) 7.0.0 |
-| `bn`, `hi`, `ur`, `ar` `.traineddata.gz` | Tesseract models for Bangla, Hindi, Urdu and Arabic, unchanged (`tessdata_best`, integer version) |
-| `la.traineddata.gz` | The English model, trained further for OurSnip: Spanish letters, Greek letters, and about 130 math, science and currency signs |
-| `un.traineddata.gz` | The Urdu model, trained further for OurSnip on the Nastaliq style |
+| `la.traineddata.gz` | English model, trained further: Spanish letters, Greek letters, and about 130 math, science and currency signs |
+| `bn`, `hi`, `ar` `.traineddata.gz` | Bangla, Hindi and Arabic models, trained further: English letters, more signs (such as ৳), more fonts |
+| `ur`, `un` `.traineddata.gz` | Urdu model, trained further, once for the Naskh and once for the Nastaliq style |
+
+The models start from Tesseract's `tessdata_best` (integer version) and were trained for OurSnip on lines rendered the way a Windows screen shows them: ClearType, small sizes, dark and light, compressed pictures and video.
 
 All of them are under the Apache License 2.0, see [`LICENSE-APACHE.txt`](LICENSE-APACHE.txt).
 

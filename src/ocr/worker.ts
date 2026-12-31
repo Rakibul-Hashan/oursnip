@@ -7,7 +7,7 @@ import { loadPack, type LangId } from "./packs";
 export type Request =
   | { id: number; type: "warm"; langs: LangId[] }
   | { id: number; type: "layout"; rgba: Uint8ClampedArray; width: number; height: number }
-  | { id: number; type: "line"; picture: Gray; order: LangId[] };
+  | { id: number; type: "line"; picture: Gray; order: readonly LangId[]; home: LangId | null };
 export type Layout = { boxes: Box[]; pictures: Gray[]; rows: Row[] };
 export type Reply = { id: number; error?: string; result?: Layout | Line | null };
 
@@ -36,7 +36,7 @@ const handle = async (r: Request): Promise<Reply["result"]> => {
       return { boxes, pictures: lines.map((l) => l.picture), rows: arrange(boxes) };
     }
     case "line":
-      return (await getReader()).readLine(r.picture, r.order);
+      return (await getReader()).readLine(r.picture, r.order, r.home);
   }
 };
 

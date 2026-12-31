@@ -5,7 +5,7 @@ use crate::{
     record::{BarPlace, BarView, RecStatus},
     settings::Settings,
 };
-use std::sync::{atomic::AtomicBool, Mutex};
+use std::sync::{atomic::{AtomicBool, AtomicU64}, Mutex};
 use tauri::{PhysicalPosition, PhysicalSize};
 
 /// The monitor a capture was taken from (physical pixels).
@@ -23,6 +23,8 @@ pub struct AppState {
     pub frame: Mutex<Option<Frame>>,
     /// True from the moment a capture starts until the overlay closes.
     pub overlay_busy: AtomicBool,
+    /// Counts captures, so a late check can tell whether it is still about the same one.
+    pub capture_count: AtomicU64,
     /// Monitor of the latest capture. The overlay is placed here (re-applied
     /// right before showing, in case a DPI change resized it) and GIF /
     /// scrolling capture record regions relative to it.

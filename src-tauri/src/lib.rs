@@ -75,6 +75,9 @@ pub fn run() {
             let version = handle.package_info().version.to_string();
             // (Versions before 0.8 did not note their number.)
             let updated = !first_run && loaded.last_version != version;
+            if updated {
+                loaded.migrate(&loaded.last_version.clone());
+            }
             loaded.last_version = version;
             let errors = hotkeys::apply(handle, &loaded);
             for e in &errors {
@@ -104,7 +107,12 @@ pub fn run() {
             }
             state.just_updated.store(updated, std::sync::atomic::Ordering::Relaxed);
             // (Other hotkey conflicts just get a badge there.)
-            let main_key_failed = errors.iter().any(|e| e.starts_with("Capture area"));
+            // At sign-in another app may hold a key for a moment, so try again first.
+            let at_sign_in = std::env::args().any(|a| a == "--autostart");
+            let main_key_failed = !at_sign_in && errors.iter().any(|e| e.starts_with("Capture area"));
+            if !errors.is_empty() {
+                hotkeys::retry_in_background(handle);
+            }
             if first_run || main_key_failed || (updated && loaded.open_after_update) {
                 commands::show_settings(handle);
             }

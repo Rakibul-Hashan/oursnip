@@ -111,6 +111,28 @@ pub fn apply(app: &AppHandle, settings: &Settings) -> Vec<String> {
     errors
 }
 
+/// Keys that were taken at startup: many apps only hold them briefly, e.g. while
+/// Windows signs in. Tries again for two minutes.
+pub fn retry_in_background(app: &AppHandle) {
+    let app = app.clone();
+    std::thread::spawn(move || {
+        for wait in [3, 7, 20, 30, 60] {
+            std::thread::sleep(std::time::Duration::from_secs(wait));
+            let state = app.state::<AppState>();
+            if state.rec_busy.load(Ordering::SeqCst) {
+                continue;
+            }
+            let settings = state.settings.lock().unwrap().clone();
+            let errors = apply(&app, &settings);
+            let done = errors.is_empty();
+            *state.hotkey_errors.lock().unwrap() = errors;
+            if done {
+                return;
+            }
+        }
+    });
+}
+
 /// Switch the recording-only keys on or off.
 pub fn set_recording(app: &AppHandle, on: bool) {
     let settings = app.state::<AppState>().settings.lock().unwrap().clone();

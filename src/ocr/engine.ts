@@ -40,7 +40,7 @@ export type TessModule = {
 
 const LSTM_ONLY = 1;
 /** Page modes: one line exactly as it is, one word. */
-const LINE = 7;
+const LINE = 13;
 const WORD = 8;
 /** Result level: words. */
 const RIL_WORD = 3;
@@ -48,8 +48,6 @@ const MARGIN = 10;
 
 /** Sure enough to not try another model. A wrong model stays far below this. */
 const SURE = 82;
-/** The models trained for this app are more modest. */
-const SURE_OWN = 70;
 /** Words below this are read again with the other script on the page. */
 const DOUBTFUL = 62;
 /** Same script: being sure is not enough, the other one may be the right one. */
@@ -67,11 +65,79 @@ const OWN: Record<LangId, RegExp> = {
 const URDU_ONLY = /[ٹڈڑںےپچگ۔]/g;
 const ARABIC_ONLY = /[أإةىًٌٍ]/g;
 
+const MIRROR: Record<string, string> = { "(": ")", ")": "(", "[": "]", "]": "[", "{": "}", "}": "{", "«": "»", "»": "«", "<": ">", ">": "<" };
+
+/**
+ * A right-to-left line that starts with a Latin word or a number is sometimes
+ * taken for a left-to-right one. Its words then come in the order of the screen;
+ * turn that around, but keep neighbouring Latin words together.
+ */
+const turned = (words: Word[]): Word[] => {
+  const out: Word[] = [];
+  let latin: Word[] = [];
+  for (const w of [...words].reverse()) {
+    if (/[A-Za-z]/.test(w.text)) {
+      latin.unshift(w);
+      continue;
+    }
+    out.push(...latin, w);
+    latin = [];
+  }
+  return [...out, ...latin];
+};
+
+const middle = (w: Word): number => w.box.x + w.box.w / 2;
+
+/** Order, brackets and numbers of an Arabic or Urdu line. */
+const rtlLine = (words: Word[]): Word[] => {
+  const asSeen = words.length > 1 && middle(words[0]!) < middle(words.at(-1)!);
+  const list = words.map((w) => ({ ...w, text: rtlText(w.text) }));
+  return asSeen ? turned(list) : list;
+};
+
+/** The Arabic and Urdu models give what they see; this gives what to write. */
+const rtlText = (word: string): string => {
+  const w = word
+    .replace(/[\u200e\u200f\u202a-\u202e]/g, "")
+    // Vowel signs come after their letter.
+    .replace(/([\u064b-\u0652\u0670]+)([\u0620-\u064a\u066e-\u06d3])/g, "$2$1");
+  if (!/[A-Za-z]/.test(w)) return w.replace(/[()[\]{}«»<>]/g, (c) => MIRROR[c]!);
+  // "(PDF" at the edge of a Latin word belongs to the text around it.
+  if (/^[([{]/.test(w) && !/[)\]}]/.test(w)) return w.slice(1) + MIRROR[w[0]!]!;
+  if (/[)\]}]$/.test(w) && !/[([{]/.test(w)) return MIRROR[w.at(-1)!]! + w.slice(0, -1);
+  return w;
+};
+
+/** First digit of the scripts that have their own: Bangla, Hindi, Arabic, Urdu. */
+const ZEROS = [0x30, 0x9e6, 0x966, 0x660, 0x6f0];
+const zeroOf = (c: string): number => ZEROS.find((z) => c.charCodeAt(0) >= z && c.charCodeAt(0) < z + 10) ?? -1;
+
+/** Nobody mixes two kinds of digits in one number: "31/४4/2014" is "31/4/2014". */
+const oneScript = (s: string): string =>
+  s.replace(/[\d০-৯०-९٠-٩۰-۹](?:[\d০-৯०-९٠-٩۰-۹.,:/-]*[\d০-৯०-९٠-٩۰-۹])?/g, (n) => {
+    const votes = new Map<number, number>();
+    for (const c of n) if (zeroOf(c) >= 0) votes.set(zeroOf(c), (votes.get(zeroOf(c)) ?? 0) + 1);
+    if (votes.size < 2) return n;
+    const to = [...votes].sort((a, b) => b[1] - a[1])[0]![0];
+    let out = "";
+    let last = { zero: -1, value: -1 };
+    for (const c of n) {
+      const zero = zeroOf(c);
+      const value = zero < 0 ? -1 : c.charCodeAt(0) - zero;
+      // The same digit read twice, once in each script.
+      const twice = value >= 0 && value === last.value && zero !== last.zero;
+      if (!twice) out += value < 0 ? c : String.fromCharCode(to + value);
+      last = twice ? { zero: -1, value: -1 } : { zero, value };
+    }
+    return out;
+  });
+
 const tidy = (s: string): string =>
   s
     // "অড্ার" cannot be written; the hook above the letter (reph) was meant: "অর্ডার".
     .replace(/([\u0995-\u09b9\u09dc-\u09df])\u09cd(?=[\u09be-\u09cc])/g, "\u09b0\u09cd$1")
     .replace(/([\u0915-\u0939])\u094d(?=[\u093e-\u094c])/g, "\u0930\u094d$1")
+    .replace(/\u09f7/g, "\u0964") // the usual full stop "।"
     .replace(/\s+/g, " ")
     .trim();
 
@@ -151,36 +217,44 @@ export class Reader {
     if (!it || !this.tess.getPointer(it)) return null;
     const words: Word[] = [];
     do {
-      const text = tidy(it.GetUTF8Text(RIL_WORD) ?? "");
+      const text = oneScript(tidy(it.GetUTF8Text(RIL_WORD) ?? ""));
       if (text) words.push({ text, conf: it.Confidence(RIL_WORD), box: this.boxOf(it, RIL_WORD) });
     } while (it.Next(RIL_WORD));
     this.tess.destroy(it);
-    return words.length ? finish(lang, words) : null;
+    if (!words.length) return null;
+    return finish(lang, script(lang) === "ar" ? rtlLine(words) : words);
   }
 
-  /** `order`: the languages to try, the most likely first. */
-  async readLine(line: Gray, order: readonly LangId[]): Promise<Line | null> {
+  /**
+   * `order`: the languages to try, the most likely first. `home`: the language
+   * of the rest of the page; when the letters are unclear, it is the better guess.
+   */
+  async readLine(line: Gray, order: readonly LangId[], home: LangId | null): Promise<Line | null> {
     this.setLine(line);
     let best: Line | null = null;
+    /** Better than nothing. */
+    let spare: Line | null = null;
     const tried = new Set<LangId>();
     const attempt = async (lang: LangId): Promise<void> => {
       if (tried.has(lang) || !order.includes(lang) || !(await this.ensure(lang))) return;
       tried.add(lang);
       const line = this.read(lang);
-      if (!line || (lang !== "la" && count(line.text, OWN[lang]) < line.text.replace(/\s/g, "").length * 0.3)) return;
-      if (!best || beats(line, best)) best = line;
+      if (!line) return;
+      if (!believable(line)) {
+        if (!spare || line.conf > spare.conf) spare = line;
+      } else if (!best || beats(line, best, home)) best = line;
     };
     const current = (): Line | null => best;
     for (const lang of order) {
       await attempt(lang);
       const found = current();
-      if (!found || found.conf < (found.lang === "la" || found.lang === "un" ? SURE_OWN : SURE)) continue;
+      if (!found || found.conf < SURE) continue;
       for (const rival of RIVALS[found.lang] ?? []) await attempt(rival);
       break;
     }
-    const found = current();
+    const found = current() ?? (spare as Line | null);
     if (!found) return null;
-    const { words, ...rest } = finish(found.lang, plainC((await this.mend(found, order)).words));
+    const { words, ...rest } = finish(found.lang, plainSets((await this.mend(found, order)).words));
     const back = (v: number): number => (v - MARGIN) / this.scale;
     return {
       ...rest,
@@ -213,20 +287,48 @@ export class Reader {
   }
 }
 
+/** Urdu and Arabic look alike and count as one. */
+export const script = (l: LangId): string => (l === "ur" || l === "un" ? "ar" : l);
+
 const count = (s: string, re: RegExp): number => s.match(re)?.length ?? 0;
 
-const beats = (a: Line, b: Line): boolean => {
+/**
+ * A wrong model turns letters into digits and signs with a few of its own
+ * letters in between.
+ */
+const believable = (l: Line): boolean => {
+  if (l.lang === "la") return true;
+  const all = l.text.replace(/\s/g, "").length;
+  const own = count(l.text, OWN[l.lang]);
+  const letters = count(l.text, /[\p{L}\p{M}]/gu);
+  if (!letters) return own >= all * 0.4 && l.conf >= 75; // "১২৫০"
+  // Dates and prices: few letters are fine if the model is sure.
+  return own >= letters * 0.35 && (letters >= all * 0.5 || l.conf >= 68);
+};
+
+/** Another language than the rest of the page needs better evidence. */
+const FOREIGN = 14;
+
+const beats = (a: Line, b: Line, home: LangId | null): boolean => {
   if ((a.lang === "ar") !== (b.lang === "ar") && RIVALS[a.lang] && RIVALS[b.lang] && a.conf > 60 && b.conf > 60) {
     const [ur, ar] = a.lang === "ar" ? [b, a] : [a, b];
     const lead = count(ur.text, URDU_ONLY) - count(ar.text, ARABIC_ONLY);
     if (lead !== 0) return (lead > 0 ? ur : ar) === a;
   }
-  return a.conf > b.conf;
+  const score = (l: Line): number => l.conf - (home && script(l.lang) !== script(home) ? FOREIGN : 0);
+  return score(a) > score(b);
 };
 
-/** ℂ (complex numbers) looks like C; it only makes sense after a set sign. */
-const plainC = (words: Word[]): Word[] =>
-  words.map((w, i) => (w.text.includes("ℂ") && !/[∈∉⊂⊃⊆⊇]$/.test(words[i - 1]?.text ?? "") ? { ...w, text: w.text.replaceAll("ℂ", "C") } : w));
+/** ℂ, ℚ … (number sets) look like C, Q; they only make sense after a set sign. */
+const SETS: Record<string, string> = { "ℂ": "C", "ℚ": "Q", "ℝ": "R", "ℕ": "N", "ℤ": "Z" };
+const plainSets = (words: Word[]): Word[] => {
+  // A zero with a stroke, as in code, looks like θ. Without other Greek letters it is a zero.
+  const text = words.map((w) => w.text).join(" ");
+  const zero = !/[α-ηι-ωΓ-Ω∠°π]|sin|cos|tan|dθ/.test(text);
+  return words.map((w, i) =>
+    /[∈∉⊂⊃⊆⊇]$/.test(words[i - 1]?.text ?? "") ? w : { ...w, text: w.text.replace(/[ℂℚℝℕℤ]/g, (c) => SETS[c]!).replace(/θ/g, zero ? "0" : "θ") },
+  );
+};
 
 const finish = (lang: LangId, words: Word[]): Line => {
   // Long words say more than single characters.

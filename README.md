@@ -185,7 +185,7 @@ Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd> anywhere and drag over the tex
 
 **Small and private.** The first time, OurSnip downloads the reader and the languages once (9 MB in total, less if you turn languages off in Settings). After that it works offline. Pictures never leave your computer.
 
-**Good to know:** printed text on a screen is read best. Handwriting is not supported, and neither are formulas with stacked fractions or matrices: signs are read line by line. Urdu in the Nastaliq style is harder than in the Naskh style.
+**Good to know:** printed text on a screen is read best. Very blurry video text may have mistakes. Handwriting is not supported, and neither are formulas with stacked fractions or matrices: signs are read line by line. Urdu in the Nastaliq style is harder than in the Naskh style.
 
 ## Settings
 
@@ -217,7 +217,7 @@ Options marked *Advanced* appear after you switch to **Advanced** at the bottom 
 | Updates | Check now, install updates, automatic checks on or off, version history, what is planned |
 | Recording | Countdown, toolbar / small circle / hidden, ask before discarding. *Advanced:* options bar, big countdown, dashed line, pulse, Move pill |
 | Theme | Light or dark. The switch is at the bottom of the Settings sidebar and in the quick-access panel |
-| About and support | Start with Windows, links to the author |
+| About and support | Start with Windows (on by default, so the hotkeys always work), links to the author |
 
 Settings are stored in `%APPDATA%\app.oursnip.desktop\settings.json`, together with a backup copy. They are kept across updates.
 

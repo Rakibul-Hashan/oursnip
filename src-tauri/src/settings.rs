@@ -50,6 +50,7 @@ pub struct Settings {
     pub copy_after_save: bool,
     /// Optional free ImgBB key to enable Upload / Search similar.
     pub imgbb_api_key: String,
+    /// On by default: the hotkeys only work while the app is running.
     pub autostart: bool,
     /// Look for new versions on GitHub Releases in the background.
     pub auto_update: bool,
@@ -161,7 +162,7 @@ impl Default for Settings {
             ask_save_location: true,
             copy_after_save: false,
             imgbb_api_key: String::new(),
-            autostart: false,
+            autostart: true,
             auto_update: true,
             default_color: "#ff1e1e".into(),
             default_line_width: 3,
@@ -282,7 +283,23 @@ impl Settings {
     }
 }
 
+/// "0.9.0" is older than (0, 10, 1). An unknown version counts as old.
+fn older_than(version: &str, limit: (u32, u32, u32)) -> bool {
+    let mut parts = version.split('.').map(|p| p.parse::<u32>().unwrap_or(0));
+    let mut next = || parts.next().unwrap_or(0);
+    (next(), next(), next()) < limit
+}
+
 impl Settings {
+    /// Changes for people who used an earlier version. Runs once per update.
+    pub fn migrate(&mut self, from_version: &str) {
+        // Autostart used to be off by default, so after a restart of the
+        // computer no hotkey worked until the app was opened by hand.
+        if older_than(from_version, (0, 10, 1)) {
+            self.autostart = true;
+        }
+    }
+
     /// Take over what has its own switch, so a form opened earlier cannot undo it.
     pub fn keep_switches(&mut self, current: &Settings) {
         self.theme.clone_from(&current.theme);
@@ -393,6 +410,18 @@ mod tests {
         let s: Settings = serde_json::from_str(r#"{"recBar":"mini","theme":"neon"}"#).unwrap();
         let s = s.sanitized();
         assert_eq!((s.rec_bar.as_str(), s.theme.as_str()), ("dot", "dark"));
+    }
+
+    #[test]
+    fn autostart_is_switched_on_once() {
+        let mut s = Settings { autostart: false, ..Settings::default() };
+        s.migrate("0.10.0");
+        assert!(s.autostart);
+        s.autostart = false;
+        s.migrate("0.10.1");
+        assert!(!s.autostart);
+        s.migrate("");
+        assert!(s.autostart);
     }
 
     #[test]

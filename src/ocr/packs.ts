@@ -116,12 +116,15 @@ export const ensurePacks = async (langs: readonly LangId[], onProgress?: (done: 
     const total = missing.reduce((n, id) => n + PACKS[id].size, 0);
     let done = 0;
     onProgress?.(0, total);
-    await Promise.all(
+    // Wait for all of them, so no progress is reported after a failure.
+    const results = await Promise.allSettled(
       missing.map(async (id) => {
         const data = await fetchPack(PACKS[id], (n) => onProgress?.((done += n), total));
         await withStore("readwrite", (s) => s.put({ sha256: PACKS[id].sha256, data } satisfies Stored, id));
       }),
     );
+    const failed = results.find((r) => r.status === "rejected");
+    if (failed) throw failed.reason;
   })();
   running = work;
   try {

@@ -5,6 +5,7 @@
 import type { Line, Word } from "./engine";
 import { compose, type Box } from "./layout";
 import type { LangId } from "./packs";
+import { readPage, type ReadLine } from "./page";
 import type { Layout, Reply, Request } from "./worker";
 
 /** A line in picture coordinates. */
@@ -94,21 +95,10 @@ export const readText = async (picture: ImageData, langs: readonly LangId[]): Pr
     const { boxes, pictures, rows } = await thread(0).ask<Layout>({ type: "layout", rgba, width, height }, [rgba.buffer]);
     if (mine !== turn) return null;
 
-    let order = savedOrder(langs);
-    const results: (Line | null)[] = [];
     const all = rows.flatMap((r) => r.cells);
-    const take = async (t: Thread, todo: number[]): Promise<void> => {
-      for (let i = todo.shift(); i !== undefined && mine === turn; i = todo.shift()) {
-        const line = await t.ask<Line | null>({ type: "line", picture: pictures[i]!, order });
-        results[i] = line;
-        if (line && line.conf > 70) order = [line.lang, ...order.filter((l) => l !== line.lang)];
-      }
-    };
-    // The first line tells the language; then all threads join in.
-    await take(thread(0), all.slice(0, 1));
-    const rest = all.slice(1);
-    const count = Math.min(THREADS, Math.ceil(rest.length / 3));
-    await Promise.all(Array.from({ length: count }, (_, i) => take(thread(i), rest)));
+    const count = Math.min(THREADS, Math.max(1, Math.ceil(all.length / 3)));
+    const readers = Array.from({ length: count }, (_, i): ReadLine => (picture, order, home) => thread(i).ask<Line | null>({ type: "line", picture, order, home }));
+    const { lines: results, order } = await readPage(pictures, all, readers, savedOrder(langs), () => mine !== turn);
     if (mine !== turn) return null;
 
     localStorage.setItem(ORDER_KEY, order.join(","));
@@ -131,5 +121,8 @@ export const cancelReading = (): void => {
   restIn(IDLE_MS);
 };
 
-/** Icons and lines are read as odd signs with little confidence. */
-const isText = (l: Line): boolean => l.conf >= (/[\p{L}\p{N}]/u.test(l.text) ? 28 : 60);
+/** Icons and bits of a photo are read as a few odd signs with little confidence. */
+const isText = (l: Line): boolean => {
+  const letters = l.text.match(/[\p{L}\p{N}]/gu)?.length ?? 0;
+  return l.conf >= (letters > 4 ? 28 : letters ? 45 : 60);
+};

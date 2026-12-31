@@ -5,7 +5,7 @@ use crate::{
     state::{AppState, MonitorGeom},
     OVERLAY,
 };
-use std::sync::atomic::Ordering;
+use std::{sync::atomic::Ordering, time::Duration};
 use tauri::{AppHandle, Emitter, Manager};
 
 pub struct Frame {
@@ -115,6 +115,38 @@ pub fn start_with_intent(app: &AppHandle, intent: Option<String>) {
     // The frontend pulls the pixels, paints, then calls `overlay_ready`
     // which shows the window. This avoids flashing a stale frame.
     let _ = window.emit("capture:new", (w, h));
+    watch_overlay(app);
+}
+
+/// The overlay page waits hidden, sometimes for days. If it does not answer
+/// (Windows put it to sleep, or it crashed), every later hotkey press would find
+/// a capture "in progress" and do nothing. So: load the page again, which picks
+/// up the waiting picture; if that does not help either, give up on this capture.
+fn watch_overlay(app: &AppHandle) {
+    let state = app.state::<AppState>();
+    let mine = state.capture_count.fetch_add(1, Ordering::SeqCst) + 1;
+    let app = app.clone();
+    std::thread::spawn(move || {
+        let state = app.state::<AppState>();
+        let stuck = || {
+            state.overlay_busy.load(Ordering::SeqCst)
+                && state.capture_count.load(Ordering::SeqCst) == mine
+                && !app.get_webview_window(OVERLAY).is_some_and(|w| w.is_visible().unwrap_or(false))
+        };
+        std::thread::sleep(Duration::from_millis(2500));
+        if !stuck() {
+            return;
+        }
+        log::warn!("the capture window did not answer; loading it again");
+        if let Some(w) = app.get_webview_window(OVERLAY) {
+            let _ = w.reload();
+        }
+        std::thread::sleep(Duration::from_secs(6));
+        if stuck() {
+            log::error!("the capture window still does not answer");
+            release(&app);
+        }
+    });
 }
 
 /// Hotkey entry point: capture the screen under the cursor and save it silently.

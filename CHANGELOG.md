@@ -2,6 +2,15 @@
 
 All notable changes to OurSnip. The app shows the same list under **Updates**.
 
+## 0.10.1 (2026-12-31)
+
+- Hotkeys work right after you turn the computer on: OurSnip now starts with Windows and waits in the tray. You can switch this off under About.
+- If the capture screen gets stuck, it now recovers by itself, so the hotkeys keep working.
+- Copying text is much more accurate on real Windows screens: small letters, video, compressed pictures, many Bangla fonts.
+- Bangla, Hindi, Urdu and Arabic lines may now contain English words and numbers.
+- Blurry text is no longer read in the wrong language. The new language files (9 MB) are downloaded once.
+- Fixed: without internet, the first text download stayed on “Getting ready” and never showed the error.
+
 ## 0.10.0 (2026-12-31)
 
 - Copy text from anything on the screen: pictures, videos, PDFs, pages that block copying. Press Ctrl+Alt+T and drag.

@@ -6,6 +6,18 @@ export type Release = { version: string; date: string; changes: string[] };
 /** Newest first; the first one is the running version. */
 export const RELEASES: Release[] = [
   {
+    version: "0.10.1",
+    date: "31 Dec 2026",
+    changes: [
+      "Hotkeys work right after you turn the computer on: OurSnip now starts with Windows and waits in the tray. You can switch this off under About.",
+      "If the capture screen gets stuck, it now recovers by itself, so the hotkeys keep working.",
+      "Copying text is much more accurate on real Windows screens: small letters, video, compressed pictures, many Bangla fonts.",
+      "Bangla, Hindi, Urdu and Arabic lines may now contain English words and numbers.",
+      "Blurry text is no longer read in the wrong language. The new language files (9 MB) are downloaded once.",
+      "Fixed: without internet, the first text download stayed on “Getting ready” and never showed the error.",
+    ],
+  },
+  {
     version: "0.10.0",
     date: "31 Dec 2026",
     changes: [
