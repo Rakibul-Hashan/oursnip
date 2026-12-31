@@ -83,6 +83,9 @@ export class Actions {
           if (this.getSettings().recSetup) this.editor.enterSetup(action, this.getSettings());
           else await this.record(action === "gif" ? "start_gif" : "start_video");
           break;
+        case "text":
+          this.editor.enterText(this.getSettings());
+          break;
         case "start":
           await this.startFromSetup();
           break;

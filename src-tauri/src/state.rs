@@ -43,7 +43,7 @@ pub struct AppState {
     pub bar_view: Mutex<BarView>,
     /// Area position when the user started dragging it.
     pub drag_origin: Mutex<Option<(u32, u32)>>,
-    /// Action to run right after the next area selection ("gif", "video", "scroll").
+    /// Action to run right after the next area selection ("gif", "video", "scroll", "text").
     pub intent: Mutex<Option<String>>,
     /// Human-readable hotkey registration problems (shown in Settings).
     pub hotkey_errors: Mutex<Vec<String>>,

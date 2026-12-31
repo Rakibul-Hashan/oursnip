@@ -13,6 +13,7 @@ export const HOTKEY_GROUPS: { title: string; note?: string; keys: Hotkey[] }[] =
     keys: [
       { field: "hotkeyCapture", label: "Capture area", icon: "area", tone: "cyan" },
       { field: "hotkeyInstantSave", label: "Save full screen", icon: "screen", tone: "blue" },
+      { field: "hotkeyText", label: "Text from screen", icon: "scanText", tone: "green" },
       { field: "hotkeyScroll", label: "Scrolling capture", icon: "scroll", tone: "violet" },
     ],
   },

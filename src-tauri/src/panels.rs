@@ -130,7 +130,7 @@ pub fn hide_launcher(app: &AppHandle) {
 pub async fn launcher_run(app: AppHandle, window: WebviewWindow, action: String, delay: u8) -> Result<(), String> {
     hide_launcher(&app);
     match action.as_str() {
-        "capture" | "instant" | "scroll" | "gif" | "videoArea" => {
+        "capture" | "instant" | "scroll" | "text" | "gif" | "videoArea" => {
             // Started from Settings: get that window out of the picture.
             if window.label() == SETTINGS {
                 let _ = window.hide();
@@ -147,7 +147,7 @@ pub async fn launcher_run(app: AppHandle, window: WebviewWindow, action: String,
                         capture::start_with_intent(&app, Some("full".into()));
                     }
                     "instant" => capture::instant_save(&app),
-                    "scroll" | "gif" => capture::start_with_intent(&app, Some(action)),
+                    "scroll" | "text" | "gif" => capture::start_with_intent(&app, Some(action)),
                     "videoArea" => capture::start_with_intent(&app, Some("video".into())),
                     _ => capture::start_area_capture(&app),
                 }

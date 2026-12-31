@@ -6,6 +6,17 @@ export type Release = { version: string; date: string; changes: string[] };
 /** Newest first; the first one is the running version. */
 export const RELEASES: Release[] = [
   {
+    version: "0.10.0",
+    date: "31 Dec 2026",
+    changes: [
+      "Copy text from anything on the screen: pictures, videos, PDFs, pages that block copying. Press Ctrl+Alt+T and drag.",
+      "Reads English, Bangla, Hindi, Urdu, Spanish and Arabic, also mixed on one page. It finds the language by itself.",
+      "Reads math and science signs, such as ∑ ∫ √ ≤ ≠ α β π x² H₂O Ω °C.",
+      "Select words right on the picture, join lines, search or translate the text.",
+      "Works offline and on your computer. The languages are downloaded once (9 MB), so the installer stays small.",
+    ],
+  },
+  {
     version: "0.9.0",
     date: "28 Dec 2026",
     changes: [

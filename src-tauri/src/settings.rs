@@ -5,6 +5,7 @@ use std::{fs, path::PathBuf};
 use tauri::{AppHandle, Manager};
 
 const FILE_NAME: &str = "settings.json";
+const OCR_LANGS: [&str; 5] = ["la", "bn", "hi", "ur", "ar"];
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -16,6 +17,8 @@ pub struct Settings {
     // ---- More hotkeys (empty = off) ----
     /// Scrolling capture.
     pub hotkey_scroll: String,
+    /// Text from screen.
+    pub hotkey_text: String,
     /// Video of an area.
     pub hotkey_video: String,
     /// Video of a screen or window.
@@ -119,6 +122,12 @@ pub struct Settings {
     /// Percent, 125-300.
     pub fx_zoom_level: u16,
 
+    // ---- Text from screen ----
+    /// Languages to look for: "la" (English, Spanish, signs), "bn", "hi", "ur", "ar".
+    pub ocr_langs: Vec<String>,
+    /// Copy the text as soon as it was read.
+    pub ocr_auto_copy: bool,
+
     /// Open the app window after an update to show what changed.
     pub open_after_update: bool,
     // The rest has its own switches: `save_settings` leaves it alone.
@@ -136,6 +145,7 @@ impl Default for Settings {
             hotkey_capture: "PrintScreen".into(),
             hotkey_instant_save: "Shift+PrintScreen".into(),
             hotkey_scroll: "Ctrl+Alt+S".into(),
+            hotkey_text: "Ctrl+Alt+T".into(),
             hotkey_video: "Ctrl+Alt+V".into(),
             hotkey_video_window: "Ctrl+Alt+W".into(),
             hotkey_gif: "Ctrl+Alt+G".into(),
@@ -187,6 +197,8 @@ impl Default for Settings {
             fx_keys: "off".into(),
             fx_zoom: "off".into(),
             fx_zoom_level: 175,
+            ocr_langs: OCR_LANGS.map(String::from).to_vec(),
+            ocr_auto_copy: true,
             open_after_update: true,
             advanced: false,
             last_version: String::new(),
@@ -230,6 +242,10 @@ impl Settings {
         }
         if !["off", "clicks", "always"].contains(&self.fx_zoom.as_str()) {
             self.fx_zoom = "off".into();
+        }
+        self.ocr_langs.retain(|l| OCR_LANGS.contains(&l.as_str()));
+        if self.ocr_langs.is_empty() {
+            self.ocr_langs.push(OCR_LANGS[0].into());
         }
         self.fx_zoom_level = self.fx_zoom_level.clamp(125, 300);
         if self.theme != "light" {
@@ -377,6 +393,15 @@ mod tests {
         let s: Settings = serde_json::from_str(r#"{"recBar":"mini","theme":"neon"}"#).unwrap();
         let s = s.sanitized();
         assert_eq!((s.rec_bar.as_str(), s.theme.as_str()), ("dot", "dark"));
+    }
+
+    #[test]
+    fn text_languages_are_checked() {
+        let s: Settings = serde_json::from_str(r#"{"ocrLangs":["bn","xx"]}"#).unwrap();
+        assert_eq!(s.sanitized().ocr_langs, ["bn"]);
+        let s: Settings = serde_json::from_str(r#"{"ocrLangs":[]}"#).unwrap();
+        assert_eq!(s.sanitized().ocr_langs, ["la"]);
+        assert_eq!(serde_json::from_str::<Settings>("{}").unwrap().ocr_langs.len(), 5);
     }
 
     #[test]

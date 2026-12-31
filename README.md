@@ -4,7 +4,7 @@
 
 # OurSnip
 
-**Screenshots, GIFs, video and scrolling capture for Windows, in one small app.**
+**Screenshots, GIFs, video, scrolling capture and text from the screen for Windows, in one small app.**
 Press a key, select an area, and capture it the way you need.
 
 [![Download for Windows](https://img.shields.io/badge/Download-Windows%2010%20%2F%2011-22b5ec?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/Rakibul-Hashan/oursnip/releases/latest)
@@ -28,6 +28,7 @@ Press a key, select an area, and capture it the way you need.
 - [Video tutorial](#video-tutorial)
 - [Keyboard shortcuts](#keyboard-shortcuts)
 - [Scrolling capture and GIF recording](#scrolling-capture-and-gif-recording)
+- [Text from the screen](#text-from-the-screen)
 - [Settings](#settings)
 - [Automatic updates](#automatic-updates)
 - [Troubleshooting](#troubleshooting)
@@ -46,6 +47,7 @@ Press a key, select an area, and capture it the way you need.
 - **One-key actions.** Copy, save (PNG or JPG), print, upload to ImgBB with the link copied, or search for similar images with Google Lens.
 - **Full-screen save.** <kbd>Shift</kbd>+<kbd>PrtSc</kbd> saves the whole screen straight to your folder, with no editor.
 - **Scrolling capture.** OurSnip scrolls any window that responds to the mouse wheel (File Explorer, browsers, editors, chat apps) and stitches one tall image.
+- **Copy text from the screen.** Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd> and drag over a picture, video or PDF. Reads English, Bangla, Hindi, Urdu, Spanish, Arabic, and math and science signs, offline. See [Text from the screen](#text-from-the-screen).
 - **GIF recording.** Record any area to GIF. Pause, resume, stop, or cancel from a small bar.
 - **Video recording (MP4).** Record an area, a whole screen, or one window, with system sound and microphone. Choose the resolution (480p up to 4K), frame rate and quality, including **Original**, which keeps every pixel of the screen; H.264 or HEVC through Windows' built-in encoders, so nothing heavy is bundled. A recorded window keeps recording while other windows cover it.
 - **Set up before you start.** A bar with the area, screen or window, sound, microphone, pointer, quality and timer appears before every recording.
@@ -82,6 +84,7 @@ A full walkthrough of OurSnip in 15 minutes. Click the picture to watch it on Yo
 |---|---|
 | <kbd>PrtSc</kbd> | Capture an area (can be changed in Settings) |
 | <kbd>Shift</kbd>+<kbd>PrtSc</kbd> | Save the full screen to your folder instantly |
+| <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd> | Copy text from the screen |
 | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>S</kbd> | Scrolling capture |
 | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>V</kbd> / <kbd>W</kbd> / <kbd>G</kbd> | Record a video of an area / of a screen or window / a GIF |
 | <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>O</kbd> / <kbd>F</kbd> | Quick-access panel / screenshots folder |
@@ -97,7 +100,7 @@ All of the above can be changed or switched off in Settings → Hotkeys. The key
 | <kbd>Ctrl</kbd>+<kbd>D</kbd> | Upload and copy the link (needs an ImgBB key) |
 | <kbd>Ctrl</kbd>+<kbd>F</kbd> | Search similar images |
 | <kbd>Ctrl</kbd>+<kbd>P</kbd> | Print |
-| <kbd>S</kbd> <kbd>G</kbd> <kbd>V</kbd> | Scrolling capture, GIF, video of the selected area |
+| <kbd>S</kbd> <kbd>O</kbd> <kbd>G</kbd> <kbd>V</kbd> | Scrolling capture, copy text, GIF, video of the selected area |
 | <kbd>C</kbd> | Colours |
 | <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> | Undo / redo |
 | <kbd>Ctrl</kbd>+<kbd>A</kbd> | Select the whole screen |
@@ -110,7 +113,7 @@ All of the above can be changed or switched off in Settings → Hotkeys. The key
 
 ## Scrolling capture and GIF recording
 
-After selecting an area, three extra buttons appear on the left of the dock at the bottom.
+After selecting an area, extra buttons appear on the left of the dock at the bottom.
 
 <p align="center">
   <img src="docs/screenshots/recording.png" alt="A GIF recording in progress: a dashed outline around the recorded area and a recording bar with Pause, Stop and Cancel buttons" width="820">
@@ -166,6 +169,24 @@ Turn these on in Settings → *Mouse and keys*, or with the wand button in the b
 - Videos are encoded at constant quality, on the graphics card when it has an encoder and on the processor otherwise. The toolbar says which (GPU or CPU) when a video is saved.
 - File size depends on the quality preset; Settings and the picker show an estimate per hour. With sound, the audio alone is at least 96 kbit/s (about 43 MB per hour), because that is the lowest rate the Windows AAC encoder accepts.
 
+## Text from the screen
+
+<p align="center">
+  <img src="docs/screenshots/text.png" alt="Text from the screen: a selected area with text in several languages, and a panel with the text that was read plus Copy, Join lines, Search and Translate" width="820">
+</p>
+
+Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd> anywhere and drag over the text. It is copied at once and shown in a panel, where you can correct it.
+
+- **Languages:** English, Bangla, Hindi, Urdu, Spanish and Arabic. You never choose one: every line is read in the language it is written in, and a page can mix them.
+- **Signs:** Greek letters, powers and indexes (x², H₂O), operators and relations (∑ ∫ √ ± ≤ ≠ ≈ ∞), sets and logic (∈ ∪ ∀ ∃), arrows, units (Ω °C μm) and currencies (৳ ₹ €).
+- **On the picture:** hover over a word and select it right where it is, as on a web page.
+- **Join lines** turns broken lines into one paragraph. **Search** and **Translate** open Google with the text.
+- <kbd>Ctrl</kbd>+<kbd>C</kbd> or <kbd>Enter</kbd> copies and closes. Drag another area to read again.
+
+**Small and private.** The first time, OurSnip downloads the reader and the languages once (9 MB in total, less if you turn languages off in Settings). After that it works offline. Pictures never leave your computer.
+
+**Good to know:** printed text on a screen is read best. Handwriting is not supported, and neither are formulas with stacked fractions or matrices: signs are read line by line. Urdu in the Nastaliq style is harder than in the Naskh style.
+
 ## Settings
 
 <p align="center">
@@ -188,6 +209,7 @@ Options marked *Advanced* appear after you switch to **Advanced** at the bottom 
 | Saving | PNG or JPG (with quality), the screenshots folder, "ask every time", copy after saving |
 | Editor | Default colour and line width |
 | Scrolling capture | Show/hide the button, scroll step, wait time, maximum shots |
+| Copy text | Languages (download or remove), copy at once |
 | GIF recording | Show/hide the button, frames per second, maximum length, show the pointer |
 | Video recording | Show/hide the button, resolution, frames per second, quality, codec, system sound, microphone, pointer, videos folder |
 | Mouse and keys | Highlight, pressed keys, zoom, click sound. *Advanced:* how close the zoom goes |
@@ -260,6 +282,7 @@ npm run dev
 `npm run dev` serves the pages in a normal browser, with every Rust call mocked in `src/shared/api.ts`:
 - `http://localhost:1420/` opens the editor on a mock desktop.
 - `/settings.html` opens the Settings page.
+- `/?intent=text&shot=/picture.png` tries text capture on a picture of your own (put it in `public/`).
 - `/recbar.html?demo=gif|paused|scroll|done|error` opens the recording bar.
 
 ### Optional modules
@@ -318,6 +341,8 @@ The commit message becomes the *What's new* text in the app. CI stops with a cle
 index.html, settings.html       Capture editor and Settings window
 recbar.html, recframe.html      Recording bar and recording outline
 src/overlay/                    Editor: selection, tools, toolbars, shapes, actions
+src/ocr/                        Text from the screen: line finder, reader, worker threads, downloads
+ocr/                            The reader and its languages, downloaded by the app when needed
 src/settings/                   App window: home, recent files, settings, hotkey recorder
 src/recbar/                     Recording toolbar (dock)
 src/launcher/, src/alert/       Quick-access panel and alert dialog
@@ -378,7 +403,7 @@ OurSnip is open source and welcomes help: bug reports, ideas, translations and c
 
 OurSnip is free software under the [GNU General Public License v3.0](LICENSE) (or, at your option, any later version). You may use, study, change and share it, and if you share a changed version you must share its source under the same license.
 
-Third-party parts keep their own licenses, for example the [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) (MIT).
+Third-party parts keep their own licenses, for example the [Fluent UI System Icons](https://github.com/microsoft/fluentui-system-icons) (MIT) and the text reader, [Tesseract](https://github.com/tesseract-ocr/tesseract) (Apache 2.0, see [`ocr/README.md`](ocr/README.md)).
 
 ## ☕ Support me, if you like
 

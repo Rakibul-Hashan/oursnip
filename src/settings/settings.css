@@ -154,7 +154,7 @@ body {
 /* -------------------------------------------------------------------- home -- */
 .starters {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(138px, 1fr));
   gap: 12px;
 }
 
@@ -177,7 +177,7 @@ body {
 }
 
 .starter strong {
-  font: 600 23px/1.25 var(--font-display);
+  font: 600 18px/1.25 var(--font-display);
   letter-spacing: -0.015em;
 }
 
@@ -562,4 +562,20 @@ body {
   .foot {
     padding-inline: 18px;
   }
+}
+
+/* Languages for "Copy text". */
+.lang label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+}
+
+.lang input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
 }

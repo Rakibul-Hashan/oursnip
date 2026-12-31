@@ -24,12 +24,12 @@ const TILES: Tile[] = [
   { action: "capture", label: "Capture area", icon: "area", tone: "cyan", key: "hotkeyCapture", capture: true },
   { action: "instant", label: "Full screen", icon: "screen", tone: "blue", key: "hotkeyInstantSave" },
   { action: "scroll", label: "Scrolling", icon: "scroll", tone: "violet", key: "hotkeyScroll", needs: "scrolling", capture: true },
+  { action: "text", label: "Copy text", icon: "scanText", tone: "green", key: "hotkeyText", capture: true },
   { action: "videoArea", label: "Video of area", icon: "video", tone: "red", key: "hotkeyVideo", needs: "video", capture: true },
   { action: "video", label: "Window", icon: "windows", tone: "pink", key: "hotkeyVideoWindow", needs: "video", capture: true },
   { action: "gif", label: "GIF", icon: "gif", tone: "orange", key: "hotkeyGif", needs: "gif", capture: true },
-  { action: "recent", label: "Recent", icon: "history", tone: "green" },
+  { action: "recent", label: "Recent", icon: "history", tone: "cyan" },
   { action: "screenshots", label: "Folder", icon: "folder", tone: "amber", key: "hotkeyFolder" },
-  { action: "home", label: "Open app", icon: "home", tone: "slate" },
 ];
 const DELAYS = [0, 3, 5, 10];
 
@@ -84,6 +84,8 @@ onTheme((theme) => {
   b.title = theme === "dark" ? "Switch to light mode" : "Switch to dark mode";
   b.setAttribute("aria-label", b.title);
 });
+$("home").innerHTML = ICONS.home;
+$("home").addEventListener("click", () => run("home"));
 $("quit").innerHTML = ICONS.power;
 $("quit").addEventListener("click", () => run("quit"));
 $("live-stop").addEventListener("click", () => {

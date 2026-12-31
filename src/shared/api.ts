@@ -10,6 +10,7 @@ export type Settings = {
   hotkeyCapture: string;
   hotkeyInstantSave: string;
   hotkeyScroll: string;
+  hotkeyText: string;
   hotkeyVideo: string;
   hotkeyVideoWindow: string;
   hotkeyGif: string;
@@ -63,6 +64,9 @@ export type Settings = {
   fxZoom: "off" | "clicks" | "always";
   /** Percent. */
   fxZoomLevel: number;
+  /** Languages to look for: "la", "bn", "hi", "ur", "ar". */
+  ocrLangs: string[];
+  ocrAutoCopy: boolean;
   openAfterUpdate: boolean;
   // `save_settings` ignores the rest: they have their own commands.
   advanced: boolean;
@@ -87,7 +91,7 @@ export type UpdateStatus = {
 };
 
 /** `intent` (chosen in the launcher): what to do with the first selection; "full" selects the whole screen. */
-export type OverlayConfig = { settings: Settings; features: Features; intent: "gif" | "video" | "scroll" | "full" | null };
+export type OverlayConfig = { settings: Settings; features: Features; intent: "gif" | "video" | "scroll" | "text" | "full" | null };
 
 export type Region = { x: number; y: number; w: number; h: number };
 
@@ -119,6 +123,7 @@ export const DEFAULT_SETTINGS: Settings = {
   hotkeyCapture: "PrintScreen",
   hotkeyInstantSave: "Shift+PrintScreen",
   hotkeyScroll: "Ctrl+Alt+S",
+  hotkeyText: "Ctrl+Alt+T",
   hotkeyVideo: "Ctrl+Alt+V",
   hotkeyVideoWindow: "Ctrl+Alt+W",
   hotkeyGif: "Ctrl+Alt+G",
@@ -170,6 +175,8 @@ export const DEFAULT_SETTINGS: Settings = {
   fxKeys: "off",
   fxZoom: "off",
   fxZoomLevel: 175,
+  ocrLangs: ["la", "bn", "hi", "ur", "ar"],
+  ocrAutoCopy: true,
   openAfterUpdate: true,
   advanced: false,
   lastVersion: "",
@@ -243,11 +250,32 @@ const mockScreenshot = (): ArrayBuffer => {
   return buf;
 };
 
+/** Browser preview: index.html?shot=/some.png shows that picture as the desktop. */
+const mockPicture = async (url: string): Promise<ArrayBuffer> => {
+  const img = new Image();
+  img.src = url;
+  await img.decode();
+  const c = document.createElement("canvas");
+  c.width = Math.round(window.innerWidth * devicePixelRatio);
+  c.height = Math.round(window.innerHeight * devicePixelRatio);
+  const g = c.getContext("2d")!;
+  g.fillStyle = "#3a4150";
+  g.fillRect(0, 0, c.width, c.height);
+  g.drawImage(img, 0, 0);
+  const { data } = g.getImageData(0, 0, c.width, c.height);
+  const buf = new ArrayBuffer(8 + data.length);
+  new Uint32Array(buf, 0, 2).set([c.width, c.height]);
+  new Uint8Array(buf, 8).set(data);
+  return buf;
+};
+
 const mockInvoke = async (cmd: string, args?: unknown): Promise<unknown> => {
   console.info(`[mock invoke] ${cmd}`, args instanceof Uint8Array ? `${args.byteLength} bytes` : args);
   switch (cmd) {
-    case "get_capture":
-      return mockScreenshot();
+    case "get_capture": {
+      const shot = new URLSearchParams(location.search).get("shot");
+      return shot ? mockPicture(shot) : mockScreenshot();
+    }
     case "overlay_config":
       return { settings: mockState.settings, features: MOCK_FEATURES, intent: mockIntent() } satisfies OverlayConfig;
     case "get_settings":
@@ -258,7 +286,7 @@ const mockInvoke = async (cmd: string, args?: unknown): Promise<unknown> => {
         resolvedVideoDir: "C:\\Users\\you\\Videos\\OurSnip",
         settingsFile: "C:\\Users\\you\\AppData\\Roaming\\app.oursnip.desktop\\settings.json",
         hotkeyErrors: [],
-        version: "0.9.0",
+        version: "0.10.0",
         justUpdated: new URLSearchParams(location.search).has("updated"),
       } satisfies SettingsPayload;
     case "save_settings":
@@ -291,8 +319,8 @@ const mockInvoke = async (cmd: string, args?: unknown): Promise<unknown> => {
     case "check_update":
       return {
         state: "available",
-        current: "0.9.0",
-        version: "0.9.1",
+        current: "0.10.0",
+        version: "0.10.1",
         notes: "Faster scrolling capture\nBug fixes",
         progress: null,
         message: null,

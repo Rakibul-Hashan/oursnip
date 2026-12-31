@@ -16,6 +16,7 @@ import { RELEASES, ROADMAP } from "../shared/news";
 import { mountTitlebar } from "../shared/titlebar";
 import { attachEdgeFade, attachLevel, openUrl, renderSupport, showAlert, syncLevel } from "../shared/ui";
 import { mountFiles } from "./files";
+import { LangForm } from "./langs";
 import { attachRecorder } from "./hotkey";
 import { FPS_CHOICES, formatSize, mbPerHour, QUALITIES, RESOLUTIONS } from "../shared/video";
 import "./settings.css";
@@ -118,6 +119,7 @@ const f = {
   recDashed: $<HTMLInputElement>("recDashed"),
   recPulse: $<HTMLInputElement>("recPulse"),
   recGrip: $<HTMLInputElement>("recGrip"),
+  ocrAutoCopy: $<HTMLInputElement>("ocrAutoCopy"),
   openAfterUpdate: $<HTMLInputElement>("openAfterUpdate"),
   fxZoomLevel: $<HTMLInputElement>("fxZoomLevel"),
 };
@@ -293,6 +295,7 @@ const markDirty = (): void => setStatus("Unsaved changes");
 
 const effects = new EffectsForm(markDirty);
 $("effects").append(effects.element);
+const langForm = new LangForm($("ocr-langs"), markDirty);
 
 const fill = (s: Settings): void => {
   for (const k of HOTKEY_FIELDS) hotkeyInputs[k].value = s[k];
@@ -336,6 +339,8 @@ const fill = (s: Settings): void => {
   f.recDashed.checked = s.recDashed;
   f.recPulse.checked = s.recPulse;
   f.recGrip.checked = s.recGrip;
+  f.ocrAutoCopy.checked = s.ocrAutoCopy;
+  langForm.fill(s);
   f.openAfterUpdate.checked = s.openAfterUpdate;
   f.fxZoomLevel.value = String(s.fxZoomLevel);
   effects.fill(s);
@@ -384,6 +389,8 @@ const read = (): Settings => ({
   recDashed: f.recDashed.checked,
   recPulse: f.recPulse.checked,
   recGrip: f.recGrip.checked,
+  ocrLangs: langForm.read(),
+  ocrAutoCopy: f.ocrAutoCopy.checked,
   openAfterUpdate: f.openAfterUpdate.checked,
   ...effects.read(),
   fxZoomLevel: num(f.fxZoomLevel, 125, 300, DEFAULT_SETTINGS.fxZoomLevel),
@@ -424,6 +431,7 @@ const syncQuality = (): void => {
 const STARTERS: Array<{ action: string; title: string; text: string; icon: IconName; tone: Tone; key: HotkeyField }> = [
   { action: "capture", title: "Screenshot", text: "Mark it up, copy, save", icon: "area", tone: "cyan", key: "hotkeyCapture" },
   { action: "videoArea", title: "Video", text: "Area, window or screen", icon: "video", tone: "red", key: "hotkeyVideo" },
+  { action: "text", title: "Copy text", text: "Read text from any picture", icon: "scanText", tone: "green", key: "hotkeyText" },
   { action: "gif", title: "GIF", text: "Short loops to share", icon: "gif", tone: "orange", key: "hotkeyGif" },
   { action: "scroll", title: "Scrolling", text: "A long page in one image", icon: "scroll", tone: "violet", key: "hotkeyScroll" },
 ];

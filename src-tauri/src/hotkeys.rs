@@ -33,6 +33,7 @@ const ACTIONS: &[Action] = &[
     action("Capture area", |s| &s.hotkey_capture, capture::start_area_capture),
     action("Save full screen", |s| &s.hotkey_instant_save, capture::instant_save),
     action("Scrolling capture", |s| &s.hotkey_scroll, |a| capture::start_with_intent(a, Some("scroll".into()))),
+    action("Text from screen", |s| &s.hotkey_text, |a| capture::start_with_intent(a, Some("text".into()))),
     action("Record video of an area", |s| &s.hotkey_video, |a| {
         capture::start_with_intent(a, Some("video".into()))
     }),

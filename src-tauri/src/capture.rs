@@ -73,7 +73,7 @@ pub fn start_area_capture(app: &AppHandle) {
     start_with_intent(app, None);
 }
 
-/// Same, but with an `intent`: "gif", "video" and "scroll" run as soon as an
+/// Same, but with an `intent`: "gif", "video", "scroll" and "text" run as soon as an
 /// area is selected, "full" opens the editor with the whole screen selected.
 pub fn start_with_intent(app: &AppHandle, intent: Option<String>) {
     let state = app.state::<AppState>();

@@ -17,11 +17,12 @@ import {
   type Rect,
 } from "./geometry";
 import { ICONS, type IconName, type Tone } from "../shared/icons";
+import { TextPanel } from "./text-panel";
 import { SetupBar, type SetupKind, type SetupSource } from "./setup";
 import { drawShape, FONT_STACK, TEXT_LINE_HEIGHT, type Shape } from "./shapes";
 
 export type Tool = "select" | "pen" | "line" | "arrow" | "rect" | "ellipse" | "marker" | "text" | "pixelate";
-export type Action = "scroll" | "gif" | "video" | "start" | "window" | "upload" | "search" | "print" | "copy" | "save" | "close";
+export type Action = "scroll" | "gif" | "video" | "start" | "window" | "upload" | "search" | "print" | "text" | "copy" | "save" | "close";
 
 type Mode =
   | { type: "idle" }
@@ -46,10 +47,11 @@ const TOOLS: ReadonlyArray<{ tool: Exclude<Tool, "select">; icon: IconName; titl
 /** `key` works in the editor without Ctrl; the others are in the title. */
 const ACTIONS: ReadonlyArray<{ action: Action; icon: IconName; title: string; tone: Tone; key?: string }> = [
   { action: "scroll", icon: "scroll", tone: "violet", key: "S", title: "Scrolling capture: one tall image (S)" },
+  { action: "text", icon: "scanText", tone: "green", key: "O", title: "Copy the text in this area (O)" },
   { action: "gif", icon: "gif", tone: "orange", key: "G", title: "Record this area as a GIF (G)" },
   { action: "video", icon: "video", tone: "red", key: "V", title: "Record this area as a video (V)" },
   { action: "upload", icon: "upload", tone: "blue", title: "Upload and copy the link (Ctrl+D)" },
-  { action: "search", icon: "search", tone: "green", title: "Search similar images (Ctrl+F)" },
+  { action: "search", icon: "search", tone: "blue", title: "Search similar images (Ctrl+F)" },
   { action: "print", icon: "print", tone: "slate", title: "Print (Ctrl+P)" },
   { action: "copy", icon: "copy", tone: "cyan", title: "Copy (Ctrl+C)" },
   { action: "save", icon: "save", tone: "amber", title: "Save (Ctrl+S)" },
@@ -66,6 +68,7 @@ const INTENT_HINT = {
   gif: "Drag over the area to record as a GIF. Esc cancels.",
   video: "Drag over the area to record as a video. Ctrl+A records the full screen, Esc cancels.",
   scroll: "Drag over the part that scrolls. Esc cancels.",
+  text: "Drag over the text you want to copy. Ctrl+A reads the full screen, Esc cancels.",
   full: "",
 } as const;
 
@@ -126,6 +129,9 @@ export class Editor {
     onStart: () => this.onAction("start"),
     onCancel: () => this.onAction("close"),
   });
+  /** Text from screen: only the area and the found text are shown. */
+  private textMode: Settings | null = null;
+  private readonly textPanel = new TextPanel(() => this.onAction("close"));
   private toastTimer = 0;
   private shrinkTimer = 0;
   /** Start time of the dim fade-in (screen darkens over ~120 ms when opening). */
@@ -141,7 +147,7 @@ export class Editor {
     const ctx = this.canvas.getContext("2d", { alpha: true });
     if (!ctx) throw new Error("Canvas 2D not available");
     this.ctx = ctx;
-    this.root.append(this.canvas, this.sizeLabel, this.vbar, this.hbar, this.colorPop, this.hint, this.setupBar.element, this.toastEl);
+    this.root.append(this.canvas, this.sizeLabel, this.vbar, this.hbar, this.colorPop, this.textPanel.layer, this.hint, this.setupBar.element, this.textPanel.element, this.toastEl);
     this.buildToolbars();
     this.bindEvents();
   }
@@ -183,6 +189,8 @@ export class Editor {
     this.closeColorPop();
     this.hideToast();
     this.leaveSetup();
+    this.leaveText();
+    if (intent === "text") this.textPanel.prepare(settings);
     this.intent = intent;
     this.hint.textContent = intent ? INTENT_HINT[intent] : HINT;
     this.hint.classList.add("hint--show");
@@ -202,6 +210,7 @@ export class Editor {
   reset(): void {
     this.active = false;
     this.leaveSetup();
+    this.leaveText();
     this.cancelText();
     this.closeColorPop();
     this.hideToast();
@@ -263,6 +272,31 @@ export class Editor {
     this.setup = null;
     this.lastArea = null;
     this.setupBar.close();
+  }
+
+  // ----------------------------------------------------- text from screen --
+
+  /** Read the selection. Moving it or selecting elsewhere reads again. */
+  enterText(settings: Settings): void {
+    this.commitText();
+    this.tool = "select";
+    this.textMode = settings;
+    this.syncUi();
+    this.requestRender();
+    this.readSelection();
+  }
+
+  private readSelection(): void {
+    const r = this.selection && roundRect(this.selection);
+    if (!r || !this.textMode) return;
+    this.textPanel.move(r, this.cssPerPx());
+    const picture = this.source.getContext("2d")!.getImageData(r.x, r.y, r.w, r.h);
+    void this.textPanel.read(picture, this.textMode);
+  }
+
+  private leaveText(): void {
+    this.textMode = null;
+    this.textPanel.hide();
   }
 
   get setupKind(): SetupKind | null {
@@ -421,7 +455,7 @@ export class Editor {
   }
 
   setTool(tool: Tool): void {
-    if (!this.selection || this.setup) return;
+    if (!this.selection || this.setup || this.textMode) return;
     this.commitText();
     this.tool = this.tool === tool ? "select" : tool;
     this.syncUi();
@@ -439,8 +473,9 @@ export class Editor {
     this.redoBtn.disabled = this.redoStack.length === 0;
 
     const showBars = this.active && this.selection !== null && this.mode.type !== "creating";
-    this.vbar.classList.toggle("toolbar--show", showBars && !this.setup);
-    this.hbar.classList.toggle("toolbar--show", showBars && !this.setup);
+    const editing = showBars && !this.setup && !this.textMode;
+    this.vbar.classList.toggle("toolbar--show", editing);
+    this.hbar.classList.toggle("toolbar--show", editing);
     this.setupBar.element.classList.toggle("setup--show", showBars && this.setup !== null);
     this.sizeLabel.classList.toggle("size-label--show", this.active && this.selection !== null);
     if (!showBars) this.closeColorPop();
@@ -461,6 +496,7 @@ export class Editor {
     const labelTop = r.top - lh - 4 >= 0 ? r.top - lh - 4 : r.top + 4;
     this.sizeLabel.style.transform = `translate(${Math.max(0, r.left)}px, ${labelTop}px)`;
 
+    if (this.textMode) this.textPanel.move(sel, k);
     if (!this.vbar.classList.contains("toolbar--show")) return;
 
     const vW = this.vbar.offsetWidth;
@@ -535,6 +571,8 @@ export class Editor {
     const sel = this.selection;
     this.canvas.setPointerCapture(e.pointerId);
 
+    // The old text no longer fits the new area.
+    if (this.textMode) this.textPanel.hide();
     const handle = this.hitHandle(p);
     if (sel && handle) {
       this.mode = { type: "resizing", handle, start: p, orig: { ...sel } };
@@ -641,6 +679,7 @@ export class Editor {
     this.updateCursor(this.pos(e));
     this.requestRender();
     if (m.type === "creating") this.runIntent();
+    if (this.textMode && m.type !== "idle") this.readSelection();
   }
 
   /** Runs once; if it fails (area too small…) the normal editor stays open. */
@@ -704,6 +743,21 @@ export class Editor {
     }
     const mod = e.ctrlKey || e.metaKey;
     const key = e.key.toLowerCase();
+    if (this.textMode) {
+      const typing = document.activeElement instanceof HTMLTextAreaElement;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        this.onAction("close");
+      } else if ((mod && key === "c") || (e.key === "Enter" && !typing && !(document.activeElement instanceof HTMLButtonElement))) {
+        e.preventDefault();
+        void this.textPanel.copy(true);
+      } else if (mod && key === "a" && !typing) {
+        e.preventDefault();
+        this.selectAll();
+        this.readSelection();
+      }
+      return;
+    }
     // While setting up a recording only Esc, Enter and the arrow keys do something.
     if (this.setup) {
       // Esc first closes an open list or panel.

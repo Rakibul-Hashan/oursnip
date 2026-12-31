@@ -74,6 +74,7 @@ fn animate(app: &AppHandle) {
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let capture_item = MenuItem::with_id(app, "capture", "Take screenshot", true, None::<&str>)?;
     let instant_item = MenuItem::with_id(app, "instant", "Save full screen", true, None::<&str>)?;
+    let text_item = MenuItem::with_id(app, "text", "Copy text from screen", true, None::<&str>)?;
     let video_item = MenuItem::with_id(app, "video", "Record video…", true, None::<&str>)?;
     let stop_item = MenuItem::with_id(app, "rec-stop", "Stop recording", false, None::<&str>)?;
     let pause_item = MenuItem::with_id(app, "rec-pause", "Pause / resume recording", false, None::<&str>)?;
@@ -93,6 +94,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
         &[
             &capture_item,
             &instant_item,
+            &text_item,
             &video_item,
             &sep0,
             &stop_item,
@@ -120,6 +122,12 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
                     std::thread::spawn(move || {
                         std::thread::sleep(std::time::Duration::from_millis(250));
                         capture::start_area_capture(&app);
+                    });
+                }
+                "text" => {
+                    std::thread::spawn(move || {
+                        std::thread::sleep(std::time::Duration::from_millis(250));
+                        capture::start_with_intent(&app, Some("text".into()));
                     });
                 }
                 "instant" => {
