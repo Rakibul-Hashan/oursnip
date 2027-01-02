@@ -1,0 +1,33 @@
+/* The window is 472×64 (CONTROLS_SIZE in webcam.rs) with an 8 px margin. */
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  font: 13px/1.25 var(--font);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+body {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+}
+
+.dock {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 48px;
+  padding: 0 8px;
+  border-radius: var(--pill);
+  background: var(--shelf-grad);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.4);
+}
+
+.dock .dock__tile {
+  width: 34px;
+  height: 34px;
+}

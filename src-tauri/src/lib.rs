@@ -21,6 +21,7 @@ mod state;
 mod stitch;
 mod tray;
 mod updater;
+mod webcam;
 #[cfg(feature = "video-recording")]
 mod video_math;
 #[cfg(all(windows, feature = "video-recording"))]
@@ -62,6 +63,17 @@ pub fn run() {
         .manage(AppState::default())
         .manage(updater::UpdateState::default())
         .manage(panels::PanelState::default())
+        .manage(webcam::CamState::default())
+        // The webcam window may use the camera without another question: it only
+        // opens when the user switched the webcam on.
+        .on_permission_request(|webview, kind| {
+            use tauri::webview::{PermissionKind, PermissionResponse};
+            if kind == PermissionKind::Camera && webview.label() == webcam::BUBBLE {
+                PermissionResponse::Allow
+            } else {
+                PermissionResponse::Default
+            }
+        })
         .manage(tray::TrayState::default())
         .setup(|app| {
             let handle = app.handle();
@@ -171,6 +183,12 @@ pub fn run() {
             commands::set_bar_mode,
             commands::move_area,
             commands::move_bar,
+            webcam::webcam_state,
+            webcam::webcam_set,
+            webcam::webcam_stage,
+            webcam::webcam_drag,
+            webcam::webcam_hover,
+            webcam::webcam_report,
             commands::get_theme,
             commands::set_theme,
             commands::set_advanced,

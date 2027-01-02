@@ -5,6 +5,7 @@
 import { invoke, type Settings, type VideoSources } from "../shared/api";
 import { ICONS, type IconName } from "../shared/icons";
 import { activeEffects, EffectsForm } from "../shared/effects-form";
+import { WebcamForm } from "../shared/webcam-form";
 import { fillMic, readMic } from "../shared/mic";
 import { FPS_CHOICES, QUALITIES } from "../shared/video";
 
@@ -33,6 +34,9 @@ export class SetupBar {
   private kind: SetupKind = "video";
   private source: HTMLSelectElement | null = null;
   /** Reads the form back into settings. */
+  private webcamForm: WebcamForm | null = null;
+  private webcamOn = false;
+  private webcamMark: HTMLElement | null = null;
   private readers: Array<() => Partial<Settings>> = [];
 
   constructor(private readonly hooks: Hooks) {
@@ -83,6 +87,7 @@ export class SetupBar {
     }
     parts.push(
       this.effectsButton(settings),
+      this.webcamButton(),
       this.field("timer", "Timer", TIMERS.map((t) => [String(t), t ? `${t} s` : "No timer"]), String(settings.recCountdown), (v) => ({
         recCountdown: Number(v),
       })),
@@ -193,6 +198,32 @@ export class SetupBar {
     sync();
     this.readers.push(() => read(value));
     return b;
+  }
+
+  /** The picture itself is a window of its own; it appears on the area at once. */
+  private webcamButton(): HTMLElement {
+    const panel = make("div", "setup__panel setup__panel--webcam");
+    panel.popover = "auto";
+    const title = document.createElement("h2");
+    title.textContent = "Webcam";
+    const b = make("button", "dock__tile setup__webcam");
+    b.type = "button";
+    b.innerHTML = ICONS.webcam;
+    b.title = "Webcam";
+    b.setAttribute("aria-label", "Webcam");
+    b.popoverTargetElement = panel;
+    const mark = make("span", "badge-count setup__on");
+    b.append(mark);
+    mark.hidden = !this.webcamOn;
+    this.webcamMark = mark;
+    this.webcamForm ??= new WebcamForm(({ cam }) => {
+      this.webcamOn = cam.on;
+      if (this.webcamMark) this.webcamMark.hidden = !cam.on;
+    });
+    panel.append(title, this.webcamForm.element);
+    const box = make("span", "setup__effects-box");
+    box.append(b, panel);
+    return box;
   }
 
   /** Opens a small panel above the bar. */

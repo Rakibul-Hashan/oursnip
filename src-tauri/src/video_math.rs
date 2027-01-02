@@ -122,6 +122,16 @@ pub fn layout(sw: u32, sh: u32, ow: u32, oh: u32) -> Layout {
     Layout { w, h, x: (ow - w) / 2, y: (oh - h) / 2, scaled: true }
 }
 
+/// An area given in pixels of a screen of size `from`, in a picture of it that is
+/// `to` in size. Normally both are the same.
+pub fn fit_area((x, y, w, h): (u32, u32, u32, u32), from: (u32, u32), to: (u32, u32)) -> (u32, u32, u32, u32) {
+    if from == to || from.0 == 0 || from.1 == 0 {
+        return (x, y, w, h);
+    }
+    let scale = |v: u32, a: u32, b: u32| (f64::from(v) * f64::from(b) / f64::from(a)).round() as u32;
+    (scale(x, from.0, to.0), scale(y, from.1, to.1), scale(w, from.0, to.0).max(1), scale(h, from.1, to.1).max(1))
+}
+
 /// Copy `l.w`×`l.h` pixels of `src` (`stride` px per row, starting at `from`)
 /// to their place on the canvas. Both are top-down.
 pub fn blit(canvas: &mut [u8], cw: u32, src: &[u8], stride: u32, from: (u32, u32), l: Layout) {
@@ -208,6 +218,13 @@ mod tests {
         // A window that got smaller while recording is centred at 1:1.
         assert_eq!(layout(640, 360, 1280, 720), Layout { w: 640, h: 360, x: 320, y: 180, scaled: false });
         assert_eq!(layout(2000, 1000, 1280, 720), Layout { w: 1280, h: 640, x: 0, y: 40, scaled: true });
+    }
+
+    #[test]
+    fn area_fits_a_picture_of_another_size() {
+        let area = (960, 540, 1920, 1080);
+        assert_eq!(fit_area(area, (3840, 2160), (3840, 2160)), area);
+        assert_eq!(fit_area(area, (3840, 2160), (1920, 1080)), (480, 270, 960, 540));
     }
 
     #[test]

@@ -84,8 +84,6 @@
     "next.hide.text": "Account number video-তে ঢাকা থাকবে, আপনি ঠিকই দেখবেন।",
     "next.logo": "সব capture-এ আপনার logo",
     "next.logo.text": "কোনায় logo বা এক লাইন লেখা, পরে edit করা লাগবে না।",
-    "next.cam": "Video-তে webcam",
-    "next.cam.text": "Screen record-এর সময় কোনায় আপনার মুখ।",
     "next.mac": "Mac-এর জন্য OurSnip",
     "next.mac.text": "একই app, macOS-এ।",
     "next.link": "GitHub-এ code দেখুন, ভালো লাগলে star দিন",

@@ -2,6 +2,7 @@ import "../shared/theme";
 import { invoke, listen, type Settings, type SettingsPayload, type VideoSources } from "../shared/api";
 import { APP_NAME } from "../shared/brand";
 import { EffectsForm } from "../shared/effects-form";
+import { WebcamForm } from "../shared/webcam-form";
 import { fillMic, readMic } from "../shared/mic";
 import { mountTitlebar } from "../shared/titlebar";
 import { attachEdgeFade, attachLevel, syncLevel } from "../shared/ui";
@@ -36,6 +37,7 @@ const f = {
 
 const effects = new EffectsForm(() => undefined);
 $("effects").append(effects.element);
+$("webcam").querySelector("h2")!.after(new WebcamForm().element);
 
 let settings: Settings | null = null;
 let sources: VideoSources = { monitors: [], windows: [] };

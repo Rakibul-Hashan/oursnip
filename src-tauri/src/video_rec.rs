@@ -50,7 +50,7 @@ use windows_capture::{
 };
 
 use crate::video_math::{
-    blit, flip_rows, layout, output_size, plan, resolution_of, Converter, Layout, Plan, AUDIO_RATE,
+    blit, fit_area, flip_rows, layout, output_size, plan, resolution_of, Converter, Layout, Plan, AUDIO_RATE,
 };
 use oursnip_media::{EncoderConfig, Mp4Encoder};
 
@@ -87,6 +87,8 @@ struct Shared {
     version: AtomicU64,
     /// Part of the screen to record; None = everything (screen or window).
     area: Option<Mutex<Region>>,
+    /// Size of the screen that `area` was chosen on.
+    chosen_on: (u32, u32),
     screen: Mutex<Screen>,
     has_frame: AtomicBool,
     closed: AtomicBool,
@@ -98,7 +100,7 @@ struct Shared {
 }
 
 impl Shared {
-    fn new(resolution: &str, area: Option<Region>, effects: bool) -> Self {
+    fn new(resolution: &str, area: Option<Region>, chosen_on: (u32, u32), effects: bool) -> Self {
         Self {
             resolution: resolution.to_string(),
             size: OnceLock::new(),
@@ -110,6 +112,7 @@ impl Shared {
             }),
             version: AtomicU64::new(0),
             area: area.map(Mutex::new),
+            chosen_on,
             screen: Mutex::new(Screen::default()),
             has_frame: AtomicBool::new(false),
             closed: AtomicBool::new(false),
@@ -123,8 +126,9 @@ impl Shared {
     fn compose(&self, src: &[u8], fw: u32, fh: u32, area: Option<Region>, view: Option<View>) -> Result<Layout, String> {
         let (x, y, sw, sh) = match area {
             Some(r) => {
-                let (x, y) = (r.x.min(fw.saturating_sub(1)), r.y.min(fh.saturating_sub(1)));
-                (x, y, r.w.min(fw - x), r.h.min(fh - y))
+                let (x, y, w, h) = fit_area((r.x, r.y, r.w, r.h), self.chosen_on, (fw, fh));
+                let (x, y) = (x.min(fw.saturating_sub(1)), y.min(fh.saturating_sub(1)));
+                (x, y, w.min(fw - x), h.min(fh - y))
             }
             None => (0, 0, fw, fh),
         };
@@ -176,7 +180,8 @@ impl Shared {
         match &self.area {
             Some(a) => {
                 let r = a.lock().unwrap();
-                (f64::from(r.w), f64::from(r.h))
+                let (_, _, w, h) = fit_area((r.x, r.y, r.w, r.h), self.chosen_on, (screen.w, screen.h));
+                (f64::from(w), f64::from(h))
             }
             None => (f64::from(screen.w), f64::from(screen.h)),
         }
@@ -695,7 +700,12 @@ pub fn run(job: &Job) -> Result<Option<Outcome>, String> {
     let part_path = final_path.with_extension("mp4.part");
 
     let look = Look::from_settings(s);
-    let shared = Arc::new(Shared::new(resolution_of(s), area, look.visible()));
+    let shared = Arc::new(Shared::new(
+        resolution_of(s),
+        area,
+        (job.geom.size.width, job.geom.size.height),
+        look.visible(),
+    ));
     let control = start_capture(target, shared.clone(), u32::from(s.video_fps), s.video_show_cursor)?;
 
     // Wait for the first picture so the video does not start with black frames.

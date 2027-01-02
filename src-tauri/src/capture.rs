@@ -66,6 +66,10 @@ pub fn place_overlay(window: &tauri::WebviewWindow, geom: MonitorGeom) {
     if window.inner_size().ok() != Some(geom.size) {
         let _ = window.set_size(geom.size);
     }
+    // Windows moves a window that arrives on a screen with another scaling.
+    if window.outer_position().ok() != Some(geom.position) {
+        let _ = window.set_position(geom.position);
+    }
 }
 
 /// Hotkey / tray entry point: grab the screen and open the selection overlay.

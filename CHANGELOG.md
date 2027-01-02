@@ -2,6 +2,14 @@
 
 All notable changes to OurSnip. The app shows the same list under **Updates**.
 
+## 0.11.0 (2027-01-02)
+
+- Webcam in your recordings: a circle, square, rectangle, portrait, hexagon or soft shape, with or without a white border.
+- Drag the webcam to move it, and drag a corner or use the mouse wheel to resize it, before and during the recording.
+- Turn the webcam on in the bar before a recording, on the recording toolbar, or in Settings under Video.
+- Fixed: with screens of different scaling, the outline could lie somewhere else than the recorded area.
+- The outline is now kept out of the recording more reliably.
+
 ## 0.10.2 (2027-01-02)
 
 - Fixed: video recording did not start on Windows 10 and some versions of Windows 11.

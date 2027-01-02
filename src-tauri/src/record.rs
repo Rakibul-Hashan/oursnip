@@ -22,7 +22,7 @@ const EDGE_PREFIX: &str = "recedge-";
 
 /// Recording-bar size in logical (CSS) pixels — keep in sync with recbar.css.
 /// They include a transparent margin for the shadow: 12 px, for the circle 6 px.
-const BAR_FULL: (f64, f64) = (480.0, 92.0);
+const BAR_FULL: (f64, f64) = (526.0, 92.0);
 const BAR_DOT: (f64, f64) = (56.0, 56.0);
 
 /// Big 3-2-1 in the middle of the area.
@@ -88,7 +88,7 @@ pub struct BarView {
 }
 
 /// x, y, width, height in absolute physical pixels.
-type Rect = (i32, i32, i32, i32);
+pub type Rect = (i32, i32, i32, i32);
 
 /// Area to record, in physical pixels relative to the captured monitor.
 #[derive(Debug, Clone, Copy, Deserialize)]
@@ -304,9 +304,8 @@ fn show_grip(app: &AppHandle, place: &BarPlace) {
     });
     if let Some(w) = window {
         let s = place.geom.scale.max(0.5);
-        let _ = w.set_position(grip_position(place));
-        let _ = w.set_size(PhysicalSize::new((GRIP_SIZE.0 * s) as u32, (GRIP_SIZE.1 * s) as u32));
-        let _ = w.show();
+        let p = grip_position(place);
+        show_exact(&w, (p.x, p.y, (GRIP_SIZE.0 * s) as i32, (GRIP_SIZE.1 * s) as i32), place);
     }
 }
 
@@ -329,6 +328,8 @@ pub fn move_area(app: &AppHandle, start: bool, dx: i32, dy: i32) {
     let place = *place;
     drop(origin);
     drop(slot);
+    let p = place.geom.position;
+    crate::webcam::move_stage(app, p.x + place.region.x as i32, p.y + place.region.y as i32);
     for (i, (x, y, w, h)) in edge_rects(place.geom, place.region).into_iter().enumerate() {
         if let Some(edge) = app.get_webview_window(&format!("{EDGE_PREFIX}{i}")) {
             let _ = edge.set_position(PhysicalPosition::new(x, y));
@@ -354,8 +355,9 @@ fn show_edges(app: &AppHandle, place: &BarPlace) {
             Some(win) => win,
             None => match WebviewWindowBuilder::new(app, &label, WebviewUrl::App("recframe.html".into()))
                 .title("OurSnip outline")
+                .inner_size(12.0, 12.0)
                 .decorations(false)
-                .resizable(false)
+                .resizable(cfg!(not(windows))) // GTK cannot give a fixed window another size
                 .shadow(false)
                 .skip_taskbar(true)
                 .always_on_top(true)
@@ -372,9 +374,7 @@ fn show_edges(app: &AppHandle, place: &BarPlace) {
                 }
             },
         };
-        let _ = window.set_position(PhysicalPosition::new(ex, ey));
-        let _ = window.set_size(PhysicalSize::new(ew.max(1) as u32, eh.max(1) as u32));
-        let _ = window.show();
+        show_exact(&window, (ex, ey, ew, eh), place);
         let _ = window.set_ignore_cursor_events(fixed);
     }
 }
@@ -385,6 +385,57 @@ fn place_bar(bar: &WebviewWindow, x: i32, y: i32, w: i32, h: i32) {
     let _ = bar.set_position(PhysicalPosition::new(x, y));
     let _ = bar.set_size(PhysicalSize::new(w as u32, h as u32));
     let _ = bar.set_position(PhysicalPosition::new(x, y));
+}
+
+/// Like `place_bar`, and checks that the window really arrived: between screens
+/// with different scaling Windows changes position and size by itself, which put
+/// the outline somewhere else than the recorded area.
+pub fn place_exact(window: &WebviewWindow, (x, y, w, h): Rect) {
+    let (w, h) = (w.max(1), h.max(1));
+    let wanted = (PhysicalPosition::new(x, y), PhysicalSize::new(w as u32, h as u32));
+    for _ in 0..3 {
+        if window.outer_position().ok() == Some(wanted.0) && window.outer_size().ok() == Some(wanted.1) {
+            return;
+        }
+        place_bar(window, x, y, w, h);
+    }
+}
+
+fn overlaps(a: Rect, b: Rect) -> bool {
+    a.0 < b.0 + b.2 && b.0 < a.0 + a.2 && a.1 < b.1 + b.3 && b.1 < a.1 + a.3
+}
+
+/// Show an outline window. If this Windows cannot keep it out of the recording,
+/// it must not lie on the recorded area.
+fn show_exact(window: &WebviewWindow, r: Rect, place: &BarPlace) {
+    place_exact(window, r);
+    let _ = window.show();
+    place_exact(window, r);
+    let p = place.geom.position;
+    let area = (p.x + place.region.x as i32, p.y + place.region.y as i32, place.region.w as i32, place.region.h as i32);
+    if !keep_out_of_captures(window) && overlaps(r, area) {
+        let _ = window.hide();
+    }
+}
+
+/// Keep a window out of screenshots and recordings. To be repeated after showing
+/// it: Windows can forget it for hidden windows. Returns false if it is not possible
+/// (before Windows 10 version 2004).
+#[cfg(all(windows, feature = "video-recording"))]
+pub fn keep_out_of_captures(window: &WebviewWindow) -> bool {
+    use windows::Win32::{
+        Foundation::HWND,
+        UI::WindowsAndMessaging::{SetWindowDisplayAffinity, WDA_EXCLUDEFROMCAPTURE},
+    };
+    // (Asking for the handle also waits until the window has been shown.)
+    let Ok(hwnd) = window.hwnd() else { return false };
+    // SAFETY: plain call on one of our own windows; a handle that is gone only makes it fail.
+    unsafe { SetWindowDisplayAffinity(HWND(hwnd.0 as _), WDA_EXCLUDEFROMCAPTURE) }.is_ok()
+}
+
+#[cfg(not(all(windows, feature = "video-recording")))]
+pub fn keep_out_of_captures(window: &WebviewWindow) -> bool {
+    window.set_content_protected(true).is_ok()
 }
 
 fn scaled(size: (f64, f64), scale: f64) -> (i32, i32) {
@@ -787,6 +838,12 @@ fn launch(app: &AppHandle, kind: Kind, geom: MonitorGeom, region: Region, window
         show_edges(app, &place);
         show_grip(app, &place);
     }
+    // (One window is recorded without what lies on it, so without the webcam.)
+    if kind != Kind::Scroll && window.is_none() {
+        crate::webcam::set_stage(app, geom, region);
+    } else {
+        crate::webcam::clear_stage(app);
+    }
     crate::tray::set_recording(app, true);
     crate::hotkeys::set_recording(app, true);
     let bar_mode = if kind == Kind::Scroll { BarMode::Full } else { BarMode::parse(&settings.rec_bar) };
@@ -816,6 +873,7 @@ fn launch(app: &AppHandle, kind: Kind, geom: MonitorGeom, region: Region, window
         crate::tray::set_recording(&app, false);
         crate::hotkeys::set_recording(&app, false);
         hide_frame(&app);
+        crate::webcam::clear_stage(&app);
         if !matches!(result, Ok(None)) {
             // Saved or failed: the full bar comes back to say so.
             set_bar_mode(&app, BarMode::Full);
@@ -902,6 +960,15 @@ mod tests {
         let [top, bottom, left, right] = edge_rects(geom(), Region { x: 300, y: 200, w: 400, h: 300 });
         assert_eq!((top.1 + top.3, bottom.1), (200, 500));
         assert_eq!((left.0 + left.2, right.0), (300, 700));
+    }
+
+    #[test]
+    fn outline_outside_the_area_never_overlaps_it() {
+        let r = Region { x: 300, y: 200, w: 400, h: 300 };
+        let area = (300, 200, 400, 300);
+        assert!(edge_rects(geom(), r).iter().all(|e| !overlaps(*e, area)));
+        let full = Region { x: 0, y: 0, w: 1920, h: 1080 };
+        assert!(edge_rects(geom(), full).iter().all(|e| overlaps(*e, (0, 0, 1920, 1080))));
     }
 
     #[test]

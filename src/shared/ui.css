@@ -596,3 +596,36 @@ dialog.alert::backdrop {
     animation: none !important;
   }
 }
+
+/* ------------------------------------------------------------ webcam form -- */
+.shapes {
+  display: flex;
+  gap: 4px;
+}
+
+.shape {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.shape:hover {
+  background: var(--glass-hover);
+  color: var(--text);
+}
+
+.shape[aria-pressed="true"] {
+  background: var(--accent-grad);
+  color: var(--on-accent);
+}
+
+.webcam-form .note {
+  margin: 0 0 8px;
+}

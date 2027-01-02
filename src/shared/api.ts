@@ -69,9 +69,36 @@ export type Settings = {
   ocrAutoCopy: boolean;
   openAfterUpdate: boolean;
   // `save_settings` ignores the rest: they have their own commands.
+  webcam: Webcam;
   advanced: boolean;
   lastVersion: string;
   theme: "dark" | "light";
+};
+
+export type WebcamShape = "circle" | "square" | "rect" | "portrait" | "hexagon" | "blob";
+
+export type Webcam = {
+  on: boolean;
+  /** Name; empty = the default camera. */
+  device: string;
+  shape: WebcamShape;
+  size: number;
+  mirror: boolean;
+  border: boolean;
+  /** Place in the recorded area, 0-1. */
+  x: number;
+  y: number;
+};
+
+export type WebcamInfo = {
+  cam: Webcam;
+  /** There is an area to show it on. */
+  staged: boolean;
+  /** It is shown now. */
+  live: boolean;
+  devices: string[];
+  /** Why there is no picture. */
+  problem: string;
 };
 
 /** Optional modules compiled into this build (Cargo features). */
@@ -178,6 +205,7 @@ export const DEFAULT_SETTINGS: Settings = {
   ocrLangs: ["la", "bn", "hi", "ur", "ar"],
   ocrAutoCopy: true,
   openAfterUpdate: true,
+  webcam: { on: false, device: "", shape: "circle", size: 200, mirror: true, border: true, x: 0.97, y: 0.95 },
   advanced: false,
   lastVersion: "",
   theme: "dark",
@@ -269,6 +297,12 @@ const mockPicture = async (url: string): Promise<ArrayBuffer> => {
   return buf;
 };
 
+const mockCam = (): WebcamInfo => {
+  const cam = mockState.settings.webcam;
+  return { cam, staged: true, live: cam.on, devices: ["HD Webcam (04f2:b6be)", "OBS Virtual Camera"], problem: "" };
+};
+if (new URLSearchParams(globalThis.location?.search).has("webcam")) mockState.settings.webcam.on = true;
+
 const mockInvoke = async (cmd: string, args?: unknown): Promise<unknown> => {
   console.info(`[mock invoke] ${cmd}`, args instanceof Uint8Array ? `${args.byteLength} bytes` : args);
   switch (cmd) {
@@ -286,7 +320,7 @@ const mockInvoke = async (cmd: string, args?: unknown): Promise<unknown> => {
         resolvedVideoDir: "C:\\Users\\you\\Videos\\OurSnip",
         settingsFile: "C:\\Users\\you\\AppData\\Roaming\\app.oursnip.desktop\\settings.json",
         hotkeyErrors: [],
-        version: "0.10.2",
+        version: "0.11.0",
         justUpdated: new URLSearchParams(location.search).has("updated"),
       } satisfies SettingsPayload;
     case "save_settings":
@@ -311,6 +345,15 @@ const mockInvoke = async (cmd: string, args?: unknown): Promise<unknown> => {
       return mockRecent();
     case "recent_thumb":
       return mockThumb((args as { path: string }).path);
+    case "webcam_state":
+      return mockCam();
+    case "webcam_set": {
+      const { grow = 1, ...change } = (args as { change: Partial<Webcam> & { grow?: number } }).change;
+      const { webcam } = mockState.settings;
+      mockState.settings.webcam = { ...webcam, ...change, size: webcam.size * grow };
+      mockEmit("webcam:state", mockCam());
+      return mockCam();
+    }
     case "microphones":
       return ["Microphone Array (Realtek Audio)", "Headset (Redmi Buds 4)"];
     case "pick_folder":
@@ -319,8 +362,8 @@ const mockInvoke = async (cmd: string, args?: unknown): Promise<unknown> => {
     case "check_update":
       return {
         state: "available",
-        current: "0.10.2",
-        version: "0.10.2",
+        current: "0.11.0",
+        version: "0.11.0",
         notes: "Faster scrolling capture\nBug fixes",
         progress: null,
         message: null,
@@ -338,10 +381,10 @@ export const listen = async <T>(event: string, handler: (payload: T) => void): P
   if (isTauri()) {
     await tauriListen<T>(event, (e) => handler(e.payload));
   } else {
-    mockListeners.set(event, handler as (p: unknown) => void);
+    mockListeners.set(event, [...(mockListeners.get(event) ?? []), handler as (p: unknown) => void]);
   }
 };
 
 /** Browser preview only: lets the mock push events (e.g. recording status). */
-const mockListeners = new Map<string, (payload: unknown) => void>();
-export const mockEmit = (event: string, payload: unknown): void => mockListeners.get(event)?.(payload);
+const mockListeners = new Map<string, Array<(payload: unknown) => void>>();
+export const mockEmit = (event: string, payload: unknown): void => mockListeners.get(event)?.forEach((handler) => handler(payload));

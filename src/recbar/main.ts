@@ -5,6 +5,7 @@ import { invoke, isTauri, listen, mockEmit, type RecStatus } from "../shared/api
 import { DEFAULT_SETTINGS, type Settings, type SettingsPayload } from "../shared/api";
 import { withKey } from "../shared/hotkeys";
 import { ICONS, type IconName } from "../shared/icons";
+import { changeWebcam, watchWebcam } from "../shared/webcam";
 
 const bar = document.getElementById("bar")!;
 const label = document.getElementById("label")!;
@@ -49,6 +50,15 @@ const loadKeys = (): void => {
   void invoke<SettingsPayload>("get_settings").then((p) => (keys = p.settings));
 };
 loadKeys();
+
+/** Only in recordings that can show it (an area or a screen). */
+const webcam = tile("webcam", "Webcam", () => changeWebcam({ on: webcam.getAttribute("aria-pressed") !== "true" }));
+watchWebcam(({ cam, staged }) => {
+  webcam.hidden = !staged;
+  webcam.classList.toggle("is-active", cam.on);
+  webcam.setAttribute("aria-pressed", String(cam.on));
+  webcam.title = cam.on ? "Turn the webcam off" : "Show my webcam";
+});
 
 const separator = (): HTMLElement => {
   const s = document.createElement("span");
@@ -105,6 +115,7 @@ const liveTiles = (paused: boolean): void => {
       : tile("pause", withKey("Pause", keys.hotkeyPause), () => run("toggle_pause")),
     tile("stop", withKey("Stop and save", keys.hotkeyStop), () => run("stop_recording"), "tile--rec"),
     separator(),
+    webcam,
     tile(
       "hide",
       withKey("Hide completely. Recording goes on; use the hotkeys or the tray icon", keys.hotkeyToolbar),

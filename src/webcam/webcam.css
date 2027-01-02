@@ -1,0 +1,124 @@
+/* The window has the size of the picture (webcam.rs). Everything here is recorded,
+   so there are no buttons: those are in their own window (webcamctl). */
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#cam {
+  --edge: 0px;
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  padding: var(--edge);
+  border-radius: var(--round);
+  clip-path: var(--clip, none);
+  background: #fff;
+  cursor: grab;
+  touch-action: none;
+}
+
+#cam.has-border {
+  --edge: clamp(2px, 1.6vmin, 6px);
+}
+
+#cam.is-dragging {
+  cursor: grabbing;
+}
+
+#face {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+  clip-path: inherit;
+  background: #22252a;
+}
+
+[data-shape="circle"] {
+  --round: 50%;
+}
+
+[data-shape="square"] {
+  --round: 18vmin;
+}
+
+[data-shape="rect"],
+[data-shape="portrait"] {
+  --round: 9vmin;
+}
+
+[data-shape="blob"] {
+  --round: 44% 56% 58% 42% / 42% 48% 52% 58%;
+}
+
+[data-shape="hexagon"] {
+  --round: 0;
+  --clip: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+}
+
+video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.is-mirrored video {
+  transform: scaleX(-1);
+}
+
+#message {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  margin: 0;
+  padding: 16%;
+  color: #f5f6f8;
+  font: 500 clamp(10px, 6.5vmin, 15px) / 1.35 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  text-align: center;
+  pointer-events: none;
+}
+
+#message:empty {
+  display: none;
+}
+
+/* Invisible grips. On a circle they reach inwards to its rim. */
+i {
+  position: absolute;
+  width: max(20px, 20vmin);
+  height: max(20px, 20vmin);
+  touch-action: none;
+}
+
+[data-corner="nw"] {
+  top: 0;
+  left: 0;
+  cursor: nwse-resize;
+}
+
+[data-corner="ne"] {
+  top: 0;
+  right: 0;
+  cursor: nesw-resize;
+}
+
+[data-corner="sw"] {
+  bottom: 0;
+  left: 0;
+  cursor: nesw-resize;
+}
+
+[data-corner="se"] {
+  right: 0;
+  bottom: 0;
+  cursor: nwse-resize;
+}

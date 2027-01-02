@@ -6,6 +6,17 @@ export type Release = { version: string; date: string; changes: string[] };
 /** Newest first; the first one is the running version. */
 export const RELEASES: Release[] = [
   {
+    version: "0.11.0",
+    date: "2 Jan 2027",
+    changes: [
+      "Webcam in your recordings: a circle, square, rectangle, portrait, hexagon or soft shape, with or without a white border.",
+      "Drag the webcam to move it, and drag a corner or use the mouse wheel to resize it, before and during the recording.",
+      "Turn the webcam on in the bar before a recording, on the recording toolbar, or in Settings under Video.",
+      "Fixed: with screens of different scaling, the outline could lie somewhere else than the recorded area.",
+      "The outline is now kept out of the recording more reliably.",
+    ],
+  },
+  {
     version: "0.10.2",
     date: "2 Jan 2027",
     changes: [
@@ -86,7 +97,6 @@ export const ROADMAP: Plan[] = [
   { icon: "toolbar", tone: "orange", title: "Mini tools bar", text: "A small bar you can open during a recording for hiding, drawing and adding text." },
   { icon: "images", tone: "green", title: "Logo and text on your capture", text: "Put your logo or a text line in a corner of every video, GIF and screenshot, so you do not have to edit later." },
   { icon: "text", tone: "amber", title: "Edit text again", text: "Double-click text in the editor to change it, instead of undoing." },
-  { icon: "camera", tone: "pink", title: "Webcam in your video", text: "Your face in a corner while you record the screen." },
   { icon: "windows", tone: "blue", title: "Several sources at once", text: "Two windows, a screen and a webcam in one recording." },
   { icon: "screen", tone: "slate", title: "OurSnip for Mac", text: "The same app on macOS." },
 ];

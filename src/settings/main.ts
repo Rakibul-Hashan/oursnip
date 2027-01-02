@@ -11,6 +11,7 @@ import { APP_NAME, AUTHOR } from "../shared/brand";
 import { HOTKEY_GROUPS, shortKey, type HotkeyField } from "../shared/hotkeys";
 import { ICONS, type IconName, type Tone } from "../shared/icons";
 import { EffectsForm } from "../shared/effects-form";
+import { WebcamForm } from "../shared/webcam-form";
 import { fillMic, readMic } from "../shared/mic";
 import { RELEASES, ROADMAP } from "../shared/news";
 import { mountTitlebar } from "../shared/titlebar";
@@ -295,6 +296,7 @@ const markDirty = (): void => setStatus("Unsaved changes");
 
 const effects = new EffectsForm(markDirty);
 $("effects").append(effects.element);
+$("webcam").querySelector("h2")!.after(new WebcamForm().element);
 const langForm = new LangForm($("ocr-langs"), markDirty);
 
 const fill = (s: Settings): void => {
@@ -394,6 +396,7 @@ const read = (): Settings => ({
   openAfterUpdate: f.openAfterUpdate.checked,
   ...effects.read(),
   fxZoomLevel: num(f.fxZoomLevel, 125, 300, DEFAULT_SETTINGS.fxZoomLevel),
+  webcam: DEFAULT_SETTINGS.webcam, // has its own commands
   advanced,
   lastVersion: "",
   theme: currentTheme(),

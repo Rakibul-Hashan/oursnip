@@ -19,6 +19,8 @@ export default defineConfig({
         launcher: fileURLToPath(new URL("./launcher.html", import.meta.url)),
         alert: fileURLToPath(new URL("./alert.html", import.meta.url)),
         recgrip: fileURLToPath(new URL("./recgrip.html", import.meta.url)),
+        webcam: fileURLToPath(new URL("./webcam.html", import.meta.url)),
+        webcamctl: fileURLToPath(new URL("./webcamctl.html", import.meta.url)),
         countdown: fileURLToPath(new URL("./countdown.html", import.meta.url)),
         picker: fileURLToPath(new URL("./picker.html", import.meta.url)),
       },

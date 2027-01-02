@@ -1,5 +1,6 @@
 //! Persistent user settings, stored as JSON in the OS config directory.
 
+use crate::webcam::Webcam;
 use serde::{Deserialize, Serialize};
 use std::{fs, path::PathBuf};
 use tauri::{AppHandle, Manager};
@@ -132,6 +133,8 @@ pub struct Settings {
     /// Open the app window after an update to show what changed.
     pub open_after_update: bool,
     // The rest has its own switches: `save_settings` leaves it alone.
+    /// Webcam picture in recordings. Changed with the `webcam_*` commands only.
+    pub webcam: Webcam,
     /// Show the detailed options.
     pub advanced: bool,
     /// Version that ran last, to notice updates.
@@ -201,6 +204,7 @@ impl Default for Settings {
             ocr_langs: OCR_LANGS.map(String::from).to_vec(),
             ocr_auto_copy: true,
             open_after_update: true,
+            webcam: Webcam::default(),
             advanced: false,
             last_version: String::new(),
             theme: "dark".into(),
@@ -249,6 +253,7 @@ impl Settings {
             self.ocr_langs.push(OCR_LANGS[0].into());
         }
         self.fx_zoom_level = self.fx_zoom_level.clamp(125, 300);
+        self.webcam = self.webcam.sanitized();
         if self.theme != "light" {
             self.theme = "dark".into();
         }
@@ -305,6 +310,7 @@ impl Settings {
         self.theme.clone_from(&current.theme);
         self.last_version.clone_from(&current.last_version);
         self.advanced = current.advanced;
+        self.webcam.clone_from(&current.webcam);
     }
 
     #[cfg_attr(not(windows), allow(dead_code))]

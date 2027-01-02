@@ -191,6 +191,30 @@ body {
   font-weight: 600;
 }
 
+.setup__webcam {
+  anchor-name: --webcam;
+}
+
+.setup__webcam:has(+ :popover-open) {
+  background: var(--accent-grad);
+  color: var(--on-accent);
+}
+
+.setup__panel--webcam {
+  position-anchor: --webcam;
+}
+
+/* A dot: the webcam is on. */
+.setup__on {
+  top: 0;
+  right: 0;
+  min-width: 0;
+  width: 11px;
+  height: 11px;
+  padding: 0;
+  background: var(--ok);
+}
+
 .setup__toggle[aria-pressed="false"] {
   opacity: 0.55;
 }

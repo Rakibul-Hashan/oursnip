@@ -51,6 +51,9 @@ pub fn overlay_ready(window: WebviewWindow, state: State<'_, AppState>) {
 pub fn close_overlay(app: AppHandle, window: WebviewWindow) {
     let _ = window.hide();
     capture::release(&app);
+    if !app.state::<AppState>().rec_busy.load(Ordering::SeqCst) {
+        crate::webcam::clear_stage(&app); // cancelled
+    }
 }
 
 /// Body: [width u32 LE][height u32 LE][rgba...]

@@ -151,6 +151,18 @@ Turn these on in Settings → *Mouse and keys*, or with the wand button in the b
 > [!CAUTION]
 > With **Everything I type**, passwords you type while recording are visible too. **Shortcuts only** never shows typed text. The keyboard is only watched while you record with this option on, and nothing is stored.
 
+### Webcam
+<p align="center">
+  <img src="docs/screenshots/webcam.png" alt="The webcam picture as a circle in the corner of the area to record, with its buttons below it" width="820">
+</p>
+
+- Turn it on with the webcam button in the bar before a recording, on the recording toolbar, or in Settings → *Video*. Your picture lies on the area and looks exactly as it will in the video or GIF.
+- **Shape:** circle, square, rectangle, portrait, hexagon or a soft shape. Mirroring and a white border can be switched on and off.
+- **Move** it by dragging. **Resize** it by dragging a corner or with the mouse wheel. Both work before and during the recording. It always stays inside the recorded area, and goes along when you move that.
+- Point at the picture for its buttons. They are never recorded.
+- It works for an area and for a whole screen. A recording of one window contains only that window, so no webcam. With **Zoom and follow the mouse**, the webcam is zoomed like the rest of the picture.
+- No picture? Allow the camera in Windows Settings → *Privacy* → *Camera* (also for desktop apps), and close other apps that use it.
+
 ### Recording toolbar
 - It opens at the bottom centre of the screen; drag it anywhere.
 - While an area is recorded, drag any side of the outline, or the **Move** pill (its arrow keys work too), to move the area without stopping. The size stays the same: a video cannot change its size halfway.
@@ -357,6 +369,7 @@ src-tauri/src/
   history.rs      Recent files: list, previews, copy, delete
   hotkeys.rs      Global hotkeys
   record.rs       Recording bar, outline and job control
+  webcam.rs       Webcam window: place, size, shape, its buttons (unit-tested)
   effects.rs      Mouse and key effects: camera, drawing, click sound (unit-tested)
   input.rs        Mouse and keyboard watcher while recording (Windows hooks)
   gif_rec.rs      GIF recorder               [feature: gif-recording]

@@ -1,3 +1,4 @@
+import { invoke } from "../shared/api";
 import type { Features, OverlayConfig, Settings } from "../shared/api";
 import {
   clamp,
@@ -264,12 +265,22 @@ export class Editor {
     this.tool = "select";
     this.setup = kind;
     this.setupBar.open(kind, settings, this.isFullScreen());
+    this.stageWebcam();
     this.syncUi();
     this.requestRender();
   }
 
+  /** Tell the webcam window which area it belongs to. */
+  private stageWebcam(): void {
+    const region = this.setup && this.setupScreen === null && this.selection ? roundRect(this.selection) : null;
+    void invoke("webcam_stage", { region });
+  }
+
   private leaveSetup(): void {
+    const was = this.setup;
     this.setup = null;
+    this.setupScreen = null;
+    if (was) this.stageWebcam();
     this.lastArea = null;
     this.setupBar.close();
   }
@@ -326,6 +337,7 @@ export class Editor {
       const { W, H } = this;
       this.selection = this.lastArea ?? roundRect({ x: W * 0.2, y: H * 0.2, w: W * 0.6, h: H * 0.6 });
     }
+    this.stageWebcam();
     this.syncUi();
     this.requestRender();
   }
@@ -674,6 +686,7 @@ export class Editor {
     if (this.setup) {
       this.setupScreen = null;
       this.setupBar.showSource(this.isFullScreen());
+      this.stageWebcam();
     }
     this.syncUi();
     this.updateCursor(this.pos(e));
@@ -806,6 +819,7 @@ export class Editor {
       const dx = e.key === "ArrowLeft" ? -step : e.key === "ArrowRight" ? step : 0;
       const dy = e.key === "ArrowUp" ? -step : e.key === "ArrowDown" ? step : 0;
       this.selection = keepInside({ ...this.selection, x: this.selection.x + dx, y: this.selection.y + dy }, this.W, this.H);
+      if (this.setup) this.stageWebcam();
       this.syncUi();
       this.requestRender();
       return;
