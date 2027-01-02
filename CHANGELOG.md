@@ -2,6 +2,10 @@
 
 All notable changes to OurSnip. The app shows the same list under **Updates**.
 
+## 0.10.2 (2027-01-02)
+
+- Fixed: video recording did not start on Windows 10 and some versions of Windows 11.
+
 ## 0.10.1 (2026-12-31)
 
 - Hotkeys work right after you turn the computer on: OurSnip now starts with Windows and waits in the tray. You can switch this off under About.

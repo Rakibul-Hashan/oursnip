@@ -567,13 +567,28 @@ fn start_capture(
     fps: u32,
     cursor: bool,
 ) -> Result<windows_capture::capture::CaptureControl<Grabber, String>, String> {
-    let interval = MinimumUpdateIntervalSettings::Custom(Duration::from_micros(1_000_000 / u64::from(fps)));
-    // Choosing the cursor/border needs Windows 10 2004+ (border: Windows 11).
-    // If the system refuses, try again with its defaults.
-    let wanted_cursor = if cursor { CursorCaptureSettings::WithCursor } else { CursorCaptureSettings::WithoutCursor };
-    let attempts = [(wanted_cursor, true), (CursorCaptureSettings::Default, false)];
+    use windows_capture::graphics_capture_api::GraphicsCaptureApi as Api;
+    // Windows 10 misses some of these settings, and asking for a missing one makes
+    // the start fail: cursor needs 2004+, border and update interval Windows 11.
+    // Without an interval Windows sends every change; the encoder keeps the frame rate.
+    let has = |supported: Result<bool, _>| supported.unwrap_or(false);
+    let interval = if has(Api::is_minimum_update_interval_supported()) {
+        MinimumUpdateIntervalSettings::Custom(Duration::from_micros(1_000_000 / u64::from(fps)))
+    } else {
+        MinimumUpdateIntervalSettings::Default
+    };
+    let wanted_cursor = match (has(Api::is_cursor_settings_supported()), cursor) {
+        (false, _) => CursorCaptureSettings::Default,
+        (true, true) => CursorCaptureSettings::WithCursor,
+        (true, false) => CursorCaptureSettings::WithoutCursor,
+    };
+    // If the system still refuses, try again with nothing but its defaults.
+    let attempts = [
+        (wanted_cursor, has(Api::is_border_settings_supported()), interval),
+        (CursorCaptureSettings::Default, false, MinimumUpdateIntervalSettings::Default),
+    ];
     let mut last_error = String::new();
-    for (cursor, choose_border) in attempts {
+    for (cursor, choose_border, interval) in attempts {
         let border = |preferred| if choose_border { preferred } else { DrawBorderSettings::Default };
         let result = match &target {
             // Our own red outline marks the area, so no yellow system border.

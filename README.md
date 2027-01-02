@@ -131,7 +131,7 @@ After selecting an area, extra buttons appear on the left of the dock at the bot
 - Paused time is left out of the GIF. The mouse pointer is drawn in, which you can turn off in Settings.
 - Identical frames are merged, so recordings of a mostly still screen stay small.
 
-The dashed outline sits *outside* the recorded area, so clicks and scrolling reach the app underneath. On Windows 10 version 2004 and later, the outline and the bar never appear in your captures.
+The dashed outline sits *outside* the recorded area, so clicks and scrolling reach the app underneath. On Windows 10 version 2004 and later, the outline and the bar never appear in your captures. Windows 10 may draw its own yellow border around the screen or window while a video is recorded; only Windows 11 lets apps turn that off.
 
 ### Before a recording starts
 - After you select an area, nothing is recorded yet. Move or resize the area with its handles.

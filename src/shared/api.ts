@@ -286,7 +286,7 @@ const mockInvoke = async (cmd: string, args?: unknown): Promise<unknown> => {
         resolvedVideoDir: "C:\\Users\\you\\Videos\\OurSnip",
         settingsFile: "C:\\Users\\you\\AppData\\Roaming\\app.oursnip.desktop\\settings.json",
         hotkeyErrors: [],
-        version: "0.10.1",
+        version: "0.10.2",
         justUpdated: new URLSearchParams(location.search).has("updated"),
       } satisfies SettingsPayload;
     case "save_settings":
@@ -319,7 +319,7 @@ const mockInvoke = async (cmd: string, args?: unknown): Promise<unknown> => {
     case "check_update":
       return {
         state: "available",
-        current: "0.10.1",
+        current: "0.10.2",
         version: "0.10.2",
         notes: "Faster scrolling capture\nBug fixes",
         progress: null,

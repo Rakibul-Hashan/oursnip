@@ -6,6 +6,13 @@ export type Release = { version: string; date: string; changes: string[] };
 /** Newest first; the first one is the running version. */
 export const RELEASES: Release[] = [
   {
+    version: "0.10.2",
+    date: "2 Jan 2027",
+    changes: [
+      "Fixed: video recording did not start on Windows 10 and some versions of Windows 11.",
+    ],
+  },
+  {
     version: "0.10.1",
     date: "31 Dec 2026",
     changes: [
