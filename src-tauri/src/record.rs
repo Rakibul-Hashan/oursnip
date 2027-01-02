@@ -8,6 +8,7 @@
 )]
 
 use crate::{
+    scene::{Scene, Source},
     settings::Settings,
     state::{AppState, MonitorGeom},
 };
@@ -22,7 +23,7 @@ const EDGE_PREFIX: &str = "recedge-";
 
 /// Recording-bar size in logical (CSS) pixels — keep in sync with recbar.css.
 /// They include a transparent margin for the shadow: 12 px, for the circle 6 px.
-const BAR_FULL: (f64, f64) = (526.0, 92.0);
+const BAR_FULL: (f64, f64) = (570.0, 92.0);
 const BAR_DOT: (f64, f64) = (56.0, 56.0);
 
 /// Big 3-2-1 in the middle of the area.
@@ -142,6 +143,17 @@ pub struct Job {
     /// Video of one window (HWND) instead of a screen region.
     #[cfg_attr(not(windows), allow(dead_code))]
     pub window: Option<isize>,
+    /// Video of several windows and screens.
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub scene: Option<Scene>,
+}
+
+/// What a recording shows.
+enum What {
+    /// An area of a screen, or all of it.
+    Area,
+    Window(isize),
+    Scene(Scene),
 }
 
 impl Job {
@@ -330,6 +342,7 @@ pub fn move_area(app: &AppHandle, start: bool, dx: i32, dy: i32) {
     drop(slot);
     let p = place.geom.position;
     crate::webcam::move_stage(app, p.x + place.region.x as i32, p.y + place.region.y as i32);
+    crate::tools::move_area(app, p.x + place.region.x as i32, p.y + place.region.y as i32);
     for (i, (x, y, w, h)) in edge_rects(place.geom, place.region).into_iter().enumerate() {
         if let Some(edge) = app.get_webview_window(&format!("{EDGE_PREFIX}{i}")) {
             let _ = edge.set_position(PhysicalPosition::new(x, y));
@@ -502,6 +515,7 @@ pub fn set_bar_mode(app: &AppHandle, mode: BarMode) {
     if mode == BarMode::Hidden {
         let _ = bar.hide();
         hide_frame(app); // vanish completely
+        crate::tools::tuck(app);
         return;
     }
     let _ = bar.emit_to(RECBAR, "rec:mode", mode.as_str());
@@ -528,6 +542,7 @@ pub fn set_bar_mode(app: &AppHandle, mode: BarMode) {
     let _ = bar.show();
     if mode == BarMode::Dot {
         hide_frame(app); // only the circle stays
+        crate::tools::tuck(app);
         guard_dot(app);
     } else if busy && place.outline {
         show_edges(app, &place);
@@ -590,38 +605,50 @@ fn guard_dot(app: &AppHandle) {
             .iter()
             .any(|l| app.get_webview_window(l).is_some_and(|w| w.is_visible().unwrap_or(false)));
         if !hidden && !covered {
-            raise(&app);
+            raise(&app, &[RECBAR]);
         }
     });
 }
 
+/// Put these windows in front of the other ones that are always on top, in this
+/// order, without giving them the keyboard.
 #[cfg(all(windows, feature = "video-recording"))]
-fn raise(app: &AppHandle) {
+pub fn raise(app: &AppHandle, labels: &[&str]) {
     use windows::Win32::{
         Foundation::HWND,
         UI::WindowsAndMessaging::{
             SetWindowPos, HWND_TOPMOST, SWP_ASYNCWINDOWPOS, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
         },
     };
-    let Some(hwnd) = app.get_webview_window(RECBAR).and_then(|w| w.hwnd().ok()) else { return };
-    // SAFETY: plain window call; a handle that is gone only makes it fail.
-    let _ = unsafe {
-        SetWindowPos(
-            HWND(hwnd.0 as _),
-            Some(HWND_TOPMOST),
-            0,
-            0,
-            0,
-            0,
-            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS,
-        )
-    };
+    for label in labels {
+        let Some(hwnd) = app
+            .get_webview_window(label)
+            .filter(|w| w.is_visible().unwrap_or(false))
+            .and_then(|w| w.hwnd().ok())
+        else {
+            continue;
+        };
+        // SAFETY: plain window call; a handle that is gone only makes it fail.
+        let _ = unsafe {
+            SetWindowPos(
+                HWND(hwnd.0 as _),
+                Some(HWND_TOPMOST),
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS,
+            )
+        };
+    }
 }
 
 #[cfg(not(all(windows, feature = "video-recording")))]
-fn raise(app: &AppHandle) {
-    if let Some(w) = app.get_webview_window(RECBAR) {
-        let _ = w.set_always_on_top(true);
+pub fn raise(app: &AppHandle, labels: &[&str]) {
+    for label in labels {
+        if let Some(w) = app.get_webview_window(label) {
+            let _ = w.set_always_on_top(true);
+        }
     }
 }
 
@@ -774,7 +801,7 @@ fn feature_name(kind: Kind) -> &'static str {
 }
 
 /// Record a region of the monitor the overlay was shown on.
-pub fn start(app: &AppHandle, kind: Kind, region: Region) -> Result<(), String> {
+pub fn start(app: &AppHandle, kind: Kind, region: Region, hide: &[Region]) -> Result<(), String> {
     if !feature_enabled(kind) {
         return Err(format!("This build does not include {}", feature_name(kind)));
     }
@@ -788,7 +815,7 @@ pub fn start(app: &AppHandle, kind: Kind, region: Region) -> Result<(), String> 
     if region.x.saturating_add(region.w) > mw || region.y.saturating_add(region.h) > mh {
         return Err("Selected area is outside the screen".into());
     }
-    launch(app, kind, geom, region, None)
+    launch(app, kind, geom, region, What::Area, hide)
 }
 
 /// Video of a whole monitor or of one window, started without the overlay.
@@ -798,10 +825,35 @@ pub fn start_video(app: &AppHandle, geom: MonitorGeom, window: Option<isize>) ->
         return Err(format!("This build does not include {}", feature_name(Kind::Video)));
     }
     let full = Region { x: 0, y: 0, w: geom.size.width, h: geom.size.height };
-    launch(app, Kind::Video, geom, full, window)
+    launch(app, Kind::Video, geom, full, window.map_or(What::Area, What::Window), &[])
 }
 
-fn launch(app: &AppHandle, kind: Kind, geom: MonitorGeom, region: Region, window: Option<isize>) -> Result<(), String> {
+/// One video of several windows and screens. `geom`: the screen for the toolbar.
+pub fn start_scene(app: &AppHandle, geom: MonitorGeom, scene: Scene) -> Result<(), String> {
+    if !feature_enabled(Kind::Video) {
+        return Err(format!("This build does not include {}", feature_name(Kind::Video)));
+    }
+    let full = Region { x: 0, y: 0, w: geom.size.width, h: geom.size.height };
+    launch(app, Kind::Video, geom, full, What::Scene(scene), &[])
+}
+
+fn launch(
+    app: &AppHandle,
+    kind: Kind,
+    geom: MonitorGeom,
+    region: Region,
+    what: What,
+    hide: &[Region],
+) -> Result<(), String> {
+    let (window, scene) = match what {
+        What::Area => (None, None),
+        What::Window(id) => (Some(id), None),
+        What::Scene(scene) => (None, Some(scene)),
+    };
+    let on_screen = window.is_none() && scene.is_none();
+    if kind == Kind::Video {
+        crate::system::check_video()?;
+    }
     let state = app.state::<AppState>();
     if state.rec_busy.swap(true, Ordering::SeqCst) {
         return Err("A recording is already running".into());
@@ -811,7 +863,7 @@ fn launch(app: &AppHandle, kind: Kind, geom: MonitorGeom, region: Region, window
     state.rec_pause.store(false, Ordering::SeqCst);
     let settings = state.settings.lock().unwrap().clone();
 
-    let place = BarPlace { geom, region, work: work_area(app, geom), outline: window.is_none() };
+    let place = BarPlace { geom, region, work: work_area(app, geom), outline: on_screen };
     *state.bar_place.lock().unwrap() = Some(place);
     // Scrolling capture starts at once: the area must not be touched anyway.
     let countdown = if kind == Kind::Scroll { 0 } else { settings.rec_countdown };
@@ -838,17 +890,31 @@ fn launch(app: &AppHandle, kind: Kind, geom: MonitorGeom, region: Region, window
         show_edges(app, &place);
         show_grip(app, &place);
     }
-    // (One window is recorded without what lies on it, so without the webcam.)
-    if kind != Kind::Scroll && window.is_none() {
-        crate::webcam::set_stage(app, geom, region);
-    } else {
-        crate::webcam::clear_stage(app);
+    // The webcam lies on what is recorded. A recording of windows does not contain
+    // what lies on them, so there it is drawn in.
+    let screen = screen_rect(geom);
+    match (&scene, window) {
+        _ if kind == Kind::Scroll => crate::webcam::clear_stage(app),
+        (None, None) => crate::webcam::set_stage(app, geom, region),
+        (Some(s), _) => {
+            let has_screen = s.sources.iter().any(|s| matches!(s, Source::Monitor(_)));
+            crate::webcam::stage_at(app, geom, screen, !has_screen);
+        }
+        (None, Some(id)) => {
+            let at = crate::tools::window_rect(id).unwrap_or(screen);
+            crate::webcam::stage_at(app, geom, at, true);
+        }
+    }
+    // With several sources a place on the screen has no fixed place in the picture, so
+    // hiding would not be reliable: there are no tools then.
+    if kind != Kind::Scroll && scene.is_none() {
+        crate::tools::begin(app, geom, region, on_screen, hide);
     }
     crate::tray::set_recording(app, true);
     crate::hotkeys::set_recording(app, true);
     let bar_mode = if kind == Kind::Scroll { BarMode::Full } else { BarMode::parse(&settings.rec_bar) };
 
-    let job = Job { app: app.clone(), geom, region, settings, window };
+    let job = Job { app: app.clone(), geom, region, settings, window, scene };
     std::thread::spawn(move || {
         let app = job.app.clone();
         let go = if countdown > 0 {
@@ -874,6 +940,7 @@ fn launch(app: &AppHandle, kind: Kind, geom: MonitorGeom, region: Region, window
         crate::hotkeys::set_recording(&app, false);
         hide_frame(&app);
         crate::webcam::clear_stage(&app);
+        crate::tools::end(&app);
         if !matches!(result, Ok(None)) {
             // Saved or failed: the full bar comes back to say so.
             set_bar_mode(&app, BarMode::Full);

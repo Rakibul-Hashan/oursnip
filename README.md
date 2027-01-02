@@ -29,7 +29,9 @@ Press a key, select an area, and capture it the way you need.
 - [Keyboard shortcuts](#keyboard-shortcuts)
 - [Scrolling capture and GIF recording](#scrolling-capture-and-gif-recording)
 - [Text from the screen](#text-from-the-screen)
+- [Logo and text](#logo-and-text)
 - [Settings](#settings)
+- [Windows versions and accessibility](#windows-versions-and-accessibility)
 - [Automatic updates](#automatic-updates)
 - [Troubleshooting](#troubleshooting)
 - [Building from source](#building-from-source)
@@ -51,6 +53,10 @@ Press a key, select an area, and capture it the way you need.
 - **GIF recording.** Record any area to GIF. Pause, resume, stop, or cancel from a small bar.
 - **Video recording (MP4).** Record an area, a whole screen, or one window, with system sound and microphone. Choose the resolution (480p up to 4K), frame rate and quality, including **Original**, which keeps every pixel of the screen; H.264 or HEVC through Windows' built-in encoders, so nothing heavy is bundled. A recorded window keeps recording while other windows cover it.
 - **Set up before you start.** A bar with the area, screen or window, sound, microphone, pointer, quality and timer appears before every recording.
+- **Hide things while recording.** Cover an account number or a name in the video or GIF while you still see it. See [Tools during a recording](#tools-during-a-recording).
+- **Draw while recording.** Pen, marker, arrow, box and text on the screen.
+- **Several at once.** Up to four screens and windows in one video.
+- **Logo and text.** Your logo or a line of text in a corner of every screenshot, GIF and video.
 - **Mouse and keys on screen.** Highlight the pointer and every click, show the keys you press, zoom in and follow the mouse, and add a click sound. Made for tutorials.
 - **Recent.** Everything you captured in one window: open, copy, show in folder, delete.
 - **Simple or Advanced.** The app starts with the options most people need. One switch shows the rest.
@@ -62,7 +68,7 @@ Press a key, select an area, and capture it the way you need.
 ## Install
 
 1. Download the latest installer, **`OurSnip-Setup-x64.exe`**, from [Releases](https://github.com/Rakibul-Hashan/oursnip/releases/latest) or from [oursnip.vercel.app](https://oursnip.vercel.app).
-2. Run it. If Windows SmartScreen shows *"Windows protected your PC"*, click **More info → Run anyway**. This appears because the installer is not code-signed yet. It does not mean the file is harmful.
+2. Run it. If Windows SmartScreen shows *"Windows protected your PC"*, click **More info → Run anyway**. This appears because the installer is not code-signed yet. It does not mean the file is harmful. The installer then opens in front of your other windows.
 3. OurSnip starts in the system tray, next to the clock (left-click it for all capture modes). Press <kbd>PrtSc</kbd> to take your first screenshot.
 
 **Requirements:** Windows 10 or 11 (64-bit). WebView2 is used, and it is already included in Windows 10 and 11.
@@ -108,6 +114,7 @@ All of the above can be changed or switched off in Settings → Hotkeys. The key
 | Mouse wheel | Change line width or text size |
 | <kbd>Shift</kbd> + drag | Snap lines to 45°, draw perfect squares and circles |
 | Arrow keys | Move the selection by 1 px (10 px with <kbd>Shift</kbd>) |
+| Double-click a text | Change it (with the Text tool, one click). Drag it to move it |
 | Right-click | Drop the tool, then the selection, then close |
 | <kbd>Esc</kbd> | Close |
 
@@ -138,6 +145,22 @@ The dashed outline sits *outside* the recorded area, so clicks and scrolling rea
 - Set the options in the bar at the bottom: area, full screen, another screen or one window; computer sound; which microphone; pointer; quality; timer. They are remembered.
 - **Start** counts 3-2-1 in the middle of the area. To skip the bar, turn it off in Settings → *Recording* (Advanced).
 
+### Tools during a recording
+<p align="center">
+  <img src="docs/screenshots/tools.png" alt="The tools bar during a recording: two parts of a page are hidden, with an arrow and a text drawn next to them" width="820">
+</p>
+
+Open the tools with the brush on the recording toolbar. The bar itself is never recorded.
+
+- **Hide a part:** drag over it. The recording shows pixels, a blur or a solid colour there; on your screen it stays readable inside a red frame. Move the part, drag its corner, or remove it with ✕, all while recording.
+- To hide something from the very first picture, use the crossed-out eye (<kbd>B</kbd>) in the bar before the recording.
+- **On the window** makes new parts move with the window under them. **On the screen** leaves them where they are.
+- **Draw and write:** pen, marker, arrow, box and text in six colours. Click a text again to change it. <kbd>Esc</kbd> or a right-click gives you the normal mouse back; <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes.
+- A recording of a single window can hide parts, but not show drawings, because it contains only that window. In a recording of several sources the tools are not available.
+
+> [!CAUTION]
+> Use **Solid** for passwords and numbers: pixels and blur can sometimes be guessed. Hiding does not follow content that scrolls inside a window, so scroll first and then hide. Check the recording before you share it.
+
 ### Mouse and keys
 Turn these on in Settings → *Mouse and keys*, or with the wand button in the bar before a recording.
 
@@ -160,7 +183,7 @@ Turn these on in Settings → *Mouse and keys*, or with the wand button in the b
 - **Shape:** circle, square, rectangle, portrait, hexagon or a soft shape. Mirroring and a white border can be switched on and off.
 - **Move** it by dragging. **Resize** it by dragging a corner or with the mouse wheel. Both work before and during the recording. It always stays inside the recorded area, and goes along when you move that.
 - Point at the picture for its buttons. They are never recorded.
-- It works for an area and for a whole screen. A recording of one window contains only that window, so no webcam. With **Zoom and follow the mouse**, the webcam is zoomed like the rest of the picture.
+- It works for an area, a whole screen, a window and several at once. With **Zoom and follow the mouse**, the webcam is zoomed like the rest of the picture.
 - No picture? Allow the camera in Windows Settings → *Privacy* → *Camera* (also for desktop apps), and close other apps that use it.
 
 ### Recording toolbar
@@ -175,6 +198,7 @@ Turn these on in Settings → *Mouse and keys*, or with the wand button in the b
 ### Video recording
 - **An area:** select it in the editor and click the video-camera button.
 - **A whole screen or one window:** left-click the tray icon → **Window** (or right-click → **Record video…**), pick a screen or window, then **Start recording**.
+- **Several at once:** in the same window choose **Several at once** and pick two to four screens or windows, in the order you want them. Layouts: side by side, grid, or one big with the others small on the right.
 - Stop with **Stop** on the bar or by pressing your capture hotkey again. Videos are saved to `Videos\OurSnip` unless you choose another folder.
 - A window keeps recording while you work in other windows, but not while it is minimized (Windows stops drawing minimized windows).
 - For the sharpest picture choose **Original**: the video has exactly the size of what you record. Any resolution below your screen's makes small text softer. Set a window to its final size before you start.
@@ -198,6 +222,10 @@ Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>T</kbd> anywhere and drag over the tex
 **Small and private.** The first time, OurSnip downloads the reader and the languages once (9 MB in total, less if you turn languages off in Settings). After that it works offline. Pictures never leave your computer.
 
 **Good to know:** printed text on a screen is read best. Very blurry video text may have mistakes. Handwriting is not supported, and neither are formulas with stacked fractions or matrices: signs are read line by line. Urdu in the Nastaliq style is harder than in the Naskh style.
+
+## Logo and text
+
+Settings → *Logo and text*: choose a logo (PNG, JPG, WebP or SVG), write a line or two in any language, and pick the place, size and strength. Switch it on separately for screenshots, GIFs and videos. The screenshot editor shows it before you save.
 
 ## Settings
 
@@ -225,16 +253,35 @@ Options marked *Advanced* appear after you switch to **Advanced** at the bottom 
 | GIF recording | Show/hide the button, frames per second, maximum length, show the pointer |
 | Video recording | Show/hide the button, resolution, frames per second, quality, codec, system sound, microphone, pointer, videos folder |
 | Mouse and keys | Highlight, pressed keys, zoom, click sound. *Advanced:* how close the zoom goes |
+| Logo and text | Logo, text, colour, place, size, strength; separately for screenshots, GIFs and videos |
 | Upload | Your free [ImgBB API key](https://api.imgbb.com/), which enables Upload and Search similar |
 | Updates | Check now, install updates, automatic checks on or off, version history, what is planned |
 | Recording | Countdown, toolbar / small circle / hidden, ask before discarding. *Advanced:* options bar, big countdown, dashed line, pulse, Move pill |
 | Theme | Light or dark. The switch is at the bottom of the Settings sidebar and in the quick-access panel |
-| About and support | Start with Windows (on by default, so the hotkeys always work), links to the author |
+| About and support | Start with Windows (on by default, so the hotkeys always work), what works on your version of Windows, links to the author |
 
 Settings are stored in `%APPDATA%\app.oursnip.desktop\settings.json`, together with a backup copy. They are kept across updates.
 
 > [!IMPORTANT]
 > Uploaded images are public to anyone who has the link.
+
+## Windows versions and accessibility
+
+**Settings → About and support → This computer** shows what works on your PC. In general:
+
+| Windows | Screenshots, GIF, text | Video | Good to know |
+|---|---|---|---|
+| 11 (64-bit) | Yes | Yes | Everything works |
+| 10, version 2004 and later | Yes | Yes | Windows draws a yellow border around the recorded screen (not in the video) |
+| 10, version 1903 and 1909 | Yes | Yes | Windows cannot leave the toolbar out of a recording of the whole screen |
+| 10, version 1709 to 1809 | Yes | No | Video needs version 1903 |
+| N and KN editions | Yes | With Microsoft's free Media Feature Pack | Settings → Apps → Optional features |
+| Windows 11 on ARM | Yes | Yes | Runs through Windows' own x64 emulation |
+| 32-bit Windows, Windows 10 on ARM, 8.1 and older | No | No | The installer tells you |
+
+This table comes from Microsoft's documentation and from checking which system functions OurSnip needs. Not every version was tried on a real PC; please [report](https://github.com/Rakibul-Hashan/oursnip/issues) what does not work, with the text from **Copy details**.
+
+**Accessibility:** every control can be reached with the keyboard and has a name for screen readers. Windows contrast themes, reduced motion and display scaling are respected. Selecting an area needs a mouse, pen or touch; <kbd>Ctrl</kbd>+<kbd>A</kbd> selects the whole screen and the arrow keys move a selection.
 
 ## Automatic updates
 
@@ -340,7 +387,7 @@ Create the key pair once with `npx tauri signer generate -w "%USERPROFILE%\.taur
    git tag vX.Y.Z
    git push origin vX.Y.Z
    ```
-3. After about 10 minutes, the release appears with:
+3. After about 40 minutes, the release appears with:
    - the installer, plus a fixed-name copy `OurSnip-Setup-x64.exe` for the website,
    - its `.sig` signature,
    - `latest.json`.
@@ -358,6 +405,8 @@ ocr/                            The reader and its languages, downloaded by the 
 src/settings/                   App window: home, recent files, settings, hotkey recorder
 src/recbar/                     Recording toolbar (dock)
 src/launcher/, src/alert/       Quick-access panel and alert dialog
+src/rectools/                   Tools bar during a recording
+src/recboard/, src/recshield/   Drawings and hidden parts on the recorded area
 src/recgrip/, src/recframe/     "Move" pill and dashed outline of a recorded area
 src/countdown/                  Big 3-2-1 before a recording
 src/picker/                     Screen / window picker for video
@@ -369,6 +418,10 @@ src-tauri/src/
   history.rs      Recent files: list, previews, copy, delete
   hotkeys.rs      Global hotkeys
   record.rs       Recording bar, outline and job control
+  tools.rs        Hidden parts, drawing board and tools bar (unit-tested)
+  mark.rs         Logo and text on captures (unit-tested)
+  scene.rs        Layouts for several screens and windows (unit-tested)
+  system.rs       What this version of Windows can do (unit-tested)
   webcam.rs       Webcam window: place, size, shape, its buttons (unit-tested)
   effects.rs      Mouse and key effects: camera, drawing, click sound (unit-tested)
   input.rs        Mouse and keyboard watcher while recording (Windows hooks)
@@ -383,6 +436,7 @@ src-tauri/src/
   panels.rs       Quick-access panel and alert windows
   output.rs       PNG/JPG encoding, saving, clipboard
   settings.rs     Settings file with backup and recovery
+src-tauri/windows/hooks.nsh     Installer: comes to the front, checks the Windows version
 website/                        Marketing site (deployed separately on Vercel)
 ```
 
@@ -402,6 +456,7 @@ See [CHANGELOG.md](CHANGELOG.md).
 
 - Windows only for now. The code is cross-platform, but macOS still needs menu-bar overlay handling and Screen Recording permission. A Mac build is planned.
 - With several monitors, only the monitor under the mouse is captured.
+- Hidden parts follow a window, not the content that scrolls inside it.
 - Content that changes while scrolling (animations, lazy loading) can produce imperfect scrolling captures.
 
 See [`docs/LIGHTSHOT_FEATURES.md`](docs/LIGHTSHOT_FEATURES.md) for a feature comparison with Lightshot.

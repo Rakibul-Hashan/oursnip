@@ -579,3 +579,104 @@ body {
   margin: 0;
   accent-color: var(--accent);
 }
+
+/* Logo and text */
+.mark-preview {
+  display: block;
+  width: 100%;
+  margin-bottom: 8px;
+  border-radius: 16px;
+}
+
+.card textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--well);
+  color: var(--text);
+  font: inherit;
+  resize: vertical;
+}
+
+.card textarea:focus-visible {
+  outline: 2px solid var(--focus);
+}
+
+.corners {
+  display: grid;
+  grid-template-columns: repeat(3, 30px);
+  gap: 4px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.corners label {
+  position: relative;
+  display: grid;
+  height: 24px;
+  cursor: pointer;
+}
+
+.corners input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.corners i {
+  border-radius: 7px;
+  background: var(--track);
+}
+
+.corners label:hover i {
+  background: var(--glass-hover);
+}
+
+.corners input:checked + i {
+  background: var(--accent);
+}
+
+.corners input:focus-visible + i {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* This computer */
+.system-name {
+  margin-bottom: 6px;
+}
+
+.check {
+  display: flex;
+  gap: 12px;
+  padding: 9px 0;
+}
+
+.check small {
+  display: block;
+  margin-top: 2px;
+}
+
+.check__icon {
+  flex: none;
+  color: var(--ok);
+}
+
+.check[data-state="limited"] .check__icon {
+  color: var(--warn);
+}
+
+.check[data-state="missing"] .check__icon {
+  color: var(--danger);
+}
+
+.check__icon svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+}

@@ -12,6 +12,9 @@
     "recgrip",
     "webcam",
     "webcamctl",
+    "recboard",
+    "recshield",
+    "rectools",
     "recedge-*",
     "countdown"
   ],

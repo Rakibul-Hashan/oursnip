@@ -2,6 +2,20 @@
 
 All notable changes to OurSnip. The app shows the same list under **Updates**.
 
+## 0.12.0 (2027-01-02)
+
+- Hide things in your recordings: drag over an account number or a name and it becomes pixels, a blur or a solid colour. Only the recording hides it; you still see it. It can move with its window.
+- Tools during a recording: open them with the brush on the toolbar to hide, draw, point with arrows and write on the screen.
+- Your logo and text in a corner of screenshots, GIFs and videos. Set it up once under “Logo and text”.
+- Record several screens and windows in one video: side by side, as a grid, or one big with the others small.
+- The webcam now also works when you record a window.
+- Edit text again: double-click it in the editor to change it, or drag it somewhere else.
+- Double-click the tray icon to open the app.
+- The installer comes to the front after “Run anyway”.
+- Fixed: OurSnip did not start on Windows N, KN and some Servers, which come without Microsoft’s media files. It now starts there, and tells you what video recording needs.
+- See what works on your version of Windows under About and support.
+- Windows contrast themes are supported: switches, sliders and chosen buttons are visible in them.
+
 ## 0.11.0 (2027-01-02)
 
 - Webcam in your recordings: a circle, square, rectangle, portrait, hexagon or soft shape, with or without a white border.

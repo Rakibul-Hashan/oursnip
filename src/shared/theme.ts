@@ -4,6 +4,7 @@
  */
 import "./theme.css";
 import "./select.css";
+import "./contrast.css";
 import { invoke, isTauri, listen } from "./api";
 
 export type Theme = "dark" | "light";

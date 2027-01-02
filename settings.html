@@ -175,7 +175,7 @@
           <div class="card" id="webcam">
             <h2>Webcam</h2>
             <p class="note">
-              Your picture in a corner of the recording, for an area or a whole screen. Drag it to move it, drag a corner
+              Your picture in a corner of the recording. Drag it to move it, drag a corner
               or use the mouse wheel to resize it, also while you record. Point at it for more buttons; those are never
               recorded.
             </p>
@@ -227,6 +227,43 @@
             You can also change these in the bar that appears before a recording. GIFs show the mouse and keys; zoom and
             click sound are for videos. Keys are only watched while you record with “Show pressed keys” on, and never
             stored.
+          </p>
+        </section>
+
+        <!-- -------------------------------------------------- logo and text -->
+        <section class="pane" data-pane="mark" data-tint="pink" data-title="Logo and text" data-icon="addImage">
+          <div class="card">
+            <h2>Add to</h2>
+            <label class="switch"><span>Screenshots</span><input id="markShots" type="checkbox" /></label>
+            <label class="switch"><span>GIFs</span><input id="markGifs" type="checkbox" /></label>
+            <label class="switch"><span>Videos</span><input id="markVideos" type="checkbox" /></label>
+            <p class="note is-warning" id="markProblem" role="status" hidden></p>
+          </div>
+          <div class="card">
+            <h2>What and where</h2>
+            <canvas class="mark-preview" id="markPreview" width="960" height="540" role="img"></canvas>
+            <div class="row">
+              <span>Logo<small>A PNG with a clear background looks best</small></span>
+              <span class="update-actions">
+                <button type="button" class="btn btn--ghost" id="markRemove" hidden>Remove</button>
+                <button type="button" class="btn" id="markChoose">Choose…</button>
+                <input id="markFile" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" aria-label="Logo file" hidden />
+              </span>
+            </div>
+            <label class="row row--stack">
+              <span>Text<small>Your name, website or anything else, in any language</small></span>
+              <textarea id="markText" rows="2" maxlength="200" placeholder="yourwebsite.com"></textarea>
+            </label>
+            <label class="row"><span>Text colour</span><input id="markColor" type="color" /></label>
+            <div class="row">
+              <span id="markCornerLabel">Place</span>
+              <div class="corners" id="markCorner" role="radiogroup" aria-labelledby="markCornerLabel"></div>
+            </div>
+            <label class="row"><span>Size</span><input id="markSize" type="range" min="5" max="50" /></label>
+            <label class="row"><span>Strength</span><input id="markOpacity" type="range" min="10" max="100" step="5" /></label>
+          </div>
+          <p class="note">
+            It is added when the picture or recording is saved. In the screenshot editor you see it before you save.
           </p>
         </section>
 
@@ -329,6 +366,12 @@
           </div>
           <div class="card">
             <label class="switch"><span>Always ready: start with Windows<small>Without this, hotkeys only work after you have opened OurSnip</small></span><input id="autostart" type="checkbox" /></label>
+          </div>
+          <div class="card">
+            <h2>This computer</h2>
+            <p class="muted system-name" id="system-name"></p>
+            <div id="system"></div>
+            <button type="button" class="btn btn--ghost" id="system-copy">Copy details</button>
           </div>
           <p class="note" data-adv>
             Settings are kept in <code id="settings-file"></code> with a backup copy, and survive updates.

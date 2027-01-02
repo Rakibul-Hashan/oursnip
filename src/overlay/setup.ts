@@ -15,6 +15,8 @@ export type SetupSource = { type: "area" } | { type: "full" } | { type: "window"
 type Hooks = {
   /** Source picked: the editor changes the selection or hands over to the window list. */
   onSource: (source: SetupSource) => void;
+  /** Mark parts that the recording hides. */
+  onHide: (on: boolean) => void;
   onStart: () => void;
   onCancel: () => void;
 };
@@ -88,6 +90,7 @@ export class SetupBar {
     parts.push(
       this.effectsButton(settings),
       this.webcamButton(),
+      this.hideButton(),
       this.field("timer", "Timer", TIMERS.map((t) => [String(t), t ? `${t} s` : "No timer"]), String(settings.recCountdown), (v) => ({
         recCountdown: Number(v),
       })),
@@ -224,6 +227,34 @@ export class SetupBar {
     const box = make("span", "setup__effects-box");
     box.append(b, panel);
     return box;
+  }
+
+  private hideTile: HTMLButtonElement | null = null;
+  private hideCount: HTMLElement | null = null;
+
+  private hideButton(): HTMLElement {
+    const b = make("button", "dock__tile");
+    b.type = "button";
+    b.innerHTML = ICONS.hidePart;
+    const count = make("span", "badge-count");
+    b.append(count);
+    b.addEventListener("click", () => this.hooks.onHide(b.getAttribute("aria-pressed") !== "true"));
+    this.hideTile = b;
+    this.hideCount = count;
+    this.showHide(false, 0);
+    return b;
+  }
+
+  /** Marking is on or off, and how many parts there are. */
+  showHide(on: boolean, count: number): void {
+    const b = this.hideTile;
+    if (!b || !this.hideCount) return;
+    b.classList.toggle("is-active", on);
+    b.setAttribute("aria-pressed", String(on));
+    b.title = on ? "Done hiding" : "Hide a part in the recording: drag over what nobody should see (B)";
+    b.setAttribute("aria-label", "Hide a part in the recording");
+    this.hideCount.textContent = String(count);
+    this.hideCount.hidden = count === 0;
   }
 
   /** Opens a small panel above the bar. */

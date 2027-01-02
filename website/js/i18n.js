@@ -79,8 +79,8 @@
     "vid.lead": "প্রথম screenshot থেকে video record করা পর্যন্ত, পুরোটা।",
 
     "next.title": "Open source,<br />আরও আসছে",
-    "next.lead": "সামনে এগুলো করার পরিকল্পনা আছে। আপনার idea বা code দিয়েও সাহায্য করতে পারেন।",
-    "next.hide": "Record করার সময় তথ্য লুকানো",
+    "next.lead": "প্রথম দুইটা 0.12 version-এ নতুন এসেছে। এরপর Mac version। আপনার idea বা code দিয়েও সাহায্য করতে পারেন।",
+    "next.hide": "Record করার সময় তথ্য লুকান",
     "next.hide.text": "Account number video-তে ঢাকা থাকবে, আপনি ঠিকই দেখবেন।",
     "next.logo": "সব capture-এ আপনার logo",
     "next.logo.text": "কোনায় logo বা এক লাইন লেখা, পরে edit করা লাগবে না।",

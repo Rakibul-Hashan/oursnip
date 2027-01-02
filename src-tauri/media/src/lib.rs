@@ -6,9 +6,13 @@
 mod nv12;
 #[cfg(windows)]
 mod encoder;
+#[cfg(windows)]
+mod mf;
 
 #[cfg(windows)]
 pub use encoder::Mp4Encoder;
+#[cfg(windows)]
+pub use mf::available;
 pub use nv12::bgra_to_nv12;
 
 /// 48 kHz stereo 16-bit is the only audio format used.

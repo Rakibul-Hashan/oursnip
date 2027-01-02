@@ -1,0 +1,122 @@
+/* Frames around the parts that are hidden in the recording. Never recorded. */
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  font: 600 11px/1 var(--font);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#shield {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+}
+
+#shield.is-active {
+  background: rgba(10, 12, 16, 0.16);
+  cursor: crosshair;
+}
+
+.part {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  border: 2px dashed #ff4d5e;
+  border-radius: 4px;
+  /* Stripes, so it is clear that the content stays visible only here. */
+  background: repeating-linear-gradient(135deg, rgba(255, 77, 94, 0.16) 0 6px, transparent 6px 14px);
+  pointer-events: none;
+}
+
+.is-active .part {
+  cursor: move;
+  pointer-events: auto;
+}
+
+.part__label {
+  position: absolute;
+  bottom: 100%;
+  left: -2px;
+  padding: 4px 7px;
+  border-radius: 6px 6px 6px 0;
+  background: #d9283a;
+  color: #fff;
+  white-space: nowrap;
+}
+
+.part.is-top .part__label {
+  top: 0;
+  bottom: auto;
+  border-radius: 0 0 6px;
+}
+
+.part__remove,
+.part__size {
+  display: none;
+  position: absolute;
+}
+
+.is-active .part__remove {
+  display: grid;
+  place-items: center;
+  top: -12px;
+  right: -12px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #d9283a;
+  color: #fff;
+  cursor: pointer;
+}
+
+.is-active .part.is-top .part__remove {
+  top: 2px;
+}
+
+.is-active .part.is-right .part__remove {
+  right: 2px;
+}
+
+.part__remove svg {
+  width: 10px;
+  height: 10px;
+}
+
+.is-active .part__size {
+  display: block;
+  right: -7px;
+  bottom: -7px;
+  width: 14px;
+  height: 14px;
+  border: 2px solid #fff;
+  border-radius: 4px;
+  background: #d9283a;
+  cursor: nwse-resize;
+}
+
+#hint {
+  display: none;
+  position: absolute;
+  top: 24px;
+  left: 50%;
+  margin: 0;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: rgba(20, 22, 26, 0.9);
+  color: #fff;
+  font-size: 13px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.is-active + #hint.is-empty {
+  display: block;
+}

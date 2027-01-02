@@ -14,13 +14,24 @@
           <button type="button" class="btn btn--ghost" id="refresh" title="Look for new windows">Refresh</button>
         </header>
         <div class="stack">
+          <div class="segments mode" id="mode" role="radiogroup" aria-label="How many to record">
+            <label><input type="radio" name="mode" value="one" checked /><span>One</span></label>
+            <label><input type="radio" name="mode" value="many" /><span>Several at once</span></label>
+          </div>
+
+          <section class="card" id="layout-card" hidden>
+            <h2>Layout</h2>
+            <div class="layouts" id="layouts" role="radiogroup" aria-label="Layout"></div>
+            <p class="note" id="layout-note"></p>
+          </section>
+
           <section class="card">
             <h2>Screen</h2>
             <div class="sources sources--screens" id="screens" role="listbox" aria-label="Screens"></div>
           </section>
 
           <section class="card">
-            <h2>Or one window</h2>
+            <h2 id="windows-title">Or one window</h2>
             <input class="filter" id="filter" type="search" placeholder="Filter by name or app" aria-label="Filter windows" />
             <div class="sources sources--windows" id="windows" role="listbox" aria-label="Windows"></div>
             <p class="note" id="no-windows" hidden>No windows match.</p>
@@ -36,7 +47,7 @@
 
           <section class="card" id="webcam">
             <h2>Webcam</h2>
-            <p class="note">It shows when you record a whole screen. Recording one window leaves it out.</p>
+            <p class="note">It is part of every recording, also of a single window.</p>
           </section>
 
           <section class="card">

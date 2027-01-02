@@ -2,6 +2,7 @@ import "../shared/theme";
 import "../shared/ui.css"; // before overlay.css, which clears the background
 import "./overlay.css";
 import { DEFAULT_SETTINGS, invoke, isTauri, listen, type OverlayConfig, type Settings } from "../shared/api";
+import { loadMark } from "../shared/mark";
 import { Actions } from "./actions";
 import { Editor } from "./editor";
 
@@ -23,6 +24,13 @@ const close = (): void => {
 const editor = new Editor(document.getElementById("app")!, (action) => void actions.run(action));
 const actions = new Actions(editor, () => settings, close);
 
+/** Logo and text for screenshots, if switched on. */
+const showMark = async (): Promise<void> => {
+  const wanted = settings.mark;
+  const stamp = wanted.shots ? await loadMark("stamp").catch(() => null) : null;
+  if (settings.mark === wanted) editor.setMark(stamp && { stamp, settings: wanted });
+};
+
 /**
  * Show the (still transparent) window right away — it looks exactly like the
  * desktop behind it — then pull the frame from Rust and paint it, so the screen
@@ -38,6 +46,7 @@ const openCapture = async (): Promise<void> => {
     settings = cfg.settings;
     await ready;
     editor.open(frame, cfg);
+    void showMark();
   } catch (e) {
     console.error("Could not open capture", e);
     close();
@@ -55,6 +64,7 @@ if (isTauri()) {
       const cfg = await invoke<OverlayConfig>("overlay_config");
       settings = cfg.settings;
       editor.open(frame, cfg);
+      void showMark();
       await invoke("overlay_ready");
     })
     .catch(() => {

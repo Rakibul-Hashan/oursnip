@@ -6,7 +6,7 @@
 //! frame, which keeps GIFs of mostly-static screens small.
 
 use crate::{
-    effects::{Effects, Look, Pixels, Zoom},
+    effects::{hide, Effects, Look, Pixels, Zoom},
     input::Watcher,
     output,
     record::{Job, Outcome},
@@ -147,6 +147,7 @@ pub fn run(job: &Job) -> Result<Option<Outcome>, String> {
     let look = Look { zoom: Zoom::Off, ..Look::from_settings(s) };
     let watcher = look.visible().then(|| Watcher::start(look)).flatten();
     let effects = Effects::new(look);
+    let mut stamp = crate::mark::Stamp::load(&job.app, s, |m| m.gifs);
 
     // Pausing must not show up as a frozen stretch in the GIF, so frame times
     // are shifted back by the total time spent paused.
@@ -173,6 +174,11 @@ pub fn run(job: &Job) -> Result<Option<Outcome>, String> {
         match monitor.capture_region(at.x, at.y, w, h) {
             Ok(img) => {
                 let mut px = img.into_raw();
+                for c in crate::tools::covers(&job.app).into_iter().filter(|c| c.on_screen) {
+                    let (x, y) = (c.at.0 - origin.x - at.x as i32, c.at.1 - origin.y - at.y as i32);
+                    let part = (f64::from(x), f64::from(y), f64::from(c.at.2), f64::from(c.at.3));
+                    hide(&mut Pixels { px: &mut px, w, h, bgra: false }, part, c.style);
+                }
                 if s.gif_show_cursor {
                     if let Ok(c) = job.app.cursor_position() {
                         let cx = c.x.round() as i32 - origin.x - at.x as i32;
@@ -186,6 +192,9 @@ pub fn run(job: &Job) -> Result<Option<Outcome>, String> {
                     let input = watcher.snapshot(cursor, |x, y| (x - ox, y - oy));
                     let all = (0.0, 0.0, f64::from(w), f64::from(h));
                     effects.paint(&mut Pixels { px: &mut px, w, h, bgra: false }, &input, all, all, Instant::now());
+                }
+                if let Some(stamp) = &mut stamp {
+                    stamp.draw(&mut px, w, (0, 0, w, h), false);
                 }
                 if tx.send(Msg::Frame(px, tick - paused_total)).is_err() {
                     break; // encoder died; its error is reported below

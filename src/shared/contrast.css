@@ -1,0 +1,126 @@
+/*
+ * Windows contrast themes: Windows removes our colours and shadows and uses the ones the
+ * user chose. Everything that was only a colour gets an edge here, and everything that is
+ * on or chosen gets the highlight colour. `:root` lets these rules win over each page's own.
+ */
+@media (forced-colors: active) {
+  :root :is(.card, .dock, .bar, .setup, .setup__panel, .color-pop, .panel, .hint, .toast, .size-label, .alert) {
+    border: 1px solid CanvasText;
+    background: Canvas;
+  }
+
+  :root :is(.card, .dock, .bar, .btn, .rim)::before {
+    content: none;
+  }
+
+  :root :is(.btn:not(.btn--ghost), .dock__tile, .starter, .segments, .setup__field, .setup__start, .shape, .choice, .layouts span, .source__badge, .badge-count, .source__order, kbd) {
+    border: 1px solid ButtonBorder;
+  }
+
+  :root :is(.btn, .dock__tile, .starter, .choice, .shape, .nav):disabled {
+    border-color: GrayText;
+    color: GrayText;
+  }
+
+  /* On or chosen */
+  :root
+    :is(
+      .btn--primary:not(:disabled),
+      .setup__start,
+      .dock__tile.is-active,
+      .dock__tile.is-primary,
+      .nav[aria-current],
+      .segments input:checked + span,
+      .layouts input:checked + span,
+      .choice[aria-pressed="true"],
+      .shape[aria-pressed="true"],
+      .source[aria-selected="true"],
+      .badge-count,
+      .source__order
+    ) {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  :root .source[aria-selected="true"] :is(.source__meta, .source__badge) {
+    color: HighlightText;
+  }
+
+  /* Switches */
+  :root .switch input {
+    forced-color-adjust: none;
+    border: 1px solid ButtonText;
+    background: Canvas;
+  }
+
+  :root .switch input::after {
+    background: ButtonText;
+  }
+
+  :root .switch input:checked {
+    border-color: Highlight;
+    background: Highlight;
+  }
+
+  :root .switch input:checked::after {
+    background: HighlightText;
+  }
+
+  /* Sliders */
+  :root .level__bar i {
+    forced-color-adjust: none;
+    box-sizing: border-box;
+    border: 1px solid ButtonText;
+    background: Canvas;
+  }
+
+  :root .level__bar i[data-on] {
+    border-color: Highlight;
+    background: Highlight;
+  }
+
+  :root .level input[type="range"]::-webkit-slider-thumb {
+    forced-color-adjust: none;
+    border: 2px solid Canvas;
+    background: ButtonText;
+  }
+
+  /* Place of the logo */
+  :root .corners i {
+    forced-color-adjust: none;
+    border: 1px solid ButtonText;
+    background: Canvas;
+  }
+
+  :root .corners input:checked + i {
+    border-color: Highlight;
+    background: Highlight;
+  }
+
+  /* Here the colour itself is the information. */
+  :root :is(.dot, .color-swatch, .swatch, .indicator, .part) {
+    forced-color-adjust: none;
+  }
+
+  :root .dot {
+    border-color: ButtonText;
+  }
+
+  :root .dot[aria-pressed="true"] {
+    outline: 3px solid Highlight;
+    outline-offset: 1px;
+  }
+
+  :root :is(a, button, input, select, textarea, summary):focus-visible,
+  :root input:focus-visible + :is(span, i) {
+    outline: 3px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  /* The fade at the edges would hide part of the text. */
+  :root .edge-fade {
+    mask-image: none;
+  }
+}

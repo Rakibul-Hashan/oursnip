@@ -35,7 +35,7 @@ pub fn note_double_click(app: &AppHandle) {
 
 fn double_clicked(app: &AppHandle) -> bool {
     let at = *app.state::<PanelState>().double_click_at.lock().unwrap();
-    at.is_some_and(|t| t.elapsed() < Duration::from_millis(700))
+    at.is_some_and(|t| t.elapsed() < Duration::from_millis(1200))
 }
 
 fn panel(app: &AppHandle, label: &str, page: &str, title: &str, size: (f64, f64)) -> Option<WebviewWindow> {
@@ -80,15 +80,41 @@ pub fn toggle_launcher_from_keyboard(app: &AppHandle) {
     }
 }
 
-/// Open next to the tray icon, or close it when it is already open.
-pub fn toggle_launcher(app: &AppHandle, at: PhysicalPosition<f64>) {
-    let recently = app
+/// How long a click on the tray icon waits for a second one. Opening the panel at
+/// once took the focus, which closed Windows' list of hidden icons (most people
+/// have the icon there), so a second click never reached the icon.
+fn double_click_wait() -> Duration {
+    #[cfg(all(windows, feature = "video-recording"))]
+    // SAFETY: no arguments; gives the speed chosen in Windows' mouse settings.
+    let ms = u64::from(unsafe { windows::Win32::UI::Input::KeyboardAndMouse::GetDoubleClickTime() });
+    #[cfg(not(all(windows, feature = "video-recording")))]
+    let ms = 500;
+    // Nearly everyone is much faster than the limit, and the panel should not feel slow.
+    Duration::from_millis((ms * 6 / 10).clamp(200, 600))
+}
+
+/// Single click on the tray icon: open the panel next to it, or close it.
+pub fn tray_click(app: &AppHandle, at: PhysicalPosition<f64>) {
+    // The click that closes the open panel first takes its focus away.
+    let closed_it = app
         .state::<PanelState>()
         .launcher_hidden_at
         .lock()
         .unwrap()
         .is_some_and(|t| t.elapsed() < Duration::from_millis(350));
-    if recently || double_clicked(app) {
+    if closed_it {
+        return;
+    }
+    let app = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(double_click_wait());
+        toggle_launcher(&app, at);
+    });
+}
+
+/// Open the panel near `at`, unless a double-click came in between.
+pub fn toggle_launcher(app: &AppHandle, at: PhysicalPosition<f64>) {
+    if double_clicked(app) {
         return;
     }
     let Some(w) = panel(app, LAUNCHER, "launcher.html", crate::APP_NAME, LAUNCHER_SIZE) else { return };

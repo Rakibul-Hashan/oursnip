@@ -1,0 +1,43 @@
+/* The window covers the recorded area. What is drawn here is recorded, so there is
+   nothing else on it. */
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+#board {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+/* Almost clear: Windows lets clicks fall through completely clear pixels. */
+#board.is-active {
+  background: rgba(0, 0, 0, 0.004);
+  cursor: crosshair;
+}
+
+#board.is-active.is-text {
+  cursor: text;
+}
+
+textarea {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: content-box;
+  margin: 0;
+  padding: 0;
+  border: 1px dashed currentcolor;
+  outline: none;
+  overflow: hidden;
+  resize: none;
+  background: transparent;
+  white-space: pre;
+}

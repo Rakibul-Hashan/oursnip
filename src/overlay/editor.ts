@@ -20,7 +20,8 @@ import {
 import { ICONS, type IconName, type Tone } from "../shared/icons";
 import { TextPanel } from "./text-panel";
 import { SetupBar, type SetupKind, type SetupSource } from "./setup";
-import { drawShape, FONT_STACK, TEXT_LINE_HEIGHT, type Shape } from "./shapes";
+import { drawMark, type Mark } from "../shared/mark";
+import { drawShape, FONT_STACK, textBox, TEXT_LINE_HEIGHT, type Shape, type TextShape } from "./shapes";
 
 export type Tool = "select" | "pen" | "line" | "arrow" | "rect" | "ellipse" | "marker" | "text" | "pixelate";
 export type Action = "scroll" | "gif" | "video" | "start" | "window" | "upload" | "search" | "print" | "text" | "copy" | "save" | "close";
@@ -30,9 +31,12 @@ type Mode =
   | { type: "creating"; start: Point }
   | { type: "moving"; start: Point; orig: Rect }
   | { type: "resizing"; handle: Handle; start: Point; orig: Rect }
-  | { type: "drawing"; shape: Shape };
+  | { type: "drawing"; shape: Shape }
+  /** Dragging a text that is already there. */
+  | { type: "text"; start: Point; orig: TextShape; now: TextShape };
 
-type TextEdit = { el: HTMLTextAreaElement; at: Point; size: number; color: string };
+/** `old`: the text that is being changed; it is not drawn meanwhile. */
+type TextEdit = { el: HTMLTextAreaElement; at: Point; size: number; color: string; old: TextShape | null };
 
 const TOOLS: ReadonlyArray<{ tool: Exclude<Tool, "select">; icon: IconName; title: string; key: string }> = [
   { tool: "pen", icon: "pen", title: "Pen", key: "P" },
@@ -41,7 +45,7 @@ const TOOLS: ReadonlyArray<{ tool: Exclude<Tool, "select">; icon: IconName; titl
   { tool: "rect", icon: "rect", title: "Rectangle", key: "R" },
   { tool: "ellipse", icon: "ellipse", title: "Ellipse", key: "E" },
   { tool: "marker", icon: "marker", title: "Marker", key: "M" },
-  { tool: "text", icon: "text", title: "Text", key: "T" },
+  { tool: "text", icon: "text", title: "Text. Double-click a text to change it", key: "T" },
   { tool: "pixelate", icon: "pixelate", title: "Pixelate (hide private info)", key: "B" },
 ];
 
@@ -95,7 +99,11 @@ export class Editor {
   private mode: Mode = { type: "idle" };
   private tool: Tool = "select";
   private shapes: Shape[] = [];
-  private redoStack: Shape[] = [];
+  /** Earlier and undone states. A state is never changed afterwards, only replaced. */
+  private past: Shape[][] = [];
+  private future: Shape[][] = [];
+  /** Logo and text for screenshots. */
+  private mark: Mark | null = null;
   private color = PALETTE[0] as string;
   private lineWidth = 3; // UI units (CSS px)
   private fontSize = 20; // UI units (CSS px)
@@ -127,6 +135,7 @@ export class Editor {
   private lastArea: Rect | null = null;
   private readonly setupBar = new SetupBar({
     onSource: (source) => this.onSetupSource(source),
+    onHide: (on) => this.setHiding(on),
     onStart: () => this.onAction("start"),
     onCancel: () => this.onAction("close"),
   });
@@ -179,7 +188,8 @@ export class Editor {
     this.selection = null;
     this.mode = { type: "idle" };
     this.shapes = [];
-    this.redoStack = [];
+    this.past = [];
+    this.future = [];
     this.tool = "select";
     this.color = settings.defaultColor || PALETTE[0];
     this.lineWidth = settings.defaultLineWidth || 3;
@@ -217,7 +227,8 @@ export class Editor {
     this.hideToast();
     this.selection = null;
     this.shapes = [];
-    this.redoStack = [];
+    this.past = [];
+    this.future = [];
     this.syncUi();
     this.ctx.setTransform(1, 0, 0, 1, 0, 0);
     this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
@@ -230,6 +241,11 @@ export class Editor {
         c.height = 1;
       }
     }, 30_000);
+  }
+
+  setMark(mark: Mark | null): void {
+    this.mark = mark;
+    this.requestRender();
   }
 
   /** Hide buttons for modules that are not compiled in or switched off in Settings. */
@@ -265,9 +281,49 @@ export class Editor {
     this.tool = "select";
     this.setup = kind;
     this.setupBar.open(kind, settings, this.isFullScreen());
+    this.setHiding(false);
     this.stageWebcam();
     this.syncUi();
     this.requestRender();
+  }
+
+  /** Options bar: dragging marks a part that the recording hides. */
+  private setHiding(on: boolean): void {
+    this.tool = on ? "pixelate" : "select";
+    this.setupBar.showHide(on, this.hiddenParts.length);
+    this.syncUi();
+    this.requestRender();
+  }
+
+  /** On a plain background the pixels alone would not be visible. */
+  private frameHidden(ctx: CanvasRenderingContext2D): void {
+    const shapes = this.mode.type === "drawing" ? [...this.shapes, this.mode.shape] : this.shapes;
+    const k = window.devicePixelRatio || 1;
+    ctx.save();
+    ctx.lineWidth = 2 * k;
+    ctx.strokeStyle = "#ff4d5e";
+    ctx.setLineDash([6 * k, 4 * k]);
+    for (const s of shapes) {
+      if (s.kind !== "pixelate") continue;
+      const r = rectFromPoints(s.a, s.b);
+      ctx.strokeRect(r.x, r.y, r.w, r.h);
+    }
+    ctx.restore();
+  }
+
+  /** Pixelated parts inside the selection, in screenshot pixels. */
+  get hiddenParts(): Rect[] {
+    const sel = this.selection;
+    if (!sel) return [];
+    return this.shapes.flatMap((s) => {
+      if (s.kind !== "pixelate") return [];
+      const r = rectFromPoints(s.a, s.b);
+      const x = Math.max(r.x, sel.x);
+      const y = Math.max(r.y, sel.y);
+      const w = Math.min(r.x + r.w, sel.x + sel.w) - x;
+      const h = Math.min(r.y + r.h, sel.y + sel.h) - y;
+      return w >= 4 && h >= 4 ? [roundRect({ x, y, w, h })] : [];
+    });
   }
 
   /** Tell the webcam window which area it belongs to. */
@@ -328,6 +384,13 @@ export class Editor {
   }
 
   private onSetupSource(source: SetupSource): void {
+    // Marked parts would silently not be hidden there.
+    if ((source.type === "screen" || source.type === "window") && this.hiddenParts.length) {
+      this.setupScreen = null;
+      this.setupBar.showSource(this.isFullScreen());
+      this.toast("The parts you hid belong to this screen. Undo them first (Ctrl+Z), then hide parts with the brush on the recording toolbar.", 6000);
+      return;
+    }
     this.setupScreen = source.type === "screen" ? source.index : null;
     if (source.type === "window") return this.onAction("window");
     if (source.type === "full") {
@@ -355,6 +418,7 @@ export class Editor {
     g.drawImage(this.source, r.x, r.y, r.w, r.h, 0, 0, r.w, r.h);
     g.translate(-r.x, -r.y);
     for (const s of this.shapes) drawShape(g, s, this.scratch);
+    if (this.mark) drawMark(g, this.mark, r);
     return out;
   }
 
@@ -479,10 +543,10 @@ export class Editor {
       btn.setAttribute("aria-pressed", String(tool === this.tool));
     }
     (this.colorBtn.firstElementChild as HTMLElement).style.background = this.color;
-    this.undoBtn.disabled = this.shapes.length === 0;
-    this.undoBadge.hidden = this.shapes.length === 0;
-    this.undoBadge.textContent = String(this.shapes.length);
-    this.redoBtn.disabled = this.redoStack.length === 0;
+    this.undoBtn.disabled = this.past.length === 0;
+    this.undoBadge.hidden = this.past.length === 0;
+    this.undoBadge.textContent = String(this.past.length);
+    this.redoBtn.disabled = this.future.length === 0;
 
     const showBars = this.active && this.selection !== null && this.mode.type !== "creating";
     const editing = showBars && !this.setup && !this.textMode;
@@ -536,6 +600,11 @@ export class Editor {
     this.canvas.addEventListener("pointermove", (e) => this.onPointerMove(e));
     this.canvas.addEventListener("pointerup", (e) => this.onPointerUp(e));
     this.canvas.addEventListener("pointercancel", (e) => this.onPointerUp(e));
+    this.canvas.addEventListener("dblclick", (e) => {
+      if (!this.active || this.busy || this.setup || this.textMode || this.tool !== "select") return;
+      const text = this.textAt(this.pos(e));
+      if (text) this.startText(text.at, text);
+    });
     this.canvas.addEventListener("contextmenu", (e) => {
       e.preventDefault();
       this.onRightClick();
@@ -550,7 +619,7 @@ export class Editor {
     return rect.width / (this.W || 1);
   }
 
-  private pos(e: PointerEvent | WheelEvent): Point {
+  private pos(e: MouseEvent): Point {
     const rect = this.canvas.getBoundingClientRect();
     return {
       x: clamp(((e.clientX - rect.left) * this.W) / rect.width, 0, this.W),
@@ -586,16 +655,19 @@ export class Editor {
     // The old text no longer fits the new area.
     if (this.textMode) this.textPanel.hide();
     const handle = this.hitHandle(p);
+    const text = sel && !this.setup && !this.textMode && contains(sel, p) ? this.textAt(p) : null;
     if (sel && handle) {
       this.mode = { type: "resizing", handle, start: p, orig: { ...sel } };
     } else if (sel && this.tool !== "select" && contains(sel, p)) {
       if (this.tool === "text") {
         this.canvas.releasePointerCapture(e.pointerId);
         e.preventDefault(); // keep focus for the textarea
-        this.startText(p);
+        this.startText(text ? text.at : p, text);
         return;
       }
       this.mode = { type: "drawing", shape: this.newShape(p) };
+    } else if (text) {
+      this.mode = { type: "text", start: p, orig: text, now: text };
     } else if (sel && contains(sel, p)) {
       this.mode = { type: "moving", start: p, orig: { ...sel } };
     } else {
@@ -652,6 +724,9 @@ export class Editor {
           this.H,
         );
         break;
+      case "text":
+        m.now = { ...m.orig, at: { x: m.orig.at.x + p.x - m.start.x, y: m.orig.at.y + p.y - m.start.y } };
+        break;
       case "drawing": {
         const s = m.shape;
         if ("points" in s) {
@@ -680,13 +755,15 @@ export class Editor {
         this.selection = roundRect(sel);
       }
     } else if (m.type === "drawing" && this.isMeaningful(m.shape)) {
-      this.shapes.push(m.shape);
-      this.redoStack = [];
+      this.change([...this.shapes, m.shape]);
+    } else if (m.type === "text" && Math.hypot(m.now.at.x - m.orig.at.x, m.now.at.y - m.orig.at.y) >= 2) {
+      this.change(this.shapes.map((s) => (s === m.orig ? m.now : s)));
     }
     if (this.setup) {
       this.setupScreen = null;
       this.setupBar.showSource(this.isFullScreen());
       this.stageWebcam();
+      this.setupBar.showHide(this.tool === "pixelate", this.hiddenParts.length);
     }
     this.syncUi();
     this.updateCursor(this.pos(e));
@@ -721,7 +798,9 @@ export class Editor {
   private onRightClick(): void {
     if (!this.active || this.busy) return;
     if (this.text) return this.cancelText();
-    if (this.tool !== "select") {
+    if (this.setup && this.tool !== "select") {
+      this.setHiding(false);
+    } else if (this.tool !== "select") {
       this.tool = "select";
     } else if (this.selection) {
       this.selection = null;
@@ -779,6 +858,23 @@ export class Editor {
       if (e.key === "Enter" && !inBar) {
         e.preventDefault();
         this.onAction("start");
+        return;
+      }
+      if (mod && key === "z") {
+        e.preventDefault();
+        if (e.shiftKey) this.redo();
+        else this.undo();
+        this.setupBar.showHide(this.tool === "pixelate", this.hiddenParts.length);
+        return;
+      }
+      if (key === "b" && !mod && !inBar) {
+        e.preventDefault();
+        this.setHiding(this.tool !== "pixelate");
+        return;
+      }
+      if (e.key === "Escape" && this.tool === "pixelate") {
+        e.preventDefault();
+        this.setHiding(false);
         return;
       }
       if (e.key !== "Escape" && (inBar || !e.key.startsWith("Arrow"))) return;
@@ -845,16 +941,26 @@ export class Editor {
 
   // ---------------------------------------------------------- history ------
 
+  private change(next: Shape[]): void {
+    this.past.push(this.shapes);
+    this.future = [];
+    this.shapes = next;
+  }
+
   undo(): void {
-    const s = this.shapes.pop();
-    if (s) this.redoStack.push(s);
+    const before = this.past.pop();
+    if (!before) return;
+    this.future.push(this.shapes);
+    this.shapes = before;
     this.syncUi();
     this.requestRender();
   }
 
   redo(): void {
-    const s = this.redoStack.pop();
-    if (s) this.shapes.push(s);
+    const next = this.future.pop();
+    if (!next) return;
+    this.past.push(this.shapes);
+    this.shapes = next;
     this.syncUi();
     this.requestRender();
   }
@@ -869,11 +975,28 @@ export class Editor {
 
   // ----------------------------------------------------------------- text --
 
-  private startText(at: Point): void {
+  /** The topmost text at a point. */
+  private textAt(p: Point): TextShape | null {
+    for (const s of [...this.shapes].reverse()) {
+      if (s.kind === "text" && contains(textBox(this.ctx, s), p)) return s;
+    }
+    return null;
+  }
+
+  /** Type a new text, or change `old`. */
+  private startText(at: Point, old: TextShape | null = null): void {
     const input = el("textarea", "text-input");
     input.spellcheck = false;
     input.rows = 1;
-    const edit: TextEdit = { el: input, at, size: 0, color: this.color };
+    input.setAttribute("aria-label", "Text");
+    if (old) {
+      input.value = old.text;
+      this.color = old.color;
+      this.fontSize = old.size * this.cssPerPx();
+      this.syncUi();
+      this.requestRender();
+    }
+    const edit: TextEdit = { el: input, at, size: 0, color: this.color, old };
     this.text = edit;
     this.styleTextInput(edit);
     input.addEventListener("input", () => this.autosizeText(input));
@@ -891,7 +1014,10 @@ export class Editor {
     input.addEventListener("pointerdown", (e) => e.stopPropagation());
     this.root.append(input);
     this.autosizeText(input);
-    requestAnimationFrame(() => input.focus());
+    requestAnimationFrame(() => {
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+    });
   }
 
   private styleTextInput(edit: TextEdit): void {
@@ -919,9 +1045,14 @@ export class Editor {
     this.text = null;
     const value = edit.el.value.replace(/\s+$/, "");
     edit.el.remove();
-    if (value) {
-      this.shapes.push({ kind: "text", color: this.color, size: edit.size, at: edit.at, text: value });
-      this.redoStack = [];
+    const next: TextShape = { kind: "text", color: this.color, size: edit.size, at: edit.at, text: value };
+    const { old } = edit;
+    if (old) {
+      const same = old.text === value && old.color === next.color && old.size === next.size;
+      // Emptied: the text goes.
+      if (!same) this.change(value ? this.shapes.map((s) => (s === old ? next : s)) : this.shapes.filter((s) => s !== old));
+    } else if (value) {
+      this.change([...this.shapes, next]);
     }
     this.syncUi();
     this.requestRender();
@@ -932,6 +1063,7 @@ export class Editor {
     if (!edit) return;
     this.text = null;
     edit.el.remove();
+    this.requestRender();
   }
 
   // ------------------------------------------------------------- render ----
@@ -957,8 +1089,15 @@ export class Editor {
       ctx.beginPath();
       ctx.rect(sel.x, sel.y, sel.w, sel.h);
       ctx.clip();
-      for (const s of this.shapes) drawShape(ctx, s, this.scratch);
+      const { mode, text } = this;
+      for (const s of this.shapes) {
+        // Drawings are not part of a recording that starts later.
+        if (s === text?.old || (this.setup && s.kind !== "pixelate")) continue;
+        drawShape(ctx, mode.type === "text" && s === mode.orig ? mode.now : s, this.scratch);
+      }
+      if (this.mark && !this.setup && !this.textMode) drawMark(ctx, this.mark, sel);
       if (this.mode.type === "drawing") drawShape(ctx, this.mode.shape, this.scratch);
+      if (this.setup) this.frameHidden(ctx);
       ctx.restore();
     }
 

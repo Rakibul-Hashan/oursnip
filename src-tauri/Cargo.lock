@@ -3424,7 +3424,7 @@ dependencies = [
 
 [[package]]
 name = "oursnip"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "arboard",
  "chrono",

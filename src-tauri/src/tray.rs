@@ -1,5 +1,5 @@
 //! System tray icon. Left-click opens the quick-access launcher, double-click the
-//! app window, right-click a plain menu (which also works when a WebView cannot be shown).
+//! app window (so a single click waits a moment for the second one), right-click a plain menu (which also works when a WebView cannot be shown).
 
 use crate::{capture, commands, panels, record, state::AppState, updater::UpdateState, APP_NAME};
 use std::{
@@ -167,7 +167,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
             }
         })
         .on_tray_icon_event(|tray, event| {
-            // Double-click: the app window. (Its first click opened the launcher.)
+            // Double-click: the app window.
             if let TrayIconEvent::DoubleClick { button: MouseButton::Left, .. } = event {
                 panels::note_double_click(tray.app_handle());
                 commands::show_settings(tray.app_handle());
@@ -181,7 +181,7 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
             } = event
             {
                 let app = tray.app_handle().clone();
-                std::thread::spawn(move || panels::toggle_launcher(&app, position));
+                panels::tray_click(&app, position);
             }
         });
 

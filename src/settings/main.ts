@@ -18,6 +18,8 @@ import { mountTitlebar } from "../shared/titlebar";
 import { attachEdgeFade, attachLevel, openUrl, renderSupport, showAlert, syncLevel } from "../shared/ui";
 import { mountFiles } from "./files";
 import { LangForm } from "./langs";
+import { MarkForm } from "./mark-form";
+import { mountSystem } from "./system";
 import { attachRecorder } from "./hotkey";
 import { FPS_CHOICES, formatSize, mbPerHour, QUALITIES, RESOLUTIONS } from "../shared/video";
 import "./settings.css";
@@ -59,7 +61,7 @@ $("hotkey-groups").append(
       clear.type = "button";
       clear.className = "btn btn--ghost";
       clear.textContent = "Clear";
-      clear.setAttribute("aria-label", `Turn off the hotkey for ${k.label}`);
+      clear.setAttribute("aria-label", `Clear the keys for ${k.label}`);
       clear.addEventListener("click", () => {
         input.value = "";
         onHotkeyChange();
@@ -152,6 +154,8 @@ attachLevel(f.videoQuality, {
   thresholds: { warn: 2, crit: 3.2 },
 });
 attachLevel(f.fxZoomLevel, { segments: 8, format: (v) => `${v / 100}×` });
+attachLevel($("markSize"), { segments: 15, format: (v) => `${v}%` });
+attachLevel($("markOpacity"), { format: (v) => `${v}%` });
 const SLIDERS = document.querySelectorAll<HTMLInputElement>('.level input[type="range"]');
 
 /** Size estimate and hints, updated as options change. */
@@ -298,6 +302,8 @@ const effects = new EffectsForm(markDirty);
 $("effects").append(effects.element);
 $("webcam").querySelector("h2")!.after(new WebcamForm().element);
 const langForm = new LangForm($("ocr-langs"), markDirty);
+const markForm = new MarkForm(markDirty);
+mountSystem($("system"), $("system-name"), $("system-copy"));
 
 const fill = (s: Settings): void => {
   for (const k of HOTKEY_FIELDS) hotkeyInputs[k].value = s[k];
@@ -346,6 +352,7 @@ const fill = (s: Settings): void => {
   f.openAfterUpdate.checked = s.openAfterUpdate;
   f.fxZoomLevel.value = String(s.fxZoomLevel);
   effects.fill(s);
+  markForm.fill(s);
   SLIDERS.forEach(syncLevel);
   syncBarHint();
   syncHotkeyTile();
@@ -396,7 +403,9 @@ const read = (): Settings => ({
   openAfterUpdate: f.openAfterUpdate.checked,
   ...effects.read(),
   fxZoomLevel: num(f.fxZoomLevel, 125, 300, DEFAULT_SETTINGS.fxZoomLevel),
-  webcam: DEFAULT_SETTINGS.webcam, // has its own commands
+  mark: markForm.read(),
+  webcam: DEFAULT_SETTINGS.webcam, // these two have their own commands
+  tools: DEFAULT_SETTINGS.tools,
   advanced,
   lastVersion: "",
   theme: currentTheme(),
@@ -507,6 +516,7 @@ const showPayload = (p: SettingsPayload): void => {
 const save = async (): Promise<void> => {
   saveBtn.disabled = true;
   try {
+    await markForm.save();
     const payload = await invoke<SettingsPayload>("save_settings", { settings: read() });
     showPayload(payload);
     if (payload.hotkeyErrors.length) setStatus("Saved, but a hotkey could not be registered", "error");

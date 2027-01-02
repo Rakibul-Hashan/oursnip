@@ -1,4 +1,4 @@
-import { rectFromPoints, roundRect, type Point } from "./geometry";
+import { rectFromPoints, roundRect, type Point, type Rect } from "./geometry";
 
 export type StrokeShape = { kind: "pen" | "marker"; color: string; width: number; points: Point[] };
 export type BoxShape = {
@@ -13,6 +13,16 @@ export type Shape = StrokeShape | BoxShape | TextShape;
 
 export const FONT_STACK = '"Segoe UI", system-ui, -apple-system, Arial, sans-serif';
 export const TEXT_LINE_HEIGHT = 1.25;
+
+/** The box a text takes up. */
+export const textBox = (ctx: CanvasRenderingContext2D, s: TextShape): Rect => {
+  ctx.save();
+  ctx.font = `${s.size}px ${FONT_STACK}`;
+  const lines = s.text.split("\n");
+  const w = Math.max(...lines.map((line) => ctx.measureText(line).width));
+  ctx.restore();
+  return { x: s.at.x, y: s.at.y, w, h: lines.length * s.size * TEXT_LINE_HEIGHT };
+};
 
 const strokePath = (ctx: CanvasRenderingContext2D, pts: Point[]): void => {
   const first = pts[0];

@@ -1,4 +1,4 @@
-//! Records the screen, part of it, or one window to an MP4 file (Windows only).
+//! Records the screen, part of it, or one or more windows to an MP4 file (Windows only).
 //!
 //! Pipeline:
 //! - Windows.Graphics.Capture (via `windows-capture`) delivers frames of a
@@ -6,6 +6,10 @@
 //!   covered by other windows (but not while minimized: Windows stops drawing it).
 //! - Each frame is copied 1:1 into one shared canvas. It is only resampled when
 //!   a smaller output resolution was chosen (or a window grows mid-recording).
+//! - Whatever has to be drawn into the picture (mouse effects, hidden parts, the
+//!   webcam over a window, logo and text) is drawn by the clock thread in `render`.
+//! - Several sources: each has its own capture, and `Composer` puts them together
+//!   into what the rest treats like one screen.
 //! - A clock thread sends the canvas to the encoder at a constant frame rate,
 //!   so a still screen still produces frames and pausing simply stops the clock.
 //! - System sound (WASAPI loopback) and the microphone are mixed to
@@ -15,10 +19,14 @@
 //!   The simpler WinRT transcoder is kept as a last resort.
 
 use crate::{
-    effects::{click_sound, Effects, Look, Pixels, Snapshot, View},
+    effects::{click_sound, hide, lay_over, Effects, Look, Pixels, Snapshot, View, Zoom},
     input::Watcher,
+    mark::Stamp,
     output,
-    record::{Job, Outcome, Region},
+    record::{Job, Outcome, Rect, Region},
+    scene::{self, Scene, Source},
+    tools::{self, Style},
+    webcam::{self, CamPicture},
 };
 use fast_image_resize::{
     images::{Image, ImageRef},
@@ -66,8 +74,8 @@ struct Canvas {
     last: Layout,
 }
 
-/// Area recordings keep the last whole screen, so that moving the area gives a
-/// new picture at once, even when nothing on the screen changes.
+/// The last whole picture of the source. Moving the area, or hiding a part, needs
+/// a new picture at once, even when nothing on the screen changes.
 #[derive(Default)]
 struct Screen {
     px: Vec<u8>,
@@ -92,15 +100,24 @@ struct Shared {
     screen: Mutex<Screen>,
     has_frame: AtomicBool,
     closed: AtomicBool,
-    /// With effects the canvas is drawn by the clock thread (`render`) from the
-    /// last screen, because it changes without the screen changing.
-    effects: bool,
-    /// Counts screens, for `effects`.
+    /// Something is drawn into the picture, so the clock thread makes it (`render`)
+    /// from the last screen. Once on, it stays on.
+    live: AtomicBool,
+    /// Counts screens, for `live`.
     screens: AtomicU64,
 }
 
+/// What `render` draws besides the mouse and keys.
+#[derive(Default)]
+struct Extras<'a> {
+    /// Hidden parts in the coordinates of the recorded picture.
+    hidden: &'a [(View, Style)],
+    cam: Option<&'a CamPicture>,
+    stamp: Option<&'a mut Stamp>,
+}
+
 impl Shared {
-    fn new(resolution: &str, area: Option<Region>, chosen_on: (u32, u32), effects: bool) -> Self {
+    fn new(resolution: &str, area: Option<Region>, chosen_on: (u32, u32), live: bool) -> Self {
         Self {
             resolution: resolution.to_string(),
             size: OnceLock::new(),
@@ -116,7 +133,7 @@ impl Shared {
             screen: Mutex::new(Screen::default()),
             has_frame: AtomicBool::new(false),
             closed: AtomicBool::new(false),
-            effects,
+            live: AtomicBool::new(live),
             screens: AtomicU64::new(0),
         }
     }
@@ -187,8 +204,30 @@ impl Shared {
         }
     }
 
-    /// Draw the last screen with zoom and effects.
-    fn render(&self, fx: &Effects, input: &Snapshot, now: Instant) -> Result<(), String> {
+    /// From now on only the clock thread draws. (Waits for a picture being drawn now,
+    /// so that it cannot replace one in which something is hidden.)
+    fn go_live(&self) {
+        let _wait = self.screen.lock().unwrap();
+        self.live.store(true, Ordering::SeqCst);
+    }
+
+    /// A new picture of the source.
+    fn accept(&self, src: &[u8], w: u32, h: u32) -> Result<(), String> {
+        let mut screen = self.screen.lock().unwrap();
+        screen.px.clear();
+        screen.px.extend_from_slice(src);
+        (screen.w, screen.h) = (w, h);
+        self.screens.fetch_add(1, Ordering::SeqCst);
+        // When live, only the first picture is drawn here: it sets the size.
+        if self.live.load(Ordering::SeqCst) && self.has_frame.load(Ordering::SeqCst) {
+            return Ok(());
+        }
+        let area = self.area.as_ref().map(|a| *a.lock().unwrap());
+        self.compose(&screen.px, w, h, area, None).map(drop)
+    }
+
+    /// Draw the last screen with zoom, effects and everything else.
+    fn render(&self, fx: &Effects, input: &Snapshot, extras: Extras, now: Instant) -> Result<(), String> {
         let size = self.picture_size();
         let view = fx.view(size);
         let place = {
@@ -200,7 +239,22 @@ impl Shared {
         let mut canvas = self.canvas.lock().unwrap();
         let to = (f64::from(place.x), f64::from(place.y), f64::from(place.w), f64::from(place.h));
         let shown = view.unwrap_or((0.0, 0.0, size.0, size.1));
-        fx.paint(&mut Pixels { px: &mut canvas.px, w, h, bgra: true }, input, shown, to, now);
+        let mut px = Pixels { px: &mut canvas.px, w, h, bgra: true };
+        let (kx, ky) = (to.2 / shown.2, to.3 / shown.3);
+        let place_of = |(x, y, w, h): View| (to.0 + (x - shown.0) * kx, to.1 + (y - shown.1) * ky, w * kx, h * ky);
+        for (part, style) in extras.hidden {
+            hide(&mut px, place_of(*part), *style);
+        }
+        if let Some(cam) = extras.cam {
+            // Not zoomed: it stays in its corner.
+            let (x, y, w, h) = cam.place;
+            let at = (to.0 + x * to.2, to.1 + y * to.3, w * to.2, h * to.3);
+            lay_over(&mut px, &cam.frame.rgba, cam.frame.w, cam.frame.h, at);
+        }
+        fx.paint(&mut px, input, shown, to, now);
+        if let Some(stamp) = extras.stamp {
+            stamp.draw(&mut canvas.px, w, (place.x, place.y, place.w, place.h), true);
+        }
         Ok(())
     }
 
@@ -214,7 +268,7 @@ impl Shared {
             }
             (r.x, r.y) = (now.x, now.y);
         }
-        if self.effects {
+        if self.live.load(Ordering::SeqCst) {
             self.screens.fetch_add(1, Ordering::SeqCst);
             return;
         }
@@ -262,20 +316,7 @@ impl Grabber {
         } else {
             buffer.as_raw_buffer()
         };
-        if self.shared.area.is_none() && !self.shared.effects {
-            return self.shared.compose(src, w, h, None, None).map(drop);
-        }
-        let mut screen = self.shared.screen.lock().unwrap();
-        screen.px.clear();
-        screen.px.extend_from_slice(src);
-        (screen.w, screen.h) = (w, h);
-        self.shared.screens.fetch_add(1, Ordering::SeqCst);
-        // With effects only the first picture is drawn here: it sets the size.
-        if self.shared.effects && self.shared.has_frame.load(Ordering::SeqCst) {
-            return Ok(());
-        }
-        let area = self.shared.area.as_ref().map(|a| *a.lock().unwrap());
-        self.shared.compose(&screen.px, w, h, area, None).map(drop)
+        self.shared.accept(src, w, h)
     }
 }
 
@@ -369,6 +410,11 @@ pub fn microphones() -> Vec<String> {
     names.sort();
     names.dedup();
     names
+}
+
+pub fn has_speaker() -> bool {
+    use cpal::traits::HostTrait;
+    cpal::default_host().default_output_device().is_some()
 }
 
 /// Mixes the open tracks into 16-bit stereo PCM for the encoder.
@@ -665,6 +711,209 @@ fn picture_map(job: &Job, shared: &Shared) -> impl Fn(f64, f64) -> (f64, f64) {
     move |x, y| ((x - left) * scale, (y - top) * scale)
 }
 
+/// Hidden parts in the coordinates of the recorded picture.
+fn hidden_parts(job: &Job, shared: &Shared) -> Vec<(View, Style)> {
+    let covers = tools::covers(&job.app);
+    if covers.is_empty() {
+        return Vec::new();
+    }
+    let map = picture_map(job, shared);
+    let drawn = shared.picture_size().0 as u32;
+    covers
+        .into_iter()
+        .filter_map(|c| {
+            let at = match job.window {
+                Some(id) => c.in_window(id, drawn, |r| mapped(r, &map))?,
+                None if c.on_screen => mapped(c.at, &map),
+                None => return None,
+            };
+            Some((at, c.style))
+        })
+        .collect()
+}
+
+fn mapped((x, y, w, h): Rect, map: impl Fn(f64, f64) -> (f64, f64)) -> View {
+    let (a, b) = (map(f64::from(x), f64::from(y)), map(f64::from(x + w), f64::from(y + h)));
+    (a.0, a.1, b.0 - a.0, b.1 - a.1)
+}
+
+// ----------------------------------------------------------- several sources --
+
+enum Running {
+    One(windows_capture::capture::CaptureControl<Grabber, String>),
+    Many(Composer),
+}
+
+impl Running {
+    fn stop(self) {
+        match self {
+            Running::One(c) => drop(c.stop()),
+            Running::Many(c) => c.stop(),
+        }
+    }
+}
+
+/// One source of several. Its `Shared` is only used for the last picture.
+struct Feed {
+    source: Source,
+    /// Where the picture is on the screen: to find hidden parts in it.
+    origin: (i32, i32),
+    shared: Arc<Shared>,
+    control: windows_capture::capture::CaptureControl<Grabber, String>,
+}
+
+/// Puts the pictures of several sources together.
+struct Composer {
+    stop: Arc<AtomicBool>,
+    thread: std::thread::JoinHandle<()>,
+}
+
+impl Composer {
+    fn start(job: &Job, scene: &Scene, out: Arc<Shared>) -> Result<Self, String> {
+        let s = &job.settings;
+        let monitors = job.app.available_monitors().map_err(|e| e.to_string())?;
+        let mut feeds: Vec<Feed> = Vec::new();
+        for source in &scene.sources {
+            let opened = match *source {
+                Source::Monitor(i) => monitors.get(i).ok_or_else(|| "That screen is no longer connected".to_string()).and_then(|m| {
+                    let (p, z) = (*m.position(), *m.size());
+                    let at = monitor_at(p.x + (z.width / 2) as i32, p.y + (z.height / 2) as i32)?;
+                    Ok((Target::Monitor(at), (p.x, p.y)))
+                }),
+                Source::Window(id) => {
+                    let w = Window::from_raw_hwnd(id as *mut std::ffi::c_void);
+                    if w.is_valid() { Ok((Target::Window(w), (0, 0))) } else { Err("One of the windows is no longer open".into()) }
+                }
+            };
+            // `live` after the first picture: nobody needs it drawn on a canvas.
+            let shared = Arc::new(Shared::new("source", None, (0, 0), true));
+            let started = opened.and_then(|(target, origin)| {
+                let control = start_capture(target, shared.clone(), u32::from(s.video_fps), s.video_show_cursor)?;
+                Ok(Feed { source: *source, origin, shared, control })
+            });
+            match started {
+                Ok(feed) => feeds.push(feed),
+                Err(e) => {
+                    for f in feeds {
+                        let _ = f.control.stop();
+                    }
+                    return Err(e);
+                }
+            }
+        }
+        let stop = Arc::new(AtomicBool::new(false));
+        let (flag, app) = (stop.clone(), job.app.clone());
+        let size = scene::size(&s.video_resolution);
+        let slots = scene::slots(scene.layout, feeds.len(), size);
+        let tick = Duration::from_secs_f64(1.0 / f64::from(s.video_fps.max(1)));
+        let begun = Instant::now();
+        let thread = std::thread::spawn(move || {
+            let mut picture = vec![0u8; size.0 as usize * size.1 as usize * 4];
+            let mut resizer = Resizer::new();
+            let mut scaled = Vec::new();
+            let mut last = (Vec::new(), Vec::new());
+            while !flag.load(Ordering::SeqCst) {
+                let at = Instant::now();
+                // Hidden parts first: a picture taken after this is never older than them.
+                let hidden: Vec<_> = feeds.iter().map(|f| f.hidden(&app)).collect();
+                let seen: Vec<u64> = feeds.iter().map(|f| f.shared.screens.load(Ordering::SeqCst)).collect();
+                // Wait for all of them at the start, but not for a window that never draws.
+                let ready = seen.iter().all(|n| *n > 0) || begun.elapsed() > Duration::from_secs(2);
+                if ready && (seen.clone(), hidden.clone()) != last {
+                    for p in picture.chunks_exact_mut(4) {
+                        p.copy_from_slice(&[26, 23, 21, 255]);
+                    }
+                    for ((feed, slot), parts) in feeds.iter().zip(&slots).zip(&hidden) {
+                        if let Err(e) = feed.draw(&mut picture, size, *slot, parts, &mut resizer, &mut scaled) {
+                            log::debug!("source: {e}");
+                        }
+                    }
+                    if let Err(e) = out.accept(&picture, size.0, size.1) {
+                        log::debug!("sources: {e}");
+                    }
+                    last = (seen, hidden);
+                }
+                if feeds.iter().all(|f| f.shared.closed.load(Ordering::SeqCst)) {
+                    out.closed.store(true, Ordering::SeqCst);
+                    break;
+                }
+                std::thread::sleep(tick.saturating_sub(at.elapsed()).max(Duration::from_millis(2)));
+            }
+            for f in feeds {
+                let _ = f.control.stop();
+            }
+        });
+        Ok(Self { stop, thread })
+    }
+
+    fn stop(self) {
+        self.stop.store(true, Ordering::SeqCst);
+        let _ = self.thread.join();
+    }
+}
+
+impl Feed {
+    /// Parts to hide in this source, in its own pixels.
+    fn hidden(&self, app: &tauri::AppHandle) -> Vec<(View, Style)> {
+        let covers = tools::covers(app);
+        if covers.is_empty() {
+            return Vec::new();
+        }
+        let drawn = self.shared.screen.lock().unwrap().w;
+        let shift = |r: Rect, (x0, y0): (i32, i32), k: f64| {
+            mapped(r, |x, y| ((x - f64::from(x0)) * k, (y - f64::from(y0)) * k))
+        };
+        covers
+            .into_iter()
+            .filter_map(|c| {
+                let at = match self.source {
+                    Source::Monitor(_) if c.on_screen => shift(c.at, self.origin, 1.0),
+                    Source::Monitor(_) => return None,
+                    Source::Window(id) => {
+                        // Only needed for parts that do not belong to a window.
+                        let place = tools::window_rect(id).unwrap_or((i32::MAX / 2, 0, 1, 1));
+                        c.in_window(id, drawn, |r| shift(r, (place.0, place.1), f64::from(drawn) / f64::from(place.2)))?
+                    }
+                };
+                Some((at, c.style))
+            })
+            .collect()
+    }
+
+    fn draw(
+        &self,
+        picture: &mut [u8],
+        size: (u32, u32),
+        slot: scene::Slot,
+        hidden: &[(View, Style)],
+        resizer: &mut Resizer,
+        scaled: &mut Vec<u8>,
+    ) -> Result<(), String> {
+        let screen = self.shared.screen.lock().unwrap();
+        if screen.w == 0 || screen.h == 0 {
+            return Ok(());
+        }
+        let (x, y, w, h) = scene::fit((screen.w, screen.h), slot);
+        scaled.resize(w as usize * h as usize * 4, 0);
+        let from = ImageRef::new(screen.w, screen.h, &screen.px, PixelType::U8x4).map_err(|e| e.to_string())?;
+        let mut to = Image::from_slice_u8(w, h, scaled, PixelType::U8x4).map_err(|e| e.to_string())?;
+        let options =
+            ResizeOptions::new().resize_alg(ResizeAlg::Convolution(FilterType::CatmullRom)).use_alpha(false);
+        resizer.resize(&from, &mut to, &options).map_err(|e| e.to_string())?;
+        let k = f64::from(w) / f64::from(screen.w);
+        drop(screen);
+        for ((px, py, pw, ph), style) in hidden {
+            let part = (px * k, py * k, pw * k, ph * k);
+            hide(&mut Pixels { px: scaled, w, h, bgra: true }, part, *style);
+        }
+        for row in 0..h as usize {
+            let (a, b) = (row * w as usize * 4, ((y as usize + row) * size.0 as usize + x as usize) * 4);
+            picture[b..b + w as usize * 4].copy_from_slice(&scaled[a..a + w as usize * 4]);
+        }
+        Ok(())
+    }
+}
+
 // ----------------------------------------------------------------------- run --
 
 pub fn run(job: &Job) -> Result<Option<Outcome>, String> {
@@ -675,20 +924,21 @@ pub fn run(job: &Job) -> Result<Option<Outcome>, String> {
     let s = &job.settings;
 
     let (target, title, area) = match job.window {
+        _ if job.scene.is_some() => (None, None, None),
         Some(hwnd) => {
             let window = Window::from_raw_hwnd(hwnd as *mut std::ffi::c_void);
             if !window.is_valid() {
                 return Err("That window is no longer open".into());
             }
             let title = window.title().unwrap_or_default();
-            (Target::Window(window), Some(title), None)
+            (Some(Target::Window(window)), Some(title), None)
         }
         None => {
             let r = job.region;
             let p = job.geom.position;
             let monitor = monitor_at(p.x + (job.geom.size.width / 2) as i32, p.y + (job.geom.size.height / 2) as i32)?;
             let full = r.x == 0 && r.y == 0 && r.w == job.geom.size.width && r.h == job.geom.size.height;
-            (Target::Monitor(monitor), None, (!full).then(|| job.live_region()))
+            (Some(Target::Monitor(monitor)), None, (!full).then(|| job.live_region()))
         }
     };
 
@@ -699,20 +949,33 @@ pub fn run(job: &Job) -> Result<Option<Outcome>, String> {
     let final_path = output::unique_path(&dir, &output::prefixed_name("Video", "mp4"));
     let part_path = final_path.with_extension("mp4.part");
 
-    let look = Look::from_settings(s);
+    let mut look = Look::from_settings(s);
+    if job.scene.is_some() {
+        // The mouse is in one of several pictures, or in none.
+        look.mouse = false;
+        look.zoom = Zoom::Off;
+    }
+    let mut stamp = Stamp::load(&job.app, s, |m| m.videos);
+    let hidden_from_start = !tools::covers(&job.app).is_empty();
     let shared = Arc::new(Shared::new(
         resolution_of(s),
         area,
         (job.geom.size.width, job.geom.size.height),
-        look.visible(),
+        look.visible() || stamp.is_some() || hidden_from_start,
     ));
-    let control = start_capture(target, shared.clone(), u32::from(s.video_fps), s.video_show_cursor)?;
+    let capture = match (target, &job.scene) {
+        (Some(target), _) => {
+            Running::One(start_capture(target, shared.clone(), u32::from(s.video_fps), s.video_show_cursor)?)
+        }
+        (None, Some(scene)) => Running::Many(Composer::start(job, scene, shared.clone())?),
+        (None, None) => return Err("Nothing to record".into()),
+    };
 
     // Wait for the first picture so the video does not start with black frames.
     let waited = Instant::now();
     while !shared.has_frame.load(Ordering::SeqCst) {
         if job.should_stop() || waited.elapsed() > Duration::from_secs(4) {
-            let _ = control.stop();
+            capture.stop();
             if job.cancelled() || job.should_stop() {
                 return Ok(None);
             }
@@ -726,8 +989,11 @@ pub fn run(job: &Job) -> Result<Option<Outcome>, String> {
     }
 
     let watcher = Watcher::start(look);
-    let mut effects = look.visible().then(|| Effects::new(look));
+    let mut effects = Effects::new(look);
     let mut last_screen = 0u64;
+    let mut last_hidden: Vec<(View, Style)> = Vec::new();
+    let mut last_cam = (0u64, (0.0, 0.0, 0.0, 0.0));
+    let mut looked_for_window = Instant::now();
     // Clicks are mixed in as one more sound source.
     let clicks = look.click_sound.then(|| (mixer.add_track(), click_sound()));
 
@@ -739,7 +1005,7 @@ pub fn run(job: &Job) -> Result<Option<Outcome>, String> {
     let (mut encoder, no_hevc) = match Encoder::open(&plan, &part_path) {
         Ok(opened) => opened,
         Err(e) => {
-            let _ = control.stop();
+            capture.stop();
             let _ = fs::remove_file(&part_path);
             return Err(format!("Could not start the video encoder: {e}"));
         }
@@ -796,16 +1062,35 @@ pub fn run(job: &Job) -> Result<Option<Outcome>, String> {
                 track.push(sound);
             }
         }
-        if let (Some(fx), Some(watcher)) = (&mut effects, &watcher) {
-            let input = watcher.snapshot(cursor_position(), picture_map(job, &shared));
+        if let Some(id) = job.window.filter(|_| looked_for_window.elapsed() > Duration::from_millis(100)) {
+            looked_for_window = Instant::now();
+            if let Some(r) = tools::window_rect(id) {
+                webcam::follow_window(&job.app, job.geom, r);
+            }
+        }
+        // (Several sources: `Composer` hides the parts in each of them.)
+        let hidden = if job.scene.is_some() { Vec::new() } else { hidden_parts(job, &shared) };
+        let cam = webcam::picture(&job.app);
+        if !shared.live.load(Ordering::SeqCst) && (!hidden.is_empty() || cam.is_some()) {
+            shared.go_live();
+        }
+        if shared.live.load(Ordering::SeqCst) {
             let now = Instant::now();
+            let input = watcher
+                .as_ref()
+                .filter(|_| look.visible())
+                .map(|w| w.snapshot(cursor_position(), picture_map(job, &shared)))
+                .unwrap_or_default();
             let screen = shared.screens.load(Ordering::SeqCst);
-            let moved = fx.advance(&input, shared.picture_size(), now);
-            if moved || screen != last_screen {
-                last_screen = screen;
-                if let Err(e) = shared.render(fx, &input, now) {
-                    log::debug!("effects: {e}");
+            let cam_now = cam.as_ref().map_or((0, (0.0, 0.0, 0.0, 0.0)), |c| (c.frame.number, c.place));
+            let moved = effects.advance(&input, shared.picture_size(), now);
+            if moved || screen != last_screen || hidden != last_hidden || cam_now != last_cam {
+                (last_screen, last_cam) = (screen, cam_now);
+                let extras = Extras { hidden: &hidden, cam: cam.as_ref(), stamp: stamp.as_mut() };
+                if let Err(e) = shared.render(&effects, &input, extras, now) {
+                    log::debug!("drawing: {e}");
                 }
+                last_hidden = hidden;
             }
         }
 
@@ -842,7 +1127,7 @@ pub fn run(job: &Job) -> Result<Option<Outcome>, String> {
                         encoder
                     }
                     Err(e) => {
-                        let _ = control.stop();
+                        capture.stop();
                         let _ = fs::remove_file(&old);
                         let _ = fs::remove_file(&part_path);
                         return Err(format!("Video encoder failed: {e}"));
@@ -862,7 +1147,7 @@ pub fn run(job: &Job) -> Result<Option<Outcome>, String> {
         }
     }
 
-    let _ = control.stop();
+    capture.stop();
     drop(mixer);
 
     if job.cancelled() {

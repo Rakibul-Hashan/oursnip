@@ -3,6 +3,7 @@
 use crate::{
     capture, hotkeys, output,
     record::{self, Kind, RecStatus, Region},
+    scene::{Layout, Scene, Source},
     updater::{self, UpdateStatus},
     settings::{self, Settings},
     state::{AppState, MonitorGeom},
@@ -326,18 +327,18 @@ pub fn overlay_config(state: State<'_, AppState>) -> OverlayConfig {
 
 // async: these create windows, which must not happen inside a sync command on Windows.
 #[tauri::command]
-pub async fn start_gif(app: AppHandle, region: Region) -> Result<(), String> {
-    record::start(&app, Kind::Gif, region)
+pub async fn start_gif(app: AppHandle, region: Region, hide: Option<Vec<Region>>) -> Result<(), String> {
+    record::start(&app, Kind::Gif, region, &hide.unwrap_or_default())
 }
 
 #[tauri::command]
 pub async fn start_scroll(app: AppHandle, region: Region) -> Result<(), String> {
-    record::start(&app, Kind::Scroll, region)
+    record::start(&app, Kind::Scroll, region, &[])
 }
 
 #[tauri::command]
-pub async fn start_video(app: AppHandle, region: Region) -> Result<(), String> {
-    record::start(&app, Kind::Video, region)
+pub async fn start_video(app: AppHandle, region: Region, hide: Option<Vec<Region>>) -> Result<(), String> {
+    record::start(&app, Kind::Video, region, &hide.unwrap_or_default())
 }
 
 // ------------------------------------------------------------ video sources --
@@ -426,6 +427,33 @@ pub async fn start_video_window(app: AppHandle, id: isize) -> Result<(), String>
         let _ = (app, id);
         Err("This build does not include video recording".into())
     }
+}
+
+/// Several windows and screens in one video.
+#[tauri::command]
+pub async fn start_video_scene(app: AppHandle, sources: Vec<Source>, layout: Layout) -> Result<(), String> {
+    if sources.len() < 2 || sources.len() > crate::scene::MAX_SOURCES {
+        return Err(format!("Choose 2 to {} windows or screens", crate::scene::MAX_SOURCES));
+    }
+    let monitors = app.available_monitors().map_err(|e| e.to_string())?;
+    let mut shown = None;
+    for s in &sources {
+        match *s {
+            Source::Monitor(i) => {
+                let m = monitors.get(i).ok_or("One of the screens is no longer connected")?;
+                shown = shown.or(Some(geom_of(m)));
+            }
+            Source::Window(id) => {
+                crate::tools::window_rect(id).ok_or("One of the windows is closed or minimized. Open it and choose again.")?;
+            }
+        }
+    }
+    let geom = match shown {
+        Some(g) => g,
+        None => geom_of(&app.primary_monitor().ok().flatten().ok_or("No screen found")?),
+    };
+    close_picker(&app);
+    record::start_scene(&app, geom, Scene { sources, layout })
 }
 
 /// The "Record video" window: created when first needed, destroyed when closed.

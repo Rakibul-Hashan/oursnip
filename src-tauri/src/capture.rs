@@ -163,7 +163,8 @@ pub fn instant_save(app: &AppHandle) {
         }
     };
     let settings = app.state::<AppState>().settings.lock().unwrap().clone();
-    let f = target.frame;
+    let mut f = target.frame;
+    crate::mark::on_shot(app, &settings, &mut f.rgba, f.width, f.height);
     match output::encode_rgba(&f.rgba, f.width, f.height, &settings) {
         Ok(bytes) => {
             match output::save_into_folder(app, &bytes, &settings) {

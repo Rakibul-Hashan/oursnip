@@ -11,14 +11,18 @@ mod effects;
 mod input;
 mod history;
 mod hotkeys;
+mod mark;
 mod output;
 mod panels;
 mod record;
+mod scene;
 #[cfg(feature = "scrolling-capture")]
 mod scroll_cap;
 mod settings;
 mod state;
 mod stitch;
+mod system;
+mod tools;
 mod tray;
 mod updater;
 mod webcam;
@@ -64,6 +68,7 @@ pub fn run() {
         .manage(updater::UpdateState::default())
         .manage(panels::PanelState::default())
         .manage(webcam::CamState::default())
+        .manage(tools::ToolState::default())
         // The webcam window may use the camera without another question: it only
         // opens when the user switched the webcam on.
         .on_permission_request(|webview, kind| {
@@ -176,6 +181,7 @@ pub fn run() {
             commands::video_sources,
             commands::start_video_monitor,
             commands::start_video_window,
+            commands::start_video_scene,
             commands::open_video_picker,
             commands::stop_recording,
             commands::toggle_pause,
@@ -189,11 +195,21 @@ pub fn run() {
             webcam::webcam_drag,
             webcam::webcam_hover,
             webcam::webcam_report,
+            webcam::webcam_frame,
             commands::get_theme,
             commands::set_theme,
             commands::set_advanced,
             commands::dismiss_whats_new,
             commands::microphones,
+            system::system_report,
+            mark::mark_picture,
+            tools::tools_state,
+            tools::tools_set,
+            tools::tools_do,
+            tools::tools_ink,
+            tools::tools_fit,
+            tools::tools_part,
+            mark::save_mark_picture,
             history::recent_files,
             history::recent_thumb,
             history::recent_action,

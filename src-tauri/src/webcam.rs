@@ -10,8 +10,14 @@ use crate::{
     OVERLAY,
 };
 use serde::{Deserialize, Serialize};
-use std::{sync::atomic::Ordering, sync::Mutex, time::Duration};
-use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use std::{
+    sync::{atomic::Ordering, Arc, Mutex},
+    time::{Duration, Instant},
+};
+use tauri::{
+    ipc::{InvokeBody, Request},
+    AppHandle, Emitter, Manager, PhysicalPosition, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+};
 
 pub const BUBBLE: &str = "webcam";
 pub const CONTROLS: &str = "webcamctl";
@@ -125,6 +131,27 @@ struct Stage {
     /// The whole screen, for the buttons.
     screen: Rect,
     scale: f64,
+    /// The recording does not contain what lies on the screen here (it is of one
+    /// window, or of several), so the page sends its pictures to be drawn into it.
+    send: bool,
+}
+
+/// One picture of the webcam, cut to its shape.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub struct CamFrame {
+    pub w: u32,
+    pub h: u32,
+    pub rgba: Vec<u8>,
+    /// To notice a new one.
+    pub number: u64,
+    at: Instant,
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+/// The newest picture and its place as parts (0 to 1) of the recorded area.
+pub struct CamPicture {
+    pub frame: Arc<CamFrame>,
+    pub place: (f64, f64, f64, f64),
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -143,6 +170,8 @@ struct Inner {
     visit: u64,
     devices: Vec<String>,
     problem: String,
+    frame: Option<Arc<CamFrame>>,
+    frames: u64,
 }
 
 #[derive(Default)]
@@ -156,6 +185,8 @@ pub struct CamInfo {
     staged: bool,
     /// The camera should be running.
     live: bool,
+    /// Its pictures are wanted.
+    send: bool,
     devices: Vec<String>,
     problem: String,
 }
@@ -173,7 +204,8 @@ fn info(app: &AppHandle) -> CamInfo {
     let state = app.state::<CamState>();
     let inner = state.0.lock().unwrap();
     let staged = inner.stage.is_some();
-    CamInfo { staged, live: staged && cam.on, cam, devices: inner.devices.clone(), problem: inner.problem.clone() }
+    let send = cam.on && inner.stage.is_some_and(|s| s.send);
+    CamInfo { staged, live: staged && cam.on, send, cam, devices: inner.devices.clone(), problem: inner.problem.clone() }
 }
 
 fn announce(app: &AppHandle) {
@@ -287,14 +319,52 @@ fn follow(app: &AppHandle, cam: &Webcam, stage: &Stage, resized: bool) {
 /// The area (relative to the screen) that is or will be recorded.
 pub fn set_stage(app: &AppHandle, geom: MonitorGeom, area: crate::record::Region) {
     let p = geom.position;
+    stage_at(app, geom, (p.x + area.x as i32, p.y + area.y as i32, area.w as i32, area.h as i32), false);
+}
+
+/// The same for a place in absolute pixels. `send`: see `Stage`.
+pub fn stage_at(app: &AppHandle, geom: MonitorGeom, area: Rect, send: bool) {
+    let p = geom.position;
     let next = Stage {
-        area: (p.x + area.x as i32, p.y + area.y as i32, area.w as i32, area.h as i32),
+        area,
         screen: (p.x, p.y, geom.size.width as i32, geom.size.height as i32),
         scale: geom.scale.max(0.5),
+        send,
     };
     if app.state::<CamState>().0.lock().unwrap().stage.replace(next) != Some(next) {
         refresh(app);
     }
+}
+
+/// The recorded window moved or changed its size.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn follow_window(app: &AppHandle, geom: MonitorGeom, r: Rect) {
+    match stage(app).filter(|s| s.send) {
+        Some(s) if s.area == r => {}
+        Some(s) if (s.area.2, s.area.3) == (r.2, r.3) => move_stage(app, r.0, r.1),
+        Some(_) => stage_at(app, geom, r, true),
+        None => {}
+    }
+}
+
+/// For recordings that the picture has to be drawn into.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn picture(app: &AppHandle) -> Option<CamPicture> {
+    let stage = stage(app).filter(|s| s.send)?;
+    let cam = config(app);
+    if !cam.on {
+        return None;
+    }
+    let frame = app.state::<CamState>().0.lock().unwrap().frame.clone()?;
+    if frame.at.elapsed() > Duration::from_secs(3) {
+        return None; // the camera stopped
+    }
+    Some(CamPicture { frame, place: parts(cam.rect(&stage), stage.area) })
+}
+
+fn parts(r: Rect, area: Rect) -> (f64, f64, f64, f64) {
+    let (w, h) = (f64::from(area.2.max(1)), f64::from(area.3.max(1)));
+    (f64::from(r.0 - area.0) / w, f64::from(r.1 - area.1) / h, f64::from(r.2) / w, f64::from(r.3) / h)
 }
 
 /// The recorded area was dragged: the picture goes with it.
@@ -318,6 +388,7 @@ pub fn clear_stage(app: &AppHandle) {
         let state = app.state::<CamState>();
         let mut inner = state.0.lock().unwrap();
         inner.grab = None;
+        inner.frame = None;
         inner.stage.take().is_some()
     };
     if had {
@@ -469,6 +540,25 @@ pub fn webcam_hover(app: AppHandle, state: State<'_, CamState>, inside: bool) {
     });
 }
 
+/// Body: [width u32 LE][height u32 LE][rgba...], the picture cut to its shape.
+#[tauri::command]
+pub async fn webcam_frame(app: AppHandle, request: Request<'_>) -> Result<(), String> {
+    let InvokeBody::Raw(data) = request.body() else { return Err("Expected a picture".into()) };
+    let size = |i: usize| data.get(i..i + 4).map_or(0, |b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]));
+    let (w, h) = (size(0), size(4));
+    if w == 0 || h == 0 || w > 2000 || h > 2000 || data.len() != 8 + w as usize * h as usize * 4 {
+        return Err("Broken picture".into());
+    }
+    let state = app.state::<CamState>();
+    let mut inner = state.0.lock().unwrap();
+    if inner.stage.is_some_and(|s| s.send) {
+        inner.frames += 1;
+        let number = inner.frames;
+        inner.frame = Some(Arc::new(CamFrame { w, h, rgba: data[8..].to_vec(), number, at: Instant::now() }));
+    }
+    Ok(())
+}
+
 /// What the camera page found out.
 #[tauri::command]
 pub fn webcam_report(app: AppHandle, state: State<'_, CamState>, devices: Vec<String>, problem: String) {
@@ -488,7 +578,7 @@ mod tests {
 
     fn stage() -> Stage {
         // An area on a second screen, left of the main one, at 150 %.
-        Stage { area: (-2000, 100, 1200, 800), screen: (-2560, 0, 2560, 1440), scale: 1.5 }
+        Stage { area: (-2000, 100, 1200, 800), screen: (-2560, 0, 2560, 1440), scale: 1.5, send: false }
     }
 
     fn inside(r: Rect, s: &Stage) -> bool {
@@ -530,9 +620,14 @@ mod tests {
     #[test]
     fn same_place_in_another_area() {
         let cam = Webcam { x: 1.0, y: 1.0, ..Webcam::default() };
-        let small = Stage { area: (0, 0, 200, 120), screen: (0, 0, 1920, 1080), scale: 1.0 };
+        let small = Stage { area: (0, 0, 200, 120), screen: (0, 0, 1920, 1080), scale: 1.0, send: false };
         let (x, y, w, h) = cam.rect(&small);
         assert_eq!((w, h, x + w, y + h), (108, 108, 200, 120));
+    }
+
+    #[test]
+    fn same_place_in_the_video_as_on_the_window() {
+        assert_eq!(parts((300, 250, 100, 100), (100, 50, 1000, 400)), (0.2, 0.5, 0.1, 0.25));
     }
 
     #[test]

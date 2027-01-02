@@ -5,7 +5,7 @@
 }
 
 /* The window is transparent with a 12 px margin for the shadow; sizes match
-   BAR_FULL / BAR_DOT in src-tauri/src/record.rs (526×92 and 56×56). */
+   BAR_FULL / BAR_DOT in src-tauri/src/record.rs (570×92 and 56×56). */
 html,
 body {
   margin: 0;

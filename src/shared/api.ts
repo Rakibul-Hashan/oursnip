@@ -70,6 +70,8 @@ export type Settings = {
   openAfterUpdate: boolean;
   // `save_settings` ignores the rest: they have their own commands.
   webcam: Webcam;
+  tools: ToolPrefs;
+  mark: MarkSettings;
   advanced: boolean;
   lastVersion: string;
   theme: "dark" | "light";
@@ -96,9 +98,59 @@ export type WebcamInfo = {
   staged: boolean;
   /** It is shown now. */
   live: boolean;
+  /** Its pictures are wanted: the recording cannot see the window. */
+  send: boolean;
   devices: string[];
   /** Why there is no picture. */
   problem: string;
+};
+
+/** Logo and text on screenshots, GIFs and videos. */
+export type MarkSettings = {
+  shots: boolean;
+  gifs: boolean;
+  videos: boolean;
+  text: string;
+  color: string;
+  /** Top / bottom, then left / centre / right. */
+  corner: "tl" | "tc" | "tr" | "bl" | "bc" | "br";
+  /** Percent of the picture's width. */
+  size: number;
+  /** Percent. */
+  opacity: number;
+};
+
+export type HideStyle = "pixelate" | "blur" | "solid";
+export type ToolName = "none" | "hide" | "pen" | "marker" | "arrow" | "rect" | "text";
+
+export type ToolPrefs = {
+  color: string;
+  width: number;
+  style: HideStyle;
+  /** New hidden parts move with the window under them. */
+  stick: boolean;
+};
+
+/** Physical pixels from the corner of the recorded area. */
+export type HiddenPart = { id: number; x: number; y: number; w: number; h: number; onWindow: boolean };
+
+export type ToolInfo = {
+  /** Number of the recording. */
+  session: number;
+  running: boolean;
+  open: boolean;
+  tool: ToolName;
+  canDraw: boolean;
+  prefs: ToolPrefs;
+  parts: HiddenPart[];
+  /** Drawings on the screen. */
+  ink: number;
+};
+
+export type SystemReport = {
+  name: string;
+  details: string;
+  checks: Array<{ title: string; state: "ok" | "limited" | "missing"; text: string }>;
 };
 
 /** Optional modules compiled into this build (Cargo features). */
@@ -206,6 +258,8 @@ export const DEFAULT_SETTINGS: Settings = {
   ocrAutoCopy: true,
   openAfterUpdate: true,
   webcam: { on: false, device: "", shape: "circle", size: 200, mirror: true, border: true, x: 0.97, y: 0.95 },
+  tools: { color: "#ff1e1e", width: 4, style: "pixelate", stick: true },
+  mark: { shots: false, gifs: false, videos: false, text: "", color: "#ffffff", corner: "br", size: 16, opacity: 85 },
   advanced: false,
   lastVersion: "",
   theme: "dark",
@@ -299,11 +353,23 @@ const mockPicture = async (url: string): Promise<ArrayBuffer> => {
 
 const mockCam = (): WebcamInfo => {
   const cam = mockState.settings.webcam;
-  return { cam, staged: true, live: cam.on, devices: ["HD Webcam (04f2:b6be)", "OBS Virtual Camera"], problem: "" };
+  return { cam, staged: true, live: cam.on, send: new URLSearchParams(location.search).has("send"), devices: ["HD Webcam (04f2:b6be)", "OBS Virtual Camera"], problem: "" };
 };
 if (new URLSearchParams(globalThis.location?.search).has("webcam")) mockState.settings.webcam.on = true;
 
-const mockInvoke = async (cmd: string, args?: unknown): Promise<unknown> => {
+const mockTools: ToolInfo = {
+  session: 1,
+  running: true,
+  open: true,
+  tool: (new URLSearchParams(globalThis.location?.search).get("tool") ?? "none") as ToolName,
+  canDraw: !new URLSearchParams(globalThis.location?.search).has("window"),
+  prefs: mockState.settings.tools,
+  parts: [],
+  ink: 0,
+};
+const mockPictures = new Map<string, ArrayBuffer>();
+
+const mockInvoke = async (cmd: string, args?: unknown, which = ""): Promise<unknown> => {
   console.info(`[mock invoke] ${cmd}`, args instanceof Uint8Array ? `${args.byteLength} bytes` : args);
   switch (cmd) {
     case "get_capture": {
@@ -320,7 +386,7 @@ const mockInvoke = async (cmd: string, args?: unknown): Promise<unknown> => {
         resolvedVideoDir: "C:\\Users\\you\\Videos\\OurSnip",
         settingsFile: "C:\\Users\\you\\AppData\\Roaming\\app.oursnip.desktop\\settings.json",
         hotkeyErrors: [],
-        version: "0.11.0",
+        version: "0.12.0",
         justUpdated: new URLSearchParams(location.search).has("updated"),
       } satisfies SettingsPayload;
     case "save_settings":
@@ -345,6 +411,40 @@ const mockInvoke = async (cmd: string, args?: unknown): Promise<unknown> => {
       return mockRecent();
     case "recent_thumb":
       return mockThumb((args as { path: string }).path);
+    case "tools_state":
+      return structuredClone(mockTools);
+    case "tools_set": {
+      const { tool, open, ...prefs } = (args as { change: Partial<ToolPrefs> & { tool?: ToolName; open?: boolean } }).change;
+      Object.assign(mockTools, { tool: tool ?? mockTools.tool, open: open ?? mockTools.open, prefs: { ...mockTools.prefs, ...prefs } });
+      mockEmit("tools:state", structuredClone(mockTools));
+      return null;
+    }
+    case "tools_part": {
+      const { id, x, y, w, h } = args as HiddenPart;
+      const part = { id: id || Date.now(), x, y, w, h, onWindow: mockTools.prefs.stick };
+      mockTools.parts = [...mockTools.parts.filter((p) => p.id !== id), ...(w > 0 ? [part] : [])];
+      mockEmit("tools:state", structuredClone(mockTools));
+      return part.id;
+    }
+    case "tools_ink":
+      mockTools.ink = (args as { count: number }).count;
+      mockEmit("tools:state", structuredClone(mockTools));
+      return null;
+    case "mark_picture":
+      return mockPictures.get((args as { which: string }).which) ?? null;
+    case "save_mark_picture":
+      mockPictures.set(which, (args as Uint8Array).slice().buffer);
+      return null;
+    case "system_report":
+      return {
+        name: "Windows 10 Pro N 22H2",
+        details: "build 19045, WebView2 143.0.3650.80",
+        checks: [
+          { title: "Screenshots, GIFs and text from the screen", state: "ok", text: "Work on this computer." },
+          { title: "Video recording", state: "missing", text: "Video needs Microsoft’s free Media Feature Pack, which this edition of Windows leaves out. Install it in Settings, Apps, Optional features, then restart. GIF recording works without it." },
+          { title: "Yellow border while recording", state: "limited", text: "Windows 10 draws it on the screen, not in the video. It cannot be switched off." },
+        ],
+      } satisfies SystemReport;
     case "webcam_state":
       return mockCam();
     case "webcam_set": {
@@ -362,8 +462,8 @@ const mockInvoke = async (cmd: string, args?: unknown): Promise<unknown> => {
     case "check_update":
       return {
         state: "available",
-        current: "0.11.0",
-        version: "0.11.0",
+        current: "0.12.0",
+        version: "0.12.0",
         notes: "Faster scrolling capture\nBug fixes",
         progress: null,
         message: null,
@@ -374,8 +474,9 @@ const mockInvoke = async (cmd: string, args?: unknown): Promise<unknown> => {
 };
 
 // ------------------------------------------------------------- exports ----
-export const invoke = <T>(cmd: string, args?: InvokeArgs): Promise<T> =>
-  isTauri() ? tauriInvoke<T>(cmd, args) : (mockInvoke(cmd, args) as Promise<T>);
+/** `headers` go along with a binary body, which has no room for names. */
+export const invoke = <T>(cmd: string, args?: InvokeArgs, headers?: Record<string, string>): Promise<T> =>
+  isTauri() ? tauriInvoke<T>(cmd, args, headers && { headers }) : (mockInvoke(cmd, args, headers?.which) as Promise<T>);
 
 export const listen = async <T>(event: string, handler: (payload: T) => void): Promise<void> => {
   if (isTauri()) {

@@ -1,4 +1,5 @@
 import "../shared/theme";
+import { ICONS, type IconName } from "../shared/icons";
 import { invoke, listen, type Settings, type SettingsPayload, type VideoSources } from "../shared/api";
 import { APP_NAME } from "../shared/brand";
 import { EffectsForm } from "../shared/effects-form";
@@ -15,7 +16,15 @@ const $ = <T extends HTMLElement>(id: string): T => {
   return node as T;
 };
 
-type Choice = { kind: "monitor"; index: number; w: number; h: number } | { kind: "window"; id: number };
+type Choice = { kind: "monitor"; id: number; w: number; h: number } | { kind: "window"; id: number };
+type Layout = "side" | "grid" | "small";
+
+const MAX_SOURCES = 4; // same as in scene.rs
+const LAYOUTS: Array<{ id: Layout; label: string; icon: IconName; note: string }> = [
+  { id: "side", label: "Side by side", icon: "sideBySide", note: "All the same width, in the order you pick them." },
+  { id: "grid", label: "Grid", icon: "grid", note: "Two in a row, in the order you pick them." },
+  { id: "small", label: "One big", icon: "small", note: "The first one fills the picture, the others are small on the right." },
+];
 
 const screensBox = $("screens");
 const windowsBox = $("windows");
@@ -41,7 +50,10 @@ $("webcam").querySelector("h2")!.after(new WebcamForm().element);
 
 let settings: Settings | null = null;
 let sources: VideoSources = { monitors: [], windows: [] };
-let choice: Choice | null = null;
+/** In the order they were picked; more than one only in "Several at once". */
+let picked: Choice[] = [];
+let several = false;
+let layout: Layout = "side";
 
 const addOptions = (select: HTMLSelectElement, items: { value: string; label: string }[]): void => {
   select.replaceChildren(...items.map(({ value, label }) => new Option(label, value)));
@@ -74,14 +86,16 @@ const current = (): Settings | null =>
 
 /** Size of what will be recorded, for the estimate (windows: assume a 1080p screen). */
 const sourceSize = (): [number, number] => {
-  if (choice?.kind === "monitor") return [choice.w, choice.h];
+  // Several sources share a picture the size of the first screen among them.
+  const screen = picked.find((p) => p.kind === "monitor");
+  if (screen) return [screen.w, screen.h];
   const primary = sources.monitors.find((m) => m.primary) ?? sources.monitors[0];
   return primary ? [primary.width, primary.height] : [1920, 1080];
 };
 
 const updateSummary = (): void => {
   const s = current();
-  startBtn.disabled = !choice || !s;
+  startBtn.disabled = !s || picked.length < (several ? 2 : 1);
   if (!s) return;
   const original = s.videoQuality === "original";
   f.videoResolution.disabled = original;
@@ -89,18 +103,34 @@ const updateSummary = (): void => {
   $("quality-hint").textContent = qualityAt(Number(f.videoQuality.value)).hint;
   const [sw, sh] = sourceSize();
   const [w, h] = outputSize(sw, sh, effectiveResolution(s));
-  const what = choice ? (choice.kind === "monitor" ? `${w}×${h}` : `up to ${w}×${h}`) : "Pick a screen or window";
+  const need = several ? `Pick 2 to ${MAX_SOURCES} screens or windows` : "Pick a screen or window";
+  const exact = several || picked[0]?.kind === "monitor";
+  const what = startBtn.disabled ? need : exact ? `${w}×${h}` : `up to ${w}×${h}`;
   status.textContent = `${what}, about ${formatSize(mbPerHour(s, sw, sh))} per hour`;
 };
 
-const select = (next: Choice, button: HTMLButtonElement): void => {
-  choice = next;
-  document.querySelectorAll<HTMLButtonElement>(".source").forEach((b) => b.setAttribute("aria-selected", "false"));
-  button.setAttribute("aria-selected", "true");
+const same = (a: Choice, b: Choice): boolean => a.kind === b.kind && a.id === b.id;
+const buttons = new Map<HTMLButtonElement, Choice>();
+
+/** Marks the picked ones; with several, also shows their order. */
+const showPicked = (): void => {
+  for (const [b, source] of buttons) {
+    const at = picked.findIndex((p) => same(p, source));
+    b.setAttribute("aria-selected", String(at >= 0));
+    b.querySelector(".source__order")!.textContent = several && at >= 0 ? String(at + 1) : "";
+  }
   updateSummary();
 };
 
-const sourceButton = (title: string, meta: string, badge: HTMLElement, onPick: (b: HTMLButtonElement) => void): HTMLButtonElement => {
+const pick = (source: Choice): void => {
+  const had = picked.some((p) => same(p, source));
+  if (!several) picked = [source];
+  else if (had) picked = picked.filter((p) => !same(p, source));
+  else if (picked.length < MAX_SOURCES) picked = [...picked, source];
+  showPicked();
+};
+
+const sourceButton = (title: string, meta: string, badge: HTMLElement, source: Choice): HTMLButtonElement => {
   const b = document.createElement("button");
   b.type = "button";
   b.className = "source";
@@ -116,9 +146,14 @@ const sourceButton = (title: string, meta: string, badge: HTMLElement, onPick: (
   m.className = "source__meta";
   m.textContent = meta;
   text.append(t, m);
-  b.append(badge, text);
-  b.addEventListener("click", () => onPick(b));
-  b.addEventListener("dblclick", () => void start());
+  const order = document.createElement("span");
+  order.className = "source__order";
+  b.append(badge, text, order);
+  b.addEventListener("click", () => pick(source));
+  b.addEventListener("dblclick", () => {
+    if (!several) void start();
+  });
+  buttons.set(b, source);
   return b;
 };
 
@@ -129,9 +164,12 @@ const renderScreens = (): void => {
       shape.className = "screen-shape";
       shape.style.width = `${Math.round((44 * m.width) / m.height)}px`;
       const label = sources.monitors.length > 1 ? `Screen ${m.index + 1}${m.primary ? " (main)" : ""}` : "Entire screen";
-      return sourceButton(label, `${m.width}×${m.height}`, shape, (b) =>
-        select({ kind: "monitor", index: m.index, w: m.width, h: m.height }, b),
-      );
+      return sourceButton(label, `${m.width}×${m.height}`, shape, {
+        kind: "monitor",
+        id: m.index,
+        w: m.width,
+        h: m.height,
+      });
     }),
   );
 };
@@ -144,33 +182,37 @@ const renderWindows = (): void => {
       const badge = document.createElement("span");
       badge.className = "source__badge";
       badge.textContent = (w.app || w.title).slice(0, 2).toUpperCase();
-      const button = sourceButton(w.title, w.app, badge, (b) => select({ kind: "window", id: w.id }, b));
-      if (choice?.kind === "window" && choice.id === w.id) button.setAttribute("aria-selected", "true");
-      return button;
+      return sourceButton(w.title, w.app, badge, { kind: "window", id: w.id });
     }),
   );
+  for (const b of buttons.keys()) if (!b.isConnected) buttons.delete(b);
+  showPicked();
   $("no-windows").hidden = list.length > 0;
   refreshWindowsFade();
 };
 
 const load = async (): Promise<void> => {
   sources = await invoke<VideoSources>("video_sources");
-  if (choice?.kind === "window" && !sources.windows.some((w) => choice?.kind === "window" && w.id === choice.id)) choice = null;
+  // Closed windows and unplugged screens are no longer there to pick.
+  picked = picked.filter((p) =>
+    p.kind === "window" ? sources.windows.some((w) => w.id === p.id) : sources.monitors.some((m) => m.index === p.id),
+  );
   renderScreens();
   renderWindows();
-  updateSummary();
 };
 
 const start = async (): Promise<void> => {
   const s = current();
-  if (!choice || !s) return;
+  const [only] = picked;
+  if (startBtn.disabled || !only || !s) return;
   startBtn.disabled = true;
   status.textContent = "Starting…";
   try {
     // Remember the choices for next time (and for area recordings from the editor).
     await invoke<SettingsPayload>("save_settings", { settings: s });
-    if (choice.kind === "monitor") await invoke("start_video_monitor", { index: choice.index });
-    else await invoke("start_video_window", { id: choice.id });
+    if (several) await invoke("start_video_scene", { sources: picked.map(({ kind, id }) => ({ kind, id })), layout });
+    else if (only.kind === "monitor") await invoke("start_video_monitor", { index: only.id });
+    else await invoke("start_video_window", { id: only.id });
   } catch (e) {
     status.textContent = String(e);
     startBtn.disabled = false;
@@ -181,11 +223,50 @@ const start = async (): Promise<void> => {
 document.title = `${APP_NAME} · Record video`;
 mountTitlebar($("titlebar"), "Record a screen or window");
 filter.addEventListener("input", renderWindows);
+
+const showLayout = (): void => {
+  $("layout-note").textContent = LAYOUTS.find((l) => l.id === layout)!.note;
+};
+$("layouts").append(
+  ...LAYOUTS.map(({ id, label, icon }) => {
+    const option = document.createElement("label");
+    const input = document.createElement("input");
+    input.type = "radio";
+    input.name = "layout";
+    input.checked = id === layout;
+    input.addEventListener("change", () => {
+      layout = id;
+      showLayout();
+    });
+    const text = document.createElement("span");
+    text.innerHTML = ICONS[icon];
+    text.append(label);
+    option.append(input, text);
+    return option;
+  }),
+);
+showLayout();
+document.querySelectorAll<HTMLInputElement>('input[name="mode"]').forEach((input) =>
+  input.addEventListener("change", () => {
+    several = input.value === "many";
+    if (!several) picked = picked.slice(0, 1);
+    $("layout-card").hidden = !several;
+    $("windows-title").textContent = several ? "Windows" : "Or one window";
+    for (const box of [screensBox, windowsBox]) box.setAttribute("aria-multiselectable", String(several));
+    showPicked();
+  }),
+);
 for (const input of Object.values(f)) input.addEventListener("input", updateSummary);
 startBtn.addEventListener("click", () => void start());
 $("refresh").addEventListener("click", () => void load());
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Enter" && choice && document.activeElement !== filter) void start();
+  // Enter on a button, link or field belongs to that one, except on a single chosen source.
+  const on = document.activeElement;
+  const free = on === document.body || on === null || (!several && on.classList.contains("source") && on.getAttribute("aria-selected") === "true");
+  if (e.key === "Enter" && free) {
+    e.preventDefault();
+    void start();
+  }
 });
 void listen("picker:refresh", () => void load());
 

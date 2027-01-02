@@ -153,7 +153,8 @@ pub fn run(job: &Job) -> Result<Option<Outcome>, String> {
     }
 
     job.status("processing", "Saving image…");
-    let (rgba, w, h) = stitcher.finish();
+    let (mut rgba, w, h) = stitcher.finish();
+    crate::mark::on_shot(&job.app, s, &mut rgba, w, h);
     let _ = output::copy_rgba(&rgba, w, h);
     let bytes = output::encode_rgba(&rgba, w, h, s)?;
     let dir = s.resolved_save_dir(&job.app);

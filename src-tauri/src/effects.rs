@@ -6,7 +6,7 @@
 
 #![cfg_attr(not(windows), allow(dead_code))]
 
-use crate::settings::Settings;
+use crate::{settings::Settings, tools::Style};
 use std::time::{Duration, Instant};
 
 const CLICK_TIME: f64 = 0.45; // seconds a click ring lasts
@@ -281,6 +281,99 @@ impl Pixels<'_> {
     }
 }
 
+/// Draw a picture with transparent parts (`rgba`, `w`×`h`) into the place `to`.
+pub fn lay_over(c: &mut Pixels, rgba: &[u8], w: u32, h: u32, to: View) {
+    if to.2 < 1.0 || to.3 < 1.0 || rgba.len() < w as usize * h as usize * 4 {
+        return;
+    }
+    let (kx, ky) = (f64::from(w) / to.2, f64::from(h) / to.3);
+    let range = |a: f64, len: f64, max: u32| (a.round().max(0.0) as u32, ((a + len).round().max(0.0) as u32).min(max));
+    let ((x0, x1), (y0, y1)) = (range(to.0, to.2, c.w), range(to.1, to.3, c.h));
+    for y in y0..y1 {
+        let sy = ((f64::from(y) + 0.5 - to.1) * ky - 0.5).clamp(0.0, f64::from(h - 1));
+        for x in x0..x1 {
+            let sx = ((f64::from(x) + 0.5 - to.0) * kx - 0.5).clamp(0.0, f64::from(w - 1));
+            let (ax, ay, tx, ty) = (sx as u32, sy as u32, sx.fract(), sy.fract());
+            let (bx, by) = ((ax + 1).min(w - 1), (ay + 1).min(h - 1));
+            // Mix by opacity, so clear pixels do not darken the edge.
+            let (mut sum, mut alpha) = ([0.0f64; 3], 0.0);
+            for (px, py, part) in
+                [(ax, ay, (1.0 - tx) * (1.0 - ty)), (bx, ay, tx * (1.0 - ty)), (ax, by, (1.0 - tx) * ty), (bx, by, tx * ty)]
+            {
+                let p = &rgba[(py as usize * w as usize + px as usize) * 4..][..4];
+                let a = part * f64::from(p[3]) / 255.0;
+                alpha += a;
+                for k in 0..3 {
+                    sum[k] += a * f64::from(p[k]);
+                }
+            }
+            if alpha > 0.002 {
+                c.blend(x as i32, y as i32, sum.map(|v| (v / alpha).round() as u8), alpha);
+            }
+        }
+    }
+}
+
+/// Hide a part of a picture so that nothing in it can be read.
+pub fn hide(c: &mut Pixels, (x, y, w, h): View, style: Style) {
+    // Scaling smears text a little over the edge.
+    let (x0, y0) = ((x - 2.0).floor().max(0.0) as usize, (y - 2.0).floor().max(0.0) as usize);
+    let (x1, y1) = ((x + w + 2.0).ceil().min(f64::from(c.w)) as usize, (y + h + 2.0).ceil().min(f64::from(c.h)) as usize);
+    if x + w <= 0.0 || y + h <= 0.0 || x1 <= x0 || y1 <= y0 {
+        return;
+    }
+    let stride = c.w as usize * 4;
+    if style == Style::Solid {
+        for row in c.px.chunks_exact_mut(stride).take(y1).skip(y0) {
+            for p in row[x0 * 4..x1 * 4].chunks_exact_mut(4) {
+                p[..3].copy_from_slice(&[38, 38, 38]);
+            }
+        }
+        return;
+    }
+    // One colour per cell; a cell is larger than the letters of normal text.
+    let cell = ((f64::from(c.h) / 1080.0).clamp(0.6, 2.5) * 20.0).round() as usize;
+    let (cols, rows) = ((x1 - x0).div_ceil(cell), (y1 - y0).div_ceil(cell));
+    let mut sums = vec![[0u32; 4]; cols * rows];
+    for py in y0..y1 {
+        let line = &c.px[py * stride + x0 * 4..py * stride + x1 * 4];
+        let sums = &mut sums[(py - y0) / cell * cols..];
+        for (i, p) in line.chunks_exact(4).enumerate() {
+            let s = &mut sums[i / cell];
+            for k in 0..3 {
+                s[k] += u32::from(p[k]);
+            }
+            s[3] += 1;
+        }
+    }
+    let mean: Vec<[f32; 3]> = sums.iter().map(|s| [0, 1, 2].map(|k| s[k] as f32 / s[3].max(1) as f32)).collect();
+    for py in y0..y1 {
+        let line = &mut c.px[py * stride + x0 * 4..py * stride + x1 * 4];
+        // Blur: a smooth change from the middle of one cell to the next.
+        let fy = ((py - y0) as f32 + 0.5) / cell as f32 - 0.5;
+        for (i, p) in line.chunks_exact_mut(4).enumerate() {
+            let color = if style == Style::Pixelate {
+                mean[(py - y0) / cell * cols + i / cell]
+            } else {
+                let fx = (i as f32 + 0.5) / cell as f32 - 0.5;
+                let near = |f: f32, n: usize| {
+                    let a = f.max(0.0).min((n - 1) as f32);
+                    (a as usize, (a as usize + 1).min(n - 1), a.fract())
+                };
+                let ((ax, bx, tx), (ay, by, ty)) = (near(fx, cols), near(fy, rows));
+                [0, 1, 2].map(|k| {
+                    let top = mean[ay * cols + ax][k] * (1.0 - tx) + mean[ay * cols + bx][k] * tx;
+                    let low = mean[by * cols + ax][k] * (1.0 - tx) + mean[by * cols + bx][k] * tx;
+                    top * (1.0 - ty) + low * ty
+                })
+            };
+            for k in 0..3 {
+                p[k] = color[k] as u8;
+            }
+        }
+    }
+}
+
 /// Dark pill with the keys, at the bottom centre.
 fn key_label(canvas: &mut Pixels, font: &fontdue::Font, text: &str, unit: f64, alpha: f64) {
     let size = (34.0 * unit) as f32;
@@ -417,6 +510,47 @@ mod tests {
             // Yellow highlight over white: blue goes down, red does not.
             let (red, blue) = if bgra { (px[2], px[0]) } else { (px[0], px[2]) };
             assert!(red >= 254 && blue < 200, "{red} {blue}");
+        }
+    }
+
+    #[test]
+    fn pictures_lie_where_they_belong() {
+        // A 2×2 picture, its right half clear, drawn four times as large.
+        let pic = [[200, 10, 20, 255], [0, 0, 0, 0], [200, 10, 20, 255], [0, 0, 0, 0]].concat();
+        let mut px = vec![50u8; 20 * 20 * 4];
+        lay_over(&mut Pixels { px: &mut px, w: 20, h: 20, bgra: true }, &pic, 2, 2, (4.0, 4.0, 8.0, 8.0));
+        let at = |x: usize, y: usize| [px[(y * 20 + x) * 4 + 2], px[(y * 20 + x) * 4 + 1], px[(y * 20 + x) * 4]];
+        assert_eq!((at(4, 6), at(11, 6), at(3, 6)), ([200, 10, 20], [50, 50, 50], [50, 50, 50]));
+        // Partly and completely outside.
+        for to in [(-5.0, -5.0, 8.0, 8.0), (18.0, 18.0, 9.0, 9.0), (90.0, 0.0, 5.0, 5.0)] {
+            lay_over(&mut Pixels { px: &mut px, w: 20, h: 20, bgra: false }, &pic, 2, 2, to);
+        }
+    }
+
+    #[test]
+    fn hidden_text_cannot_be_read() {
+        // Thin black lines on white, like text.
+        let (w, h) = (400u32, 200u32);
+        let page: Vec<u8> = (0..w * h).flat_map(|i| if i % w % 6 < 2 { [0, 0, 0, 255] } else { [255; 4] }).collect();
+        for style in [Style::Pixelate, Style::Blur, Style::Solid] {
+            let mut px = page.clone();
+            hide(&mut Pixels { px: &mut px, w, h, bgra: true }, (100.0, 50.0, 200.0, 80.0), style);
+            let at = |x: u32, y: u32| i32::from(px[((y * w + x) * 4) as usize]);
+            let strongest = (55..125).flat_map(|y| (105..290).map(move |x| (x, y))).map(|(x, y)| (at(x, y) - at(x + 1, y)).abs()).max();
+            assert!(strongest.unwrap() < 30, "{style:?} {strongest:?}");
+            // Everything else is untouched.
+            assert_eq!(px[..(40 * w * 4) as usize], page[..(40 * w * 4) as usize]);
+            assert_eq!(at(20, 90), i32::from(page[((90 * w + 20) * 4) as usize]));
+        }
+    }
+
+    #[test]
+    fn hiding_works_at_and_over_the_edge() {
+        for style in [Style::Pixelate, Style::Blur, Style::Solid] {
+            for part in [(-50.0, -20.0, 80.0, 40.0), (60.0, 30.0, 500.0, 500.0), (200.0, 0.0, 10.0, 10.0), (-90.0, 0.0, 10.0, 10.0), (5.0, 5.0, 1.0, 1.0)] {
+                let mut px = vec![200u8; 64 * 48 * 4];
+                hide(&mut Pixels { px: &mut px, w: 64, h: 48, bgra: false }, part, style);
+            }
         }
     }
 

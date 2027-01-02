@@ -5,7 +5,7 @@
 //! 24 Mbit/s came out at 2). Here the encoder runs at *constant quality*: a
 //! still screen costs almost nothing, and moving parts stay sharp.
 
-use crate::{bgra_to_nv12, EncoderConfig, AUDIO_RATE};
+use crate::{bgra_to_nv12, mf, EncoderConfig, AUDIO_RATE};
 use std::{path::Path, sync::Once};
 use windows::{
     core::{Interface, Result, GUID, HSTRING},
@@ -38,14 +38,8 @@ pub struct Mp4Encoder {
 fn startup() -> Result<()> {
     static ONCE: Once = Once::new();
     let mut result = Ok(());
-    ONCE.call_once(|| result = unsafe { MFStartup(MF_VERSION, MFSTARTUP_FULL) });
+    ONCE.call_once(|| result = mf::startup());
     result
-}
-
-fn attributes(n: u32) -> Result<IMFAttributes> {
-    let mut a = None;
-    unsafe { MFCreateAttributes(&mut a, n)? };
-    Ok(a.expect("MFCreateAttributes returned nothing"))
 }
 
 fn pack(hi: u32, lo: u32) -> u64 {
@@ -54,7 +48,7 @@ fn pack(hi: u32, lo: u32) -> u64 {
 
 fn video_type(cfg: &EncoderConfig, subtype: &GUID) -> Result<IMFMediaType> {
     unsafe {
-        let t = MFCreateMediaType()?;
+        let t = mf::media_type()?;
         t.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video)?;
         t.SetGUID(&MF_MT_SUBTYPE, subtype)?;
         t.SetUINT64(&MF_MT_FRAME_SIZE, pack(cfg.width, cfg.height))?;
@@ -72,7 +66,7 @@ fn video_type(cfg: &EncoderConfig, subtype: &GUID) -> Result<IMFMediaType> {
 
 fn audio_type(subtype: &GUID, bytes_per_sec: u32) -> Result<IMFMediaType> {
     unsafe {
-        let t = MFCreateMediaType()?;
+        let t = mf::media_type()?;
         t.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Audio)?;
         t.SetGUID(&MF_MT_SUBTYPE, subtype)?;
         t.SetUINT32(&MF_MT_AUDIO_BITS_PER_SAMPLE, 16)?;
@@ -87,7 +81,7 @@ fn encoder_settings(cfg: &EncoderConfig, rate: Rate) -> Result<Option<IMFAttribu
     if rate == Rate::Default {
         return Ok(None);
     }
-    let a = attributes(6)?;
+    let a = mf::attributes(6)?;
     unsafe {
         a.SetUINT32(&CODECAPI_AVEncMPVGOPSize, cfg.fps * 4)?;
         if rate == Rate::Quality {
@@ -140,11 +134,11 @@ impl Mp4Encoder {
 
     fn open(path: &Path, cfg: EncoderConfig, hardware: bool, rate: Rate) -> Result<Self> {
         unsafe {
-            let options = attributes(3)?;
+            let options = mf::attributes(3)?;
             options.SetUINT32(&MF_READWRITE_ENABLE_HARDWARE_TRANSFORMS, u32::from(hardware))?;
             // The file still has a temporary extension, so name the container.
             options.SetGUID(&MF_TRANSCODE_CONTAINERTYPE, &MFTranscodeContainerType_MPEG4)?;
-            let writer = MFCreateSinkWriterFromURL(&HSTRING::from(path.as_os_str()), None, &options)?;
+            let writer = mf::sink_writer(&HSTRING::from(path.as_os_str()), &options)?;
 
             let out = video_type(&cfg, if cfg.hevc { &MFVideoFormat_HEVC } else { &MFVideoFormat_H264 })?;
             out.SetUINT32(&MF_MT_AVG_BITRATE, cfg.video_bps)?;
@@ -229,13 +223,13 @@ impl Mp4Encoder {
 
 fn write(writer: &IMFSinkWriter, stream: u32, data: &[u8], start: u64, duration: u64) -> Result<()> {
     unsafe {
-        let buffer = MFCreateMemoryBuffer(data.len() as u32)?;
+        let buffer = mf::memory_buffer(data.len() as u32)?;
         let mut ptr = std::ptr::null_mut();
         buffer.Lock(&mut ptr, None, None)?;
         std::ptr::copy_nonoverlapping(data.as_ptr(), ptr, data.len());
         buffer.Unlock()?;
         buffer.SetCurrentLength(data.len() as u32)?;
-        let sample = MFCreateSample()?;
+        let sample = mf::sample()?;
         sample.AddBuffer(&buffer)?;
         sample.SetSampleTime(start as i64)?;
         sample.SetSampleDuration(duration as i64)?;

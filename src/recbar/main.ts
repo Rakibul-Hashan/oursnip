@@ -5,6 +5,7 @@ import { invoke, isTauri, listen, mockEmit, type RecStatus } from "../shared/api
 import { DEFAULT_SETTINGS, type Settings, type SettingsPayload } from "../shared/api";
 import { withKey } from "../shared/hotkeys";
 import { ICONS, type IconName } from "../shared/icons";
+import { changeTools, watchTools } from "../shared/tools";
 import { changeWebcam, watchWebcam } from "../shared/webcam";
 
 const bar = document.getElementById("bar")!;
@@ -51,13 +52,21 @@ const loadKeys = (): void => {
 };
 loadKeys();
 
-/** Only in recordings that can show it (an area or a screen). */
+/** Hidden when there is nothing it could lie on. */
 const webcam = tile("webcam", "Webcam", () => changeWebcam({ on: webcam.getAttribute("aria-pressed") !== "true" }));
 watchWebcam(({ cam, staged }) => {
   webcam.hidden = !staged;
   webcam.classList.toggle("is-active", cam.on);
   webcam.setAttribute("aria-pressed", String(cam.on));
   webcam.title = cam.on ? "Turn the webcam off" : "Show my webcam";
+});
+
+/** Hide, draw and write; opens a second bar. */
+const tools = tile("tools", "Tools: hide a part, draw, write", () => changeTools({ open: tools.getAttribute("aria-pressed") !== "true" }));
+watchTools(({ open, running }) => {
+  tools.hidden = !running;
+  tools.classList.toggle("is-active", open);
+  tools.setAttribute("aria-pressed", String(open));
 });
 
 const separator = (): HTMLElement => {
@@ -115,6 +124,7 @@ const liveTiles = (paused: boolean): void => {
       : tile("pause", withKey("Pause", keys.hotkeyPause), () => run("toggle_pause")),
     tile("stop", withKey("Stop and save", keys.hotkeyStop), () => run("stop_recording"), "tile--rec"),
     separator(),
+    tools,
     webcam,
     tile(
       "hide",

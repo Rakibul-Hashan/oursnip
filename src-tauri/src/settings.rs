@@ -1,6 +1,6 @@
 //! Persistent user settings, stored as JSON in the OS config directory.
 
-use crate::webcam::Webcam;
+use crate::{mark::Mark, tools::ToolPrefs, webcam::Webcam};
 use serde::{Deserialize, Serialize};
 use std::{fs, path::PathBuf};
 use tauri::{AppHandle, Manager};
@@ -130,11 +130,16 @@ pub struct Settings {
     /// Copy the text as soon as it was read.
     pub ocr_auto_copy: bool,
 
+    /// Logo and text on screenshots, GIFs and videos.
+    pub mark: Mark,
+
     /// Open the app window after an update to show what changed.
     pub open_after_update: bool,
     // The rest has its own switches: `save_settings` leaves it alone.
     /// Webcam picture in recordings. Changed with the `webcam_*` commands only.
     pub webcam: Webcam,
+    /// Tools during a recording. Changed with the `tools_set` command only.
+    pub tools: ToolPrefs,
     /// Show the detailed options.
     pub advanced: bool,
     /// Version that ran last, to notice updates.
@@ -203,8 +208,10 @@ impl Default for Settings {
             fx_zoom_level: 175,
             ocr_langs: OCR_LANGS.map(String::from).to_vec(),
             ocr_auto_copy: true,
+            mark: Mark::default(),
             open_after_update: true,
             webcam: Webcam::default(),
+            tools: ToolPrefs::default(),
             advanced: false,
             last_version: String::new(),
             theme: "dark".into(),
@@ -254,6 +261,8 @@ impl Settings {
         }
         self.fx_zoom_level = self.fx_zoom_level.clamp(125, 300);
         self.webcam = self.webcam.sanitized();
+        self.mark = self.mark.sanitized();
+        self.tools = self.tools.sanitized();
         if self.theme != "light" {
             self.theme = "dark".into();
         }
@@ -311,6 +320,7 @@ impl Settings {
         self.last_version.clone_from(&current.last_version);
         self.advanced = current.advanced;
         self.webcam.clone_from(&current.webcam);
+        self.tools.clone_from(&current.tools);
     }
 
     #[cfg_attr(not(windows), allow(dead_code))]

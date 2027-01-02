@@ -528,3 +528,8 @@ body {
     transition: none;
   }
 }
+
+/* Above the options bar, not on it. */
+.setup--show ~ .toast {
+  bottom: 110px;
+}

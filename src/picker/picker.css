@@ -149,3 +149,83 @@ body {
 .source[aria-selected="true"] .screen-shape {
   border-color: var(--accent);
 }
+
+/* Place in the recording, when several are picked. */
+.source__order {
+  flex: none;
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.source__order:empty {
+  display: none;
+}
+
+.sources--screens .source {
+  position: relative;
+}
+
+.sources--screens .source__order {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+}
+
+.mode {
+  justify-self: start;
+}
+
+.layouts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.layouts label {
+  position: relative;
+  cursor: pointer;
+}
+
+.layouts input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.layouts span {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 10px 6px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+}
+
+.layouts svg {
+  width: 26px;
+  height: 26px;
+}
+
+.layouts input:checked + span {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.layouts input:focus-visible + span {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+:root[data-theme="light"] .source__order {
+  color: #fff;
+}

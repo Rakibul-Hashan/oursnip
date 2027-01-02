@@ -112,7 +112,8 @@ export class Actions {
   private async record(command: "start_gif" | "start_scroll" | "start_video"): Promise<void> {
     const region: Region | null = this.editor.selectionRegion;
     if (!region) return;
-    await invoke(command, { region });
+    const hide = command === "start_scroll" ? undefined : this.editor.hiddenParts;
+    await invoke(command, { region, hide });
     this.close();
   }
 
